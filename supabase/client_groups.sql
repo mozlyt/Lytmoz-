@@ -62,8 +62,18 @@ end $$;
 create trigger group_member_guard before update on public.chat_group_members for each row execute function public.group_member_guard();
 
 create or replace function public.group_candidates(g bigint default null)
-returns json language sql stable security definer set search_path to '' as $$
-  select coalesce(json_agg(x order by x.online desc, x.today desc, x.name), '[]'::json) from (
+returns json language sql stable security definer set search_path to '' as $
+  -- This SECURITY DEFINER RPC is callable by authenticated users, so enforce
+  -- the client-only rule here rather than relying on the portal UI.
+  select case
+    when exists (
+      select 1 from public.profiles caller
+      where caller.id = (select auth.uid()) and caller.role = 'client'
+    )
+    then coalesce(json_agg(x order by x.online desc, x.today desc, x.name), '[]'::json)
+    else '[]'::json
+  end
+  from (
     select p.id, p.name,
       coalesce((select o.name from public.organization_members m join public.organizations o on o.id = m.organization_id where m.profile_id = p.id and m.role <> 'guest' limit 1), p.company) as business,
       coalesce(p.last_seen > now() - interval '2 minutes', false) as online,
@@ -72,8 +82,9 @@ returns json language sql stable security definer set search_path to '' as $$
     where p.role = 'client' and p.chat_visible and p.id <> (select auth.uid())
       and not exists (select 1 from public.staff s where s.profile_id = p.id)
       and not public.chat_blocked((select auth.uid()), p.id)
-      and (g is null or not exists (select 1 from public.chat_group_members m where m.group_id = g and m.profile_id = p.id))) x;
-$$;
+      and (g is null or not exists (select 1 from public.chat_group_members m where m.group_id = g and m.profile_id = p.id))
+  ) x;
+$;
 create or replace function public.group_add_people(g bigint, people uuid[])
 returns int language plpgsql security definer set search_path to '' as $$
 declare pid uuid; n int := 0;

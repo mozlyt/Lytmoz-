@@ -2571,7 +2571,7 @@
     });
   }
   // What the owner has already looked at: client files, ratings and change requests count as new until opened.
-  function seenAt(k) { try { return localStorage.getItem('lz-seen-' + k) || '1970'; } catch (e) { return '1970'; } }
+  function ownerSeenAt(k) { try { return localStorage.getItem('lz-seen-' + k) || '1970'; } catch (e) { return '1970'; } }
   function markSeen(k) { try { localStorage.setItem('lz-seen-' + k, new Date().toISOString()); } catch (e) {} if (dash.counts) { dash.counts[{ files: 'files', quality: 'fb', requests: 'change' }[k]] = 0; paintBadges(); } }
   function goTo(key) {
     var sk = key.split(':')[0]; if (sk === 'files' || sk === 'quality' || sk === 'requests') markSeen(sk);
@@ -2654,8 +2654,8 @@
       dash.counts = {
         unread: Object.keys(d.msgs.reduce(function (a, m) { if (!m.from_admin && !m.read_by_admin) a[m.client_id] = 1; return a; }, {})).length,
         svc: d.svc.filter(function (s) { return s.status === 'new'; }).length, leads: d.leads.filter(function (l) { return l.status === 'new'; }).length,
-        pay: d.pays.filter(function (p) { return p.status === 'pending'; }).length, change: d.change.filter(function (c) { return c.status === 'open' && c.created_at > seenAt('requests'); }).length,
-        files: d.files.filter(function (f) { return f.created_at > seenAt('files'); }).length, fb: d.fb.filter(function (f) { return f.updated_at > seenAt('quality'); }).length,
+        pay: d.pays.filter(function (p) { return p.status === 'pending'; }).length, change: d.change.filter(function (c) { return c.status === 'open' && c.created_at > ownerSeenAt('requests'); }).length,
+        files: d.files.filter(function (f) { return f.created_at > ownerSeenAt('files'); }).length, fb: d.fb.filter(function (f) { return f.updated_at > ownerSeenAt('quality'); }).length,
         renew: d.subs.filter(function (s) { return s.status === 'active' && s.renews_on && s.renews_on <= week && s.renews_on >= today; }).length
       };
       var c = dash.counts, total = c.unread + c.svc + c.leads + c.pay + c.change + c.renew + (c.files || 0) + (c.fb || 0);

@@ -1,0 +1,224 @@
+// AI Studio for Lytmoz HQ: connect services (owner), generate prototypes from a client brief,
+// preview them safely, revise them, approve them and hand them to a builder as a task.
+// API keys are sent once to the database (stored encrypted in Vault) and never come back to the browser.
+(function () {
+  var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc;
+  var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
+  var $ = function (id) { return document.getElementById(id); };
+  var S = { access: null, builds: [], view: 'list', id: null, poll: null, people: null, projects: null, width: 'phone' };
+
+  var PROVIDERS = [
+    { key: 'anthropic', name: 'Claude (Anthropic)', icon: 'bolt', what: 'Writes prototypes from a client brief.', where: 'https://console.anthropic.com/settings/keys', how: 'Anthropic Console → API Keys → Create key. Add a few dollars of credit first.' },
+    { key: 'openai', name: 'OpenAI', icon: 'bolt', what: 'A second AI that can write prototypes.', where: 'https://platform.openai.com/api-keys', how: 'OpenAI Platform → API keys → Create new secret key. Add credit under Billing first.' },
+    { key: 'github', name: 'GitHub', icon: 'code', what: 'One code repository per client.', where: 'https://github.com/settings/personal-access-tokens', how: 'Fine-grained token with access to your repositories (Contents and Administration: read and write).', ref: 'GitHub account or organization name' },
+    { key: 'supabase', name: 'Supabase', icon: 'net', what: 'The backend (database and sign-in) for client apps.', where: 'https://supabase.com/dashboard/account/tokens', how: 'Supabase → Account → Access Tokens → Generate new token.', ref: 'Organization ID (optional)' },
+    { key: 'cloudflare', name: 'Cloudflare', icon: 'web', what: 'Pages hosting and client domains.', where: 'https://dash.cloudflare.com/profile/api-tokens', how: 'Cloudflare → My Profile → API Tokens → Create token with Cloudflare Pages: Edit (and DNS: Edit for domains).', ref: 'Account ID (on the right side of your Cloudflare overview page)' }
+  ];
+  var AI_NAME = { anthropic: 'Claude', openai: 'OpenAI' };
+  var STATUS = { queued: ['Waiting', ''], running: ['Being made…', 'blue'], ready: ['Ready to review', 'green'], failed: ['Failed', 'red'], approved: ['Approved', 'green'] };
+
+  function callFn(body) {
+    return sb.auth.getSession().then(function (s) {
+      var h = { 'Content-Type': 'application/json', apikey: LZ.cfg.supabaseKey };
+      if (s.data.session) h.Authorization = 'Bearer ' + s.data.session.access_token;
+      return fetch(LZ.cfg.supabaseUrl + '/functions/v1/ai-build', { method: 'POST', headers: h, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong'); return d; }); });
+    });
+  }
+  function busy(btn, on) { if (btn) btn.disabled = on; }
+  function msg(el, t, kind) { if (el) LZ.setMsg(el, t, kind); }
+  function dollars(c) { return c == null ? '—' : '$' + (Number(c) / 100).toFixed(2); }
+  function when(t) { try { return new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+  function stuck(b) { return (b.status === 'running' || b.status === 'queued') && Date.now() - new Date(b.created_at).getTime() > 6 * 60000; }
+  function canMake() { return S.access && (S.access.owner || S.access.generate); }
+
+  // ---------- entry points ----------
+  function start() {
+    return sb.rpc('ai_access').then(check).then(function (a) {
+      S.access = a || {};
+      if (!S.access.owner && (S.access.generate || S.access.builds > 0)) staffNav();
+      var m = /^#build-(\d+)$/.exec(location.hash); if (m && (S.access.owner || S.access.generate || S.access.builds > 0)) open('build:' + m[1]);
+    }).catch(function () { S.access = {}; });
+  }
+  function staffNav() {
+    if (document.querySelector('.hq-nav .studio-b')) return;
+    var anchor = document.querySelector('.hq-nav .nav-i[data-tab="ws"][data-ws-tab="work"]'); if (!anchor) return;
+    anchor.insertAdjacentHTML('afterend', '<button type="button" class="nav-i studio-b" role="tab" aria-selected="false">' + ICN('sites') + '<span>Prototypes</span></button>');
+    document.querySelector('.hq-nav .studio-b').addEventListener('click', function () { open(); });
+  }
+  function showPanel() {
+    document.querySelectorAll('[data-panel]').forEach(function (p) { p.hidden = p.dataset.panel !== 'studio'; });
+    document.querySelectorAll('[data-tab],.studio-b').forEach(function (x) { x.setAttribute('aria-selected', x.classList.contains('studio-b') || x.dataset.tab === 'studio' ? 'true' : 'false'); });
+  }
+  function open(sub) {
+    showPanel();
+    if (sub && sub.indexOf('build:') === 0) { S.view = 'build'; S.id = +sub.slice(6); } else { S.view = 'list'; S.id = null; }
+    (S.access ? Promise.resolve() : start()).then(load);
+  }
+
+  // ---------- data ----------
+  function load() {
+    var view = $('studio-view'); if (!view) return;
+    if (!S.builds.length) view.innerHTML = '<p class="muted">Loading…</p>';
+    return sb.from('ai_builds').select('id, title, status, provider, model, created_at, updated_at, cost_cents, input_tokens, output_tokens, work_item_id, parent_id, revision_note, error, project_id, client_id, approved_at, created_by')
+      .order('id', { ascending: false }).limit(150).then(check).then(function (rows) {
+        S.builds = rows || []; paint(); schedulePoll();
+      }).catch(function (err) { view.innerHTML = '<p class="msg err">' + esc(err.message) + '</p>'; });
+  }
+  function schedulePoll() {
+    clearTimeout(S.poll);
+    if (S.builds.some(function (b) { return (b.status === 'running' || b.status === 'queued') && !stuck(b); }) && !$('studio-view').closest('[data-panel]').hidden)
+      S.poll = setTimeout(function () { load(); }, 5000);
+  }
+  function lookups() {
+    var jobs = [];
+    if (S.projects === null) jobs.push(sb.from('projects').select('id, name').order('name').then(check).then(function (r) { S.projects = r || []; }, function () { S.projects = []; }));
+    if (S.people === null) jobs.push(sb.rpc('org_people').then(check).then(function (r) { S.people = (r || []).filter(function (p) { return p.level !== 'owner'; }); }, function () { S.people = []; }));
+    return Promise.all(jobs);
+  }
+
+  // ---------- list ----------
+  function paint() {
+    var view = $('studio-view'); if (!view) return;
+    if (S.view === 'build') return paintBuild();
+    var ready = (S.access.ai_ready || []);
+    var form = !canMake() ? '' : !ready.length
+      ? '<div class="card stack" style="gap:8px"><strong>Connect an AI first</strong><p class="muted" style="margin:0">' + (S.access.owner ? 'Go to General Settings → AI & Integrations and add your Claude or OpenAI key.' : 'Ask the owner to connect Claude or OpenAI.') + '</p>' + (S.access.owner ? '<button type="button" class="btn small" data-go="set:ai" style="align-self:flex-start">Open AI & Integrations</button>' : '') + '</div>'
+      : '<form class="card stack" id="ai-new" style="gap:12px"><h3 class="set-sec" style="margin:0">New prototype</h3>' +
+        '<label>Name<input name="title" required maxlength="160" placeholder="e.g. Ama\'s Bakery website"></label>' +
+        '<label>Client project <span class="muted" style="font-weight:400">· optional</span><select name="project"><option value="">Not linked yet</option>' + (S.projects || []).map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('') + '</select></label>' +
+        '<label>AI<select name="provider">' + ready.map(function (p) { return '<option value="' + p + '">' + AI_NAME[p] + '</option>'; }).join('') + '</select></label>' +
+        '<label>What the client wants<textarea name="brief" required minlength="20" maxlength="20000" rows="8" placeholder="Business name, what they do, who their customers are, the pages they need, colours they like, their contact details, WhatsApp number, anything they said in the consultation…"></textarea></label>' +
+        '<p class="muted" style="margin:0;font-size:13px">The AI uses only what you write here. Anything missing is marked [confirm: …] for the builder.</p>' +
+        '<div class="row"><button class="btn" type="submit">' + ICN('bolt') + 'Generate prototype</button><p class="msg" role="status" style="margin:0"></p></div></form>';
+    var list = S.builds.length ? '<div class="card" style="padding:6px 14px">' + S.builds.map(function (b) {
+      var st = stuck(b) ? ['Stopped', 'red'] : STATUS[b.status] || [b.status, ''];
+      return '<button type="button" class="item" data-ai-open="' + b.id + '" style="width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer"><div class="main"><strong>' + esc(b.title) + (b.parent_id ? ' <span class="muted" style="font-weight:400">· revision</span>' : '') + '</strong><span>' + AI_NAME[b.provider] + ' · ' + when(b.created_at) + (S.access.owner && b.cost_cents != null ? ' · ' + dollars(b.cost_cents) : '') + (b.work_item_id ? ' · handed to a builder' : '') + '</span></div><span class="pill ' + st[1] + '">' + st[0] + '</span></button>';
+    }).join('') + '</div>' : '<p class="muted">No prototypes yet.</p>';
+    var spend = S.access.owner && S.access.month_cents != null ? '<p class="muted" style="margin:0;font-size:13px">AI spend this month: ' + dollars(S.access.month_cents) + ' (only counted once prices are set in AI & Integrations).</p>' : '';
+    view.innerHTML = form + spend + '<h3 class="set-sec" style="margin:6px 0 0">Prototypes</h3>' + list;
+    if (canMake() && S.projects === null) lookups().then(function () { if (S.view === 'list' && $('ai-new') && !$('ai-new').brief.value) paint(); });
+  }
+
+  // ---------- one build ----------
+  function paintBuild() {
+    var view = $('studio-view');
+    view.innerHTML = '<button type="button" class="back" data-ai-back>' + ICN('back') + 'All prototypes</button><p class="muted">Loading…</p>';
+    sb.from('ai_builds').select('*').eq('id', S.id).maybeSingle().then(check).then(function (b) {
+      if (S.view !== 'build' || S.id !== (b && b.id)) { if (!b) view.innerHTML = '<button type="button" class="back" data-ai-back>' + ICN('back') + 'All prototypes</button><p class="msg err">This prototype is not available to you.</p>'; return; }
+      S.cur = b;
+      var st = stuck(b) ? ['Stopped', 'red'] : STATUS[b.status] || [b.status, ''];
+      var done = b.status === 'ready' || b.status === 'approved';
+      var chain = S.builds.filter(function (x) { return x.parent_id === b.id || x.id === b.parent_id; });
+      var html = '<button type="button" class="back" data-ai-back>' + ICN('back') + 'All prototypes</button>' +
+        '<div class="head">' + ICN('sites') + '<div><h2 class="serif" style="font-size:26px;line-height:1.1">' + esc(b.title) + '</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">' + AI_NAME[b.provider] + ' · ' + esc(b.model) + ' · ' + when(b.created_at) + '</p></div></div>' +
+        '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill ' + st[1] + '">' + st[0] + '</span>' + (b.approved_at ? '<span class="pill green">Approved ' + when(b.approved_at) + '</span>' : '') + (S.access.owner && b.cost_cents != null ? '<span class="pill grey">' + dollars(b.cost_cents) + '</span>' : '') + (b.output_tokens ? '<span class="pill grey">' + b.output_tokens + ' tokens written</span>' : '') + '</div>';
+      if (b.status === 'running' || b.status === 'queued') html += stuck(b) ? '<p class="msg err">This one stopped before finishing. Make it again.</p>' : '<p class="muted">The AI is writing the prototype. This usually takes 1 to 3 minutes; this page updates by itself.</p>';
+      if (b.status === 'failed') html += '<p class="msg err">' + esc(b.error || 'It failed.') + '</p>';
+      if (b.revision_note) html += '<div class="card stack" style="gap:6px"><strong>What was changed</strong><p style="margin:0;white-space:pre-wrap">' + esc(b.revision_note) + '</p></div>';
+      if (done) html += '<div class="card stack" style="gap:10px"><div class="row" style="gap:8px;flex-wrap:wrap"><strong style="flex:1">Preview</strong>' +
+        '<div class="seg" role="group" aria-label="Width"><button type="button" data-ai-w="phone" aria-pressed="' + (S.width === 'phone') + '">Phone</button><button type="button" data-ai-w="desk" aria-pressed="' + (S.width === 'desk') + '">Wide</button></div>' +
+        '<button type="button" class="btn small ghost" data-ai-dl>' + ICN('down') + 'Download</button><button type="button" class="btn small ghost" data-ai-tab>Open full screen</button></div>' +
+        '<div style="overflow:auto;border-radius:12px;background:#fff"><iframe id="ai-frame" title="Prototype preview" sandbox="allow-scripts" referrerpolicy="no-referrer" style="display:block;border:0;width:' + (S.width === 'phone' ? '390px' : '1200px') + ';max-width:none;height:720px;background:#fff;margin:0 auto"></iframe></div>' +
+        '<p class="muted" style="margin:0;font-size:12.5px">Shown in a locked box: it cannot reach your account or Lytmoz data.</p></div>';
+      if (b.notes) html += '<div class="card stack" style="gap:6px"><strong>Things to confirm with the client</strong><p style="margin:0;white-space:pre-wrap">' + esc(b.notes) + '</p></div>';
+      html += '<details class="card"><summary><strong>The brief</strong></summary><p style="white-space:pre-wrap;margin:10px 0 0">' + esc(b.brief) + '</p></details>';
+      if (chain.length) html += '<div class="card stack" style="gap:6px"><strong>Other versions</strong>' + chain.map(function (x) { return '<button type="button" class="btn small ghost" data-ai-open="' + x.id + '" style="align-self:flex-start">' + (x.id === b.parent_id ? 'Earlier version' : 'Revision') + ' · ' + when(x.created_at) + '</button>'; }).join('') + '</div>';
+      if (done && canMake()) html += '<form class="card stack" id="ai-rev" style="gap:10px"><strong>Ask the AI to change it</strong><textarea name="ins" required minlength="3" maxlength="4000" rows="3" placeholder="e.g. Make the colours green and gold, add a menu page, move WhatsApp to the top"></textarea><div class="row"><button class="btn small" type="submit">Make a revised version</button><p class="msg" role="status" style="margin:0"></p></div></form>';
+      if (done && canMake()) html += b.work_item_id ? '<p class="muted">Handed to a builder as a task. Follow it in Staff work.</p>' :
+        '<form class="card stack" id="ai-asg" style="gap:10px"><strong>Hand to a builder</strong><p class="muted" style="margin:0;font-size:13px">Creates a task in their workspace with a link to this prototype and the list of things to confirm.</p>' +
+        '<label>Builder<select name="who" required><option value="">Choose…</option>' + (S.people || []).map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('') + '</select></label>' +
+        '<label>Due date <span class="muted" style="font-weight:400">· optional</span><input type="date" name="due" min="' + new Date().toISOString().slice(0, 10) + '"></label>' +
+        '<label>Extra instructions <span class="muted" style="font-weight:400">· optional</span><textarea name="ins" rows="2" maxlength="2000"></textarea></label>' +
+        '<div class="row"><button class="btn small" type="submit">Create the task</button><p class="msg" role="status" style="margin:0"></p></div></form>';
+      if (S.access.owner) html += '<div class="row" style="gap:8px">' + (b.status === 'ready' ? '<button type="button" class="btn small" data-ai-approve>Approve this version</button>' : '') + '<button type="button" class="btn small ghost" data-ai-del>Delete</button><p class="msg" id="ai-own-msg" role="status" style="margin:0"></p></div>';
+      view.innerHTML = html;
+      var fr = $('ai-frame'); if (fr) fr.srcdoc = b.html;
+      if (done && canMake() && S.people === null) lookups().then(function () { if (S.view === 'build' && S.id === b.id && $('ai-asg')) paintBuild(); });
+      if ((b.status === 'running' || b.status === 'queued') && !stuck(b)) { clearTimeout(S.poll); S.poll = setTimeout(function () { if (S.view === 'build' && S.id === b.id) paintBuild(); }, 5000); }
+    }).catch(function (err) { view.innerHTML = '<button type="button" class="back" data-ai-back>' + ICN('back') + 'All prototypes</button><p class="msg err">' + esc(err.message) + '</p>'; });
+  }
+
+  // ---------- settings (owner) ----------
+  function settings(box) {
+    if (!box) return;
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    Promise.all([sb.from('integrations').select('provider, last4, account_ref, status, status_note, checked_at, updated_at').then(check), sb.from('ai_settings').select('*').eq('id', 1).single().then(check), sb.rpc('ai_access').then(check)]).then(function (r) {
+      var have = {}; (r[0] || []).forEach(function (x) { have[x.provider] = x; }); var s = r[1]; S.access = r[2];
+      var cards = PROVIDERS.map(function (p) {
+        var h = have[p.key], pill = !h ? '<span class="pill grey">Not connected</span>' : h.status === 'ok' ? '<span class="pill green">Works · ···' + esc(h.last4) + '</span>' : h.status === 'failed' ? '<span class="pill red">Failed · ···' + esc(h.last4) + '</span>' : '<span class="pill">Saved · ···' + esc(h.last4) + ' · not tested</span>';
+        return '<form class="card stack ai-int" data-p="' + p.key + '" style="gap:10px" autocomplete="off"><div class="row" style="gap:10px;align-items:center">' + ICN(p.icon) + '<strong style="flex:1">' + p.name + '</strong>' + pill + '</div>' +
+          '<p class="muted" style="margin:0;font-size:13.5px">' + p.what + '</p>' +
+          (h && h.status_note ? '<p class="' + (h.status === 'failed' ? 'msg err' : 'muted') + '" style="margin:0;font-size:13px">' + esc(h.status_note) + (h.checked_at ? ' (' + when(h.checked_at) + ')' : '') + '</p>' : '') +
+          '<label>' + (h ? 'Replace the key' : 'Paste the key') + '<input type="password" name="key" autocomplete="new-password" spellcheck="false" placeholder="' + (h ? 'Leave empty to keep the saved key' : 'Paste it here, not in any chat') + '"></label>' +
+          (p.ref ? '<label>' + p.ref + '<input name="ref" value="' + esc(h && h.account_ref || '') + '" spellcheck="false"></label>' : '') +
+          '<p class="muted" style="margin:0;font-size:12.5px">' + p.how + ' <a href="' + p.where + '" target="_blank" rel="noopener">Get the key</a></p>' +
+          '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small" type="submit">Save</button>' + (h ? '<button type="button" class="btn small ghost" data-ai-test>Test</button><button type="button" class="btn small ghost" data-ai-rm>Remove</button>' : '') + '<p class="msg" role="status" style="margin:0"></p></div></form>';
+      }).join('');
+      var cents = function (v) { return v == null ? '' : String(Number(v) / 100); };
+      var form = '<form class="card stack" id="ai-set" style="gap:12px"><h3 class="set-sec" style="margin:0">How the AI is used</h3>' +
+        '<label>Default AI<select name="dp"><option value="anthropic"' + (s.default_provider === 'anthropic' ? ' selected' : '') + '>Claude (Anthropic)</option><option value="openai"' + (s.default_provider === 'openai' ? ' selected' : '') + '>OpenAI</option></select></label>' +
+        '<label>Claude model<input name="am" required value="' + esc(s.anthropic_model) + '" spellcheck="false"></label>' +
+        '<label>OpenAI model<input name="om" required value="' + esc(s.openai_model) + '" spellcheck="false"></label>' +
+        '<p class="muted" style="margin:0;font-size:12.5px">Model names come from each provider\'s models page. Change them here when a newer model comes out.</p>' +
+        '<fieldset class="cat-fs"><legend>Prices, in US dollars per million tokens (copy from each provider\'s pricing page)</legend><div class="row" style="gap:10px;flex-wrap:wrap">' +
+        '<label style="flex:1 1 140px">Claude input<input name="ai_" type="number" min="0" step="0.01" value="' + cents(s.anthropic_in_cents) + '"></label><label style="flex:1 1 140px">Claude output<input name="ao" type="number" min="0" step="0.01" value="' + cents(s.anthropic_out_cents) + '"></label>' +
+        '<label style="flex:1 1 140px">OpenAI input<input name="oi" type="number" min="0" step="0.01" value="' + cents(s.openai_in_cents) + '"></label><label style="flex:1 1 140px">OpenAI output<input name="oo" type="number" min="0" step="0.01" value="' + cents(s.openai_out_cents) + '"></label></div></fieldset>' +
+        '<label>Monthly spending limit in US dollars <span class="muted" style="font-weight:400">· empty means no limit</span><input name="lim" type="number" min="0" step="1" value="' + (s.monthly_limit_cents == null ? '' : s.monthly_limit_cents / 100) + '"></label>' +
+        '<label>Longest answer the AI may write (tokens)<input name="mx" type="number" min="2000" max="64000" step="1000" value="' + s.max_output_tokens + '"></label>' +
+        '<p class="muted" style="margin:0;font-size:13px">Spent this month: ' + dollars(S.access.month_cents) + '. Each provider also lets you set a hard limit on their own billing page.</p>' +
+        '<div class="row"><button class="btn" type="submit">Save</button><p class="msg" role="status" style="margin:0"></p></div></form>';
+      box.innerHTML = '<p class="muted" style="margin:0;font-size:13.5px">Keys are stored encrypted in Supabase Vault. After saving, HQ shows only the last 4 characters; nobody can read a key back, not even you. Never paste a key into a chat or message.</p>' + cards + form +
+        '<div class="card stack" style="gap:8px"><strong>Who can generate prototypes</strong><p class="muted" style="margin:0;font-size:13.5px">You, plus anyone whose position has the "Generate prototypes with AI" permission. Builders you hand a prototype to can see it even without that permission.</p><button type="button" class="btn small ghost" data-go="co:positions" style="align-self:flex-start">Open the Position Catalogue</button></div>';
+    }).catch(function (err) { box.innerHTML = '<p class="msg err">' + esc(err.message) + '</p>'; });
+  }
+
+  // ---------- events ----------
+  document.addEventListener('submit', function (e) {
+    var f = e.target, m, b;
+    if (f.id === 'ai-new') {
+      e.preventDefault(); m = f.querySelector('.msg'); b = f.querySelector('button[type=submit]'); busy(b, true); msg(m, 'Starting…', 'ok');
+      return void callFn({ action: 'generate', title: f.title.value.trim(), brief: f.brief.value.trim(), provider: f.provider.value, project_id: f.project.value ? +f.project.value : null })
+        .then(function (d) { S.view = 'build'; S.id = d.id; return load(); })
+        .catch(function (err) { busy(b, false); msg(m, err.message, 'err'); });
+    }
+    if (f.id === 'ai-rev') {
+      e.preventDefault(); m = f.querySelector('.msg'); b = f.querySelector('button[type=submit]'); busy(b, true); msg(m, 'Starting…', 'ok');
+      return void callFn({ action: 'revise', build_id: S.id, instruction: f.ins.value.trim() })
+        .then(function (d) { S.view = 'build'; S.id = d.id; return load(); })
+        .catch(function (err) { busy(b, false); msg(m, err.message, 'err'); });
+    }
+    if (f.id === 'ai-asg') {
+      e.preventDefault(); m = f.querySelector('.msg'); b = f.querySelector('button[type=submit]'); busy(b, true);
+      return void sb.rpc('ai_build_assign', { build_: S.id, assignee_: f.who.value, instructions_: f.ins.value.trim() || null, due_: f.due.value || null, reviewer_: null }).then(check)
+        .then(function () { return load(); }).catch(function (err) { busy(b, false); msg(m, err.message, 'err'); });
+    }
+    if (f.classList && f.classList.contains('ai-int')) {
+      e.preventDefault(); m = f.querySelector('.msg'); b = f.querySelector('button[type=submit]'); var p = f.dataset.p, key = f.key.value.trim(), ref = f.ref ? f.ref.value.trim() : null;
+      busy(b, true);
+      var job = key ? sb.rpc('integration_set', { provider_: p, key_: key, account_ref_: ref }) : f.ref ? sb.rpc('integration_set_ref', { provider_: p, account_ref_: ref }) : Promise.resolve({ error: { message: 'Paste the key first.' } });
+      return void job.then(check).then(function () { f.key.value = ''; return key ? callFn({ action: 'test', provider: p }).catch(function () {}) : null; })
+        .then(function () { settings($('ai-settings')); }).catch(function (err) { busy(b, false); msg(m, err.message, 'err'); });
+    }
+    if (f.id === 'ai-set') {
+      e.preventDefault(); m = f.querySelector('.msg'); b = f.querySelector('button[type=submit]'); busy(b, true);
+      var c = function (v) { return v === '' ? null : Math.round(Number(v) * 100 * 10000) / 10000; };
+      return void sb.from('ai_settings').update({ default_provider: f.dp.value, anthropic_model: f.am.value.trim(), openai_model: f.om.value.trim(), anthropic_in_cents: c(f.ai_.value), anthropic_out_cents: c(f.ao.value), openai_in_cents: c(f.oi.value), openai_out_cents: c(f.oo.value), monthly_limit_cents: f.lim.value === '' ? null : Math.round(Number(f.lim.value) * 100), max_output_tokens: +f.mx.value, updated_at: new Date().toISOString() }).eq('id', 1).then(check)
+        .then(function () { busy(b, false); msg(m, 'Saved.', 'ok'); }).catch(function (err) { busy(b, false); msg(m, err.message, 'err'); });
+    }
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target, x, f;
+    if ((x = t.closest('[data-ai-open]'))) { S.view = 'build'; S.id = +x.dataset.aiOpen; clearTimeout(S.poll); return paintBuild(); }
+    if (t.closest('[data-ai-back]')) { S.view = 'list'; S.id = null; if (/^#build-/.test(location.hash)) history.replaceState(null, '', location.pathname); return load(); }
+    if ((x = t.closest('[data-ai-w]'))) { S.width = x.dataset.aiW; var fr = $('ai-frame'); if (fr) fr.style.width = S.width === 'phone' ? '390px' : '1200px'; document.querySelectorAll('[data-ai-w]').forEach(function (y) { y.setAttribute('aria-pressed', y === x ? 'true' : 'false'); }); return; }
+    if (t.closest('[data-ai-dl]') && S.cur) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([S.cur.html], { type: 'text/html' })); a.download = (S.cur.title || 'prototype').replace(/[^\w-]+/g, '-').toLowerCase() + '.html'; document.body.appendChild(a); a.click(); a.remove(); return; }
+    if (t.closest('[data-ai-tab]') && S.cur) { var w = window.open('', '_blank'); if (w) { w.opener = null; w.document.write('<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(S.cur.title) + '</title><style>html,body,iframe{margin:0;border:0;width:100%;height:100%}</style><iframe sandbox="allow-scripts"></iframe>'); w.document.close(); w.document.querySelector('iframe').srcdoc = S.cur.html; } return; }
+    if (t.closest('[data-ai-approve]')) { x = t.closest('[data-ai-approve]'); x.disabled = true; return void sb.rpc('ai_build_approve', { build_: S.id }).then(check).then(function () { return load(); }).catch(function (err) { x.disabled = false; msg($('ai-own-msg'), err.message, 'err'); }); }
+    if (t.closest('[data-ai-del]') && confirm('Delete this prototype? This cannot be undone. Its task, if any, stays.')) { return void sb.rpc('ai_build_delete', { build_: S.id }).then(check).then(function () { S.view = 'list'; S.id = null; return load(); }).catch(function (err) { msg($('ai-own-msg'), err.message, 'err'); }); }
+    if ((x = t.closest('[data-ai-test]'))) { f = x.closest('form'); x.disabled = true; msg(f.querySelector('.msg'), 'Testing…', 'ok'); return void callFn({ action: 'test', provider: f.dataset.p }).then(function () { settings($('ai-settings')); }).catch(function (err) { x.disabled = false; msg(f.querySelector('.msg'), err.message, 'err'); }); }
+    if ((x = t.closest('[data-ai-rm]'))) { f = x.closest('form'); if (!confirm('Remove this connection? The saved key is deleted.')) return; x.disabled = true; return void sb.rpc('integration_remove', { provider_: f.dataset.p }).then(check).then(function () { settings($('ai-settings')); }).catch(function (err) { x.disabled = false; msg(f.querySelector('.msg'), err.message, 'err'); }); }
+  });
+
+  window.LZStudio = { start: start, open: open, settings: settings };
+})();

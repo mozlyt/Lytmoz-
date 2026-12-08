@@ -31,6 +31,10 @@ Deno.serve(async (req: Request) => {
     const user = auth?.user;
     if (!user) return out({ ok: false, error: "Please sign in again." }, 401);
 
+    // This endpoint is for client-portal payments, not staff or HQ accounts.
+    const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
+    if (profile?.role !== "client") return out({ ok: false, error: "Only client accounts can pay invoices here." }, 403);
+
     const body = await req.json().catch(() => ({}));
     const reference = String(body.reference || "").trim();
     const invoiceId = Number(body.invoice_id);
@@ -40,7 +44,7 @@ Deno.serve(async (req: Request) => {
     const asUser = createClient(url, Deno.env.get("SUPABASE_ANON_KEY") || "sb_publishable_oUnHKZ1NqD1Q7_aKe40Riw_xaMh6e3e", { global: { headers: { Authorization: "Bearer " + token } } });
     const { data: inv } = await asUser.from("invoices").select("id, amount_cents, paid_cents, currency, status").eq("id", invoiceId).maybeSingle();
     if (!inv) return out({ ok: false, error: "Invoice not found" }, 404);
-    if (inv.status === "void" || inv.paid_cents >= inv.amount_cents) {
+    if (inv.status !== "due" || inv.paid_cents >= inv.amount_cents) {
       return out({ ok: false, code: "invoice_not_payable" }, 409);
     }
 

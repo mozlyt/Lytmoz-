@@ -4,14 +4,18 @@ import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("HQ script has no duplicate named function declarations", async () => {
-  const html = await read("../admin.html");
-  const names = [...html.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]);
-  const counts = new Map();
-  for (const name of names) counts.set(name, (counts.get(name) || 0) + 1);
-  const duplicates = [...counts].filter(([, count]) => count > 1).map(([name]) => name);
-  assert.deepEqual(duplicates, []);
-});
+// A repeated function name silently replaces the earlier one (this hid HQ's
+// client operations until PR #1), so every page and script is checked.
+for (const file of ["admin.html", "portal.html", "assets/api.js", "assets/chat.js", "assets/content.js", "assets/site.js"]) {
+  test(`${file} has no duplicate named function declarations`, async () => {
+    const source = await read("../" + file);
+    const names = [...source.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]);
+    const counts = new Map();
+    for (const name of names) counts.set(name, (counts.get(name) || 0) + 1);
+    const duplicates = [...counts].filter(([, count]) => count > 1).map(([name]) => name);
+    assert.deepEqual(duplicates, []);
+  });
+}
 
 test("HQ client operations and staff tasks use separate loaders", async () => {
   const html = await read("../admin.html");

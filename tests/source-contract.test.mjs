@@ -6,7 +6,7 @@ const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
 // A repeated function name silently replaces the earlier one (this hid HQ's
 // client operations until PR #1), so every page and script is checked.
-for (const file of ["admin.html", "portal.html", "assets/api.js", "assets/chat.js", "assets/content.js", "assets/site.js"]) {
+for (const file of ["admin.html", "portal.html", "assets/api.js", "assets/chat.js", "assets/content.js", "assets/site.js", "assets/studio.js"]) {
   test(`${file} has no duplicate named function declarations`, async () => {
     const source = await read("../" + file);
     const names = [...source.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]);
@@ -58,4 +58,30 @@ test("overpayment guard serializes checks and excludes the updated payment row",
   assert.match(sql, /p\.id\s*<>\s*new\.id/i);
   assert.match(sql, /before insert or update of invoice_id, amount_cents, currency, status/i);
   assert.match(sql, /confirmed_total\s*\+\s*new\.amount_cents\s*-\s*refund_total\s*>\s*invoice_amount/i);
+});
+
+test("AI keys can only be read by the service role", async () => {
+  const sql = await read("../supabase/ai_studio.sql");
+  assert.match(sql, /revoke all on function public\.integration_secret\(text\) from public, anon, authenticated;/);
+  assert.match(sql, /grant execute on function public\.integration_secret\(text\) to service_role;/);
+  assert.match(sql, /revoke insert, update, delete on public\.integrations from anon, authenticated;/);
+  const browser = (await read("../assets/studio.js")) + (await read("../admin.html"));
+  assert.doesNotMatch(browser, /integration_secret|decrypted_secret/);
+});
+
+test("AI prototypes are previewed in a sandbox without same-origin access", async () => {
+  const js = await read("../assets/studio.js");
+  const sandboxes = [...js.matchAll(/sandbox="([^"]*)"/g)].map((m) => m[1]);
+  assert.ok(sandboxes.length >= 2);
+  for (const s of sandboxes) assert.doesNotMatch(s, /allow-same-origin|allow-top-navigation|allow-popups/);
+  assert.doesNotMatch(js, /innerHTML\s*=\s*[^;]*\.html\b/);
+});
+
+test("ai-build checks access, budget and connects all five services", async () => {
+  const ts = await read("../supabase/functions/ai-build/index.ts");
+  assert.match(ts, /rpc\("ai_access"\)/);
+  assert.match(ts, /access\.owner && !access\.generate/);
+  assert.match(ts, /monthly_limit_cents/);
+  for (const host of ["api.anthropic.com", "api.openai.com", "api.github.com", "api.supabase.com", "api.cloudflare.com"]) assert.ok(ts.includes(host), host);
+  assert.match(ts, /Never invent testimonials/);
 });

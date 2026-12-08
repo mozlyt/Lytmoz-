@@ -1,0 +1,211 @@
+// ai-build: turns a client brief into a single-file HTML prototype with Claude (Anthropic) or OpenAI,
+// and tests the five connections (Anthropic, OpenAI, GitHub, Supabase, Cloudflare).
+// Keys never leave the server: they are read from Supabase Vault through integration_secret(),
+// which only the service role may call.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const URL_ = Deno.env.get("SUPABASE_URL")!;
+const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ORIGINS = ["https://lytmoz.com", "https://www.lytmoz.com"];
+
+function cors(req: Request) {
+  const o = req.headers.get("origin") || "";
+  return {
+    "Access-Control-Allow-Origin": ORIGINS.includes(o) ? o : ORIGINS[0],
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+
+const SYSTEM = `You are the prototype designer at Lytmoz, a web agency in Ghana. From a client's brief you produce ONE complete, self-contained HTML file: a polished first draft of their website that Lytmoz builders will check and then build properly.
+
+Rules:
+- Output the HTML document first, starting with <!DOCTYPE html> and ending with </html>. Inline all CSS and JavaScript. No external scripts. Google Fonts links are allowed.
+- Mobile first and responsive; most visitors use Android phones. Fast, accessible (alt text, labels, contrast), semantic HTML.
+- Use only facts from the brief. Never invent testimonials, reviews, client names, staff names, awards, statistics, prices, addresses, phone numbers or email addresses.
+- Wherever a fact is missing, write a visible placeholder like [confirm: opening hours] so builders can find it.
+- For images use simple CSS shapes, gradients or inline SVG, or placeholders marked [image: what it should show]. Do not hotlink photos.
+- Put a small fixed label "Draft prototype · Lytmoz" in a corner.
+- Forms must not submit anywhere: use action="#" and onsubmit="return false".
+- After </html>, write a line "NOTES:" followed by a short bullet list of everything the builders must confirm with the client.`;
+
+type Settings = {
+  default_provider: string; anthropic_model: string; openai_model: string;
+  anthropic_in_cents: number | null; anthropic_out_cents: number | null;
+  openai_in_cents: number | null; openai_out_cents: number | null;
+  monthly_limit_cents: number | null; max_output_tokens: number;
+};
+
+function json(req: Request, body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { ...cors(req), "Content-Type": "application/json" } });
+}
+
+function costCents(s: Settings, provider: string, inT: number, outT: number): number | null {
+  const pin = provider === "anthropic" ? s.anthropic_in_cents : s.openai_in_cents;
+  const pout = provider === "anthropic" ? s.anthropic_out_cents : s.openai_out_cents;
+  if (pin == null || pout == null) return null;
+  return Math.round(((inT * Number(pin) + outT * Number(pout)) / 1_000_000) * 10000) / 10000;
+}
+
+function splitOutput(text: string) {
+  let t = text.replace(/^```(?:html)?\s*/i, "");
+  const start = t.search(/<!DOCTYPE html|<html/i);
+  const end = t.toLowerCase().lastIndexOf("</html>");
+  if (start < 0 || end < 0) return { html: null, notes: null };
+  const html = t.slice(start, end + 7);
+  const rest = t.slice(end + 7).replace(/^\s*```/, "");
+  const m = rest.match(/NOTES:\s*([\s\S]*)/i);
+  return { html, notes: m ? m[1].trim().slice(0, 4000) : null };
+}
+
+async function callAI(provider: string, model: string, key: string, system: string, user: string, maxOut: number) {
+  const signal = AbortSignal.timeout(140_000);
+  if (provider === "anthropic") {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST", signal,
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model, max_tokens: maxOut, system, messages: [{ role: "user", content: user }] }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error("Claude: " + (d?.error?.message || r.status));
+    const text = (d.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("");
+    return { text, inT: d.usage?.input_tokens || 0, outT: d.usage?.output_tokens || 0, cut: d.stop_reason === "max_tokens" };
+  }
+  const r = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST", signal,
+    headers: { Authorization: "Bearer " + key, "content-type": "application/json" },
+    body: JSON.stringify({ model, max_completion_tokens: maxOut, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error("OpenAI: " + (d?.error?.message || r.status));
+  const ch = d.choices?.[0];
+  return { text: ch?.message?.content || "", inT: d.usage?.prompt_tokens || 0, outT: d.usage?.completion_tokens || 0, cut: ch?.finish_reason === "length" };
+}
+
+async function testProvider(provider: string, key: string, ref: string | null): Promise<string> {
+  const signal = AbortSignal.timeout(20_000);
+  const ok = async (r: Response, label: (d: any) => string) => {
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d?.error?.message || d?.message || d?.errors?.[0]?.message || "status " + r.status);
+    return label(d);
+  };
+  if (provider === "anthropic") return ok(await fetch("https://api.anthropic.com/v1/models?limit=5", { signal, headers: { "x-api-key": key, "anthropic-version": "2023-06-01" } }), () => "Key works.");
+  if (provider === "openai") return ok(await fetch("https://api.openai.com/v1/models", { signal, headers: { Authorization: "Bearer " + key } }), () => "Key works.");
+  if (provider === "github") return ok(await fetch("https://api.github.com/user", { signal, headers: { Authorization: "Bearer " + key, "User-Agent": "lytmoz-hq", Accept: "application/vnd.github+json" } }), (d) => "Signed in as " + d.login + ".");
+  if (provider === "supabase") return ok(await fetch("https://api.supabase.com/v1/projects", { signal, headers: { Authorization: "Bearer " + key } }), (d) => "Sees " + (Array.isArray(d) ? d.length : 0) + " project(s).");
+  if (provider === "cloudflare") {
+    const u = ref ? "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(ref) + "/tokens/verify" : "https://api.cloudflare.com/client/v4/user/tokens/verify";
+    let r = await fetch(u, { signal, headers: { Authorization: "Bearer " + key } });
+    if (!r.ok && ref) r = await fetch("https://api.cloudflare.com/client/v4/user/tokens/verify", { signal, headers: { Authorization: "Bearer " + key } });
+    return ok(r, (d) => "Token is " + (d?.result?.status || "active") + ".");
+  }
+  throw new Error("Unknown service");
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+  if (req.method !== "POST") return json(req, { error: "Use POST" }, 405);
+
+  const auth = req.headers.get("Authorization") || "";
+  if (!auth.startsWith("Bearer ")) return json(req, { error: "Please sign in again" }, 401);
+  const asUser = createClient(URL_, ANON, { global: { headers: { Authorization: auth } } });
+  const admin = createClient(URL_, SERVICE);
+  const { data: u } = await asUser.auth.getUser();
+  if (!u?.user) return json(req, { error: "Please sign in again" }, 401);
+  const { data: access, error: accErr } = await asUser.rpc("ai_access");
+  if (accErr || !access) return json(req, { error: "Could not check your access" }, 403);
+
+  let body: any;
+  try { body = await req.json(); } catch { return json(req, { error: "Bad request" }, 400); }
+  const action = String(body?.action || "");
+
+  // ---- connection test (owner only) ----
+  if (action === "test") {
+    if (!access.owner) return json(req, { error: "Only the owner can test connections" }, 403);
+    const provider = String(body.provider || "");
+    const { data: row } = await admin.from("integrations").select("account_ref").eq("provider", provider).maybeSingle();
+    const { data: key } = await admin.rpc("integration_secret", { provider_: provider });
+    if (!row || !key) return json(req, { error: "Not connected yet" }, 400);
+    let status = "ok", note = "";
+    try { note = await testProvider(provider, key as string, row.account_ref); }
+    catch (e) { status = "failed"; note = String((e as Error).message || e).slice(0, 300); }
+    await admin.from("integrations").update({ status, status_note: note, checked_at: new Date().toISOString() }).eq("provider", provider);
+    return json(req, { status, note });
+  }
+
+  // ---- generate / revise ----
+  if (action !== "generate" && action !== "revise") return json(req, { error: "Unknown action" }, 400);
+  if (!access.owner && !access.generate) return json(req, { error: "You do not have the Generate prototypes permission" }, 403);
+
+  const { data: s } = await admin.from("ai_settings").select("*").eq("id", 1).single();
+  const settings = s as Settings;
+  let parent: any = null;
+  if (action === "revise") {
+    const { data: p } = await asUser.from("ai_builds").select("*").eq("id", Number(body.build_id)).maybeSingle();
+    if (!p || !p.html) return json(req, { error: "Choose a finished prototype to revise" }, 400);
+    parent = p;
+  }
+  const provider = String(body.provider || parent?.provider || settings.default_provider);
+  if (provider !== "anthropic" && provider !== "openai") return json(req, { error: "Choose Claude or OpenAI" }, 400);
+  const model = provider === "anthropic" ? settings.anthropic_model : settings.openai_model;
+  const title = String(body.title || parent?.title || "").trim().slice(0, 160);
+  const brief = String(parent ? parent.brief : body.brief || "").trim();
+  const instruction = String(body.instruction || "").trim().slice(0, 4000);
+  if (!title) return json(req, { error: "Give the prototype a name" }, 400);
+  if (brief.length < 20) return json(req, { error: "Write a fuller brief (at least a few sentences)" }, 400);
+  if (brief.length > 20000) return json(req, { error: "The brief is too long" }, 400);
+  if (parent && instruction.length < 3) return json(req, { error: "Say what should change" }, 400);
+
+  // budget
+  if (settings.monthly_limit_cents != null) {
+    const since = new Date(); since.setUTCDate(1); since.setUTCHours(0, 0, 0, 0);
+    const { data: rows } = await admin.from("ai_usage").select("cost_cents").gte("created_at", since.toISOString());
+    const spent = (rows || []).reduce((a: number, r: any) => a + Number(r.cost_cents || 0), 0);
+    if (spent >= settings.monthly_limit_cents) return json(req, { error: "This month's AI limit is reached. The owner can raise it in AI & Integrations." }, 402);
+  }
+  // only one build running per person at a time
+  const { count: running } = await admin.from("ai_builds").select("id", { count: "exact", head: true })
+    .eq("created_by", u.user.id).in("status", ["queued", "running"]).gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString());
+  if ((running || 0) > 0) return json(req, { error: "Your last prototype is still being made. Wait for it to finish." }, 429);
+
+  const { data: key } = await admin.rpc("integration_secret", { provider_: provider });
+  if (!key) return json(req, { error: (provider === "anthropic" ? "Claude" : "OpenAI") + " is not connected. The owner connects it in AI & Integrations." }, 400);
+
+  let clientId: string | null = null, projectId: number | null = null;
+  if (!parent && body.project_id) {
+    const { data: pr } = await admin.from("projects").select("id, client_id").eq("id", Number(body.project_id)).maybeSingle();
+    if (pr) { projectId = pr.id; clientId = pr.client_id; }
+  }
+  const { data: build, error: insErr } = await admin.from("ai_builds").insert({
+    title, brief, provider, model, status: "running", created_by: u.user.id,
+    client_id: parent ? parent.client_id : clientId, project_id: parent ? parent.project_id : projectId,
+    parent_id: parent ? parent.id : null, revision_note: parent ? instruction : null,
+  }).select("id").single();
+  if (insErr || !build) return json(req, { error: insErr?.message || "Could not start" }, 500);
+
+  const userMsg = parent
+    ? "Client brief:\n" + brief + "\n\nCurrent prototype:\n" + parent.html + "\n\nChange it as follows, keep everything else, and return the full updated file plus NOTES:\n" + instruction
+    : "Client brief:\n" + brief + "\n\nMake the prototype.";
+
+  const work = (async () => {
+    try {
+      const r = await callAI(provider, model, key as string, SYSTEM, userMsg, settings.max_output_tokens || 12000);
+      const cost = costCents(settings, provider, r.inT, r.outT);
+      await admin.from("ai_usage").insert({ build_id: build.id, provider, model, input_tokens: r.inT, output_tokens: r.outT, cost_cents: cost, created_by: u.user.id });
+      const out = splitOutput(r.text);
+      if (!out.html) {
+        await admin.from("ai_builds").update({ status: "failed", error: r.cut ? "The answer was cut off. Raise the output limit in AI & Integrations, or shorten the brief." : "The AI did not return a web page. Try again.", input_tokens: r.inT, output_tokens: r.outT, cost_cents: cost, updated_at: new Date().toISOString() }).eq("id", build.id);
+        return;
+      }
+      await admin.from("ai_builds").update({ status: "ready", html: out.html, notes: out.notes, input_tokens: r.inT, output_tokens: r.outT, cost_cents: cost, updated_at: new Date().toISOString() }).eq("id", build.id);
+    } catch (e) {
+      const m = (e as Error).name === "TimeoutError" ? "The AI took too long. Try again, or shorten the brief." : String((e as Error).message || e).slice(0, 400);
+      await admin.from("ai_builds").update({ status: "failed", error: m, updated_at: new Date().toISOString() }).eq("id", build.id);
+    }
+  })();
+  // @ts-ignore EdgeRuntime exists in Supabase Edge Functions
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(work); else await work;
+  return json(req, { id: build.id, status: "running" });
+});

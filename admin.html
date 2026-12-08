@@ -340,7 +340,7 @@
 <script src="config.js?v=4"></script>
 <script src="assets/api.js?v=4"></script>
 <script src="assets/chat.js?v=3"></script>
-<script src="assets/studio.js?v=3"></script>
+<script src="assets/studio.js?v=4"></script>
 <script>
 (function () {
   var sb = LZ.sb, check = LZ.check, esc = LZ.esc, money = LZ.money, when = LZ.when;
@@ -856,6 +856,7 @@
   function info(lines) { return '<div class="card stack">' + lines.map(function (l) { return '<div class="item" style="padding:10px 0"><div class="main"><strong style="white-space:normal">' + l[0] + '</strong><span>' + l[1] + '</span></div></div>'; }).join('') + '</div>'; }
   var NOTE = function (t) { return '<p class="muted" style="margin:0;font-size:13px">' + t + '</p>'; };
   function setRender() {
+    if (window.LZNav) LZNav.push();
     var v = setStack[setStack.length - 1], out, page = v.indexOf('page:') === 0 ? SITE_PAGES.filter(function (p) { return p[0] === v.slice(5); })[0] : null;
     if (v === 'menu' || v === 'orgmenu') out = generalMenu();
     else if (v === 'web') out = screen('web', 'Website & Public Content', 'Choose a page to edit.', rows([['home', 'home', 'Home page', 'lytmoz.com']].concat(SITE_PAGES.map(function (p) { return ['page:' + p[0], p[1], p[2], 'lytmoz.com' + p[3]]; }))));
@@ -1012,6 +1013,7 @@
         : '<p class="muted" style="margin:0;font-size:13.5px">Everyone at Lytmoz is already in this department.' + (coOwner() ? ' Add more people under People & Roles.' : '') + '</p>') : '') + '</div>';
   }
   function renderCompany() {
+    if (window.LZNav) LZNav.push();
     if (co.tab === 'orgroom') { $('co-title').textContent = 'Organization Room'; $('co-sub').textContent = 'Company news and discussion for everyone at Lytmoz.'; $('co-view').innerHTML = co.loaded ? orgRoomHtml() : '<p class="muted">Loading…</p>'; return; }
     if (co.tab === 'teamrooms') { $('co-title').textContent = 'Team Rooms'; $('co-sub').textContent = 'Each team\'s private room. You can read them; only the team posts.'; $('co-view').innerHTML = co.loaded ? teamRoomHtml(true) : '<p class="muted">Loading…</p>'; return; }
     if (co.tab === 'reports') { $('co-title').textContent = 'Reported conversations'; $('co-sub').textContent = 'Private chats you can read because someone reported them.'; $('co-view').innerHTML = reportsHtml(); return; }
@@ -1273,6 +1275,7 @@
   function wsPost(p) { return '<div class="bub ' + (p.author === co.me.id ? 'me' : 'them') + '">' + esc(p.text) + '<small>' + esc(p.author === co.me.id ? 'You' : coName(p.author)) + ' · ' + when(p.created_at) + '</small></div>'; }
   function wsEmpty(icon, title, text) { return '<div class="card stack" style="align-items:flex-start;gap:10px"><span class="co-ic">' + IC(icon) + '</span><strong style="font-size:17px">' + title + '</strong><p class="muted" style="margin:0;line-height:1.6">' + text + '</p></div>'; }
   function renderWs() {
+    if (window.LZNav) LZNav.push();
     if (!$('ws-view') || !co.me) return;
     var mine = wsDepts(), first = String(co.me.name || '').trim().split(/\s+/)[0], h = new Date().getHours(), out = '';
     if (ws.dept === null || !mine.some(function (d) { return d.id === ws.dept; })) ws.dept = mine.length ? mine[0].id : null;
@@ -2715,10 +2718,58 @@
     if (tab === 'menu') renderMenuEditor();
     if (tab === 'chat' && hqChat) hqChat.refresh();
     if (tab === 'staffchat') mountOwnerStaffChat();
-    markNav(key); ddClose(); sideOpen(false);
+    markNav(key); ddClose(); sideOpen(false, true); navPush();
     if (tab !== 'reports' || !sub) window.scrollTo(0, 0);
   }
-  function sideOpen(on) { document.body.classList.toggle('side-open', on); $('side-open').setAttribute('aria-expanded', on ? 'true' : 'false'); }
+
+  // ===== Phone back button: every screen you open is one step back, like any app =====
+  var navLock = false, navReplaceNext = false, navIgnorePop = false;
+  function navSnap() {
+    var st = window.LZStudio && LZStudio.key ? LZStudio.key() : 'studio', panel = (document.querySelector('[data-panel]:not([hidden])') || {}).dataset;
+    panel = panel ? panel.panel : '';
+    if (document.body.classList.contains('owner-mode')) {
+      var k = hqKey.indexOf('studio') === 0 ? st : hqKey.indexOf('co:') === 0 && co.tab ? 'co:' + co.tab : hqKey;
+      return { o: k, set: panel === 'settings' && setStack ? setStack.slice() : null };
+    }
+    if (document.body.classList.contains('staff-mode')) return { p: panel, w: ws.tab, d: ws.dept, c: co.tab, s: panel === 'studio' ? st : null };
+    return null;
+  }
+  function navSame(a, b) { return !!a && !!b && JSON.stringify(Object.assign({}, a, { drawer: 0 })) === JSON.stringify(Object.assign({}, b, { drawer: 0 })); }
+  function navPush() {
+    if (navLock) return; var snap = navSnap(); if (!snap) return;
+    if (navReplaceNext) { navReplaceNext = false; history.replaceState(snap, ''); return; }
+    if (!history.state || !(history.state.o || history.state.p)) history.replaceState(snap, '');
+    else if (!navSame(history.state, snap)) history.pushState(snap, '');
+  }
+  window.LZNav = { push: function () { setTimeout(navPush, 0); } };
+  window.addEventListener('popstate', function (e) {
+    var s = e.state;
+    if (navIgnorePop) { navIgnorePop = false; return; }
+    if (document.body.classList.contains('side-open')) { navLock = true; sideOpen(false); navLock = false; if (s && navSame(s, navSnap())) return; }
+    if (!s || !(s.o || s.p)) return;
+    if (navSame(s, navSnap())) return;
+    navLock = true;
+    try {
+      if (s.o) {
+        goTo(s.o);
+        if (s.set && s.set.length) { setStack = s.set.slice(); if (siteLoaded) setRender(); }
+      } else if (s.p === 'studio') { if (window.LZStudio) LZStudio.open(s.s && s.s !== 'studio' ? 'build:' + s.s.split(':')[1] : null); }
+      else if (s.p === 'company') { var cb = document.querySelector('.nav-i[data-tab="company"][data-co-tab="' + s.c + '"]') || document.querySelector('.nav-i[data-tab="company"]'); if (cb) cb.click(); co.tab = s.c || co.tab; if (co.loaded) renderCompany(); }
+      else {
+        var wb = document.querySelector('.nav-i[data-tab="ws"][data-ws-tab="' + s.w + '"]');
+        if (wb) wb.click(); else { var home = document.querySelector('.nav-i[data-tab="ws"][data-ws-tab="overview"]'); if (home) home.click(); }
+        ws.tab = s.w || 'overview'; if (s.d != null) ws.dept = s.d; wsGo(ws.tab);
+      }
+    } finally { setTimeout(function () { navLock = false; }, 0); }
+  });
+  function sideOpen(on, byNav) {
+    var was = document.body.classList.contains('side-open');
+    if (on && !was && !navLock && history.state && (history.state.o || history.state.p)) history.pushState(Object.assign({}, history.state, { drawer: 1 }), '');
+    if (!on && was && !navLock && history.state && history.state.drawer) {
+      if (byNav) { history.replaceState(Object.assign({}, history.state, { drawer: 0 }), ''); navReplaceNext = true; } // the new screen takes the menu's step
+      else { navIgnorePop = true; history.back(); } // closed without choosing: remove the menu's step
+    }
+    document.body.classList.toggle('side-open', on); $('side-open').setAttribute('aria-expanded', on ? 'true' : 'false'); }
   document.addEventListener('click', function (e) {
     var t = e.target, x;
     if (!document.body.classList.contains('owner-mode')) return;

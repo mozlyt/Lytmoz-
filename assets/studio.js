@@ -80,6 +80,7 @@
 
   // ---------- list ----------
   function paint() {
+    if (window.LZNav) LZNav.push();
     var view = $('studio-view'); if (!view) return;
     if (S.view === 'build') return paintBuild();
     var ready = (S.access.ai_ready || []);
@@ -103,6 +104,7 @@
 
   // ---------- one build ----------
   function paintBuild() {
+    if (window.LZNav) LZNav.push();
     var view = $('studio-view');
     view.innerHTML = '<button type="button" class="back" data-ai-back>' + ICN('back') + 'All prototypes</button><p class="muted">Loading…</p>';
     sb.from('ai_builds').select('*').eq('id', S.id).maybeSingle().then(check).then(function (b) {
@@ -264,5 +266,5 @@
     if ((x = t.closest('[data-ai-rm]'))) { f = x.closest('form'); if (!confirm('Remove this connection? The saved key is deleted.')) return; x.disabled = true; return void sb.rpc('integration_remove', { provider_: f.dataset.p }).then(check).then(function () { settings($('ai-settings')); }).catch(function (err) { x.disabled = false; msg(f.querySelector('.msg'), err.message, 'err'); }); }
   });
 
-  window.LZStudio = { start: start, open: open, settings: settings };
+  window.LZStudio = { start: start, open: open, settings: settings, key: function () { return S.view === 'build' && S.id ? 'studio:' + S.id : 'studio'; } };
 })();

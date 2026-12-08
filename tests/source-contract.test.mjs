@@ -115,3 +115,12 @@ test("HQ Home is the owner's start page and builds its figures from live state",
   assert.match(html, /function renderHome\(/);
   assert.doesNotMatch(html, /1,428|24 Depts|V2\.4 Live/);
 });
+
+test("HQ screens add a step to the phone's back history", async () => {
+  const html = await read("../admin.html");
+  assert.match(html, /addEventListener\('popstate'/);
+  assert.match(html, /history\.pushState\(snap, ''\)/);
+  assert.match(html, /markNav\(key\); ddClose\(\); sideOpen\(false, true\); navPush\(\);/);
+  const js = await read("../assets/studio.js");
+  assert.match(js, /LZNav\.push\(\)/);
+});

@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/hq-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=31">
+<link rel="stylesheet" href="assets/app.css?v=33">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -340,7 +340,8 @@
 <script src="config.js?v=4"></script>
 <script src="assets/api.js?v=4"></script>
 <script src="assets/chat.js?v=3"></script>
-<script src="assets/studio.js?v=4"></script>
+<script src="assets/studio.js?v=5"></script>
+<script src="assets/assistant.js?v=2"></script>
 <script>
 (function () {
   var sb = LZ.sb, check = LZ.check, esc = LZ.esc, money = LZ.money, when = LZ.when;
@@ -365,12 +366,14 @@
       document.body.classList.toggle('is-head', co.role === 'head');
       document.querySelector('.nav-i[data-tab="ws"][data-ws-tab="overview"]').click();
       if (window.LZStudio) LZStudio.start();
+      if (window.LZAssist) LZAssist.start();
       return;
     }
     document.body.classList.remove('staff-mode', 'is-head');
     document.body.classList.add('owner-mode');
     if (!$('side-nav').firstChild) buildShell();
     if (window.LZStudio) LZStudio.start();
+    if (window.LZAssist) LZAssist.start();
     $('me-name').textContent = p.name; $('me-av').textContent = initialsOf(p.name);
     loadHqMenu(); refreshInvReqN(); if (!co.loaded) loadCompany(); loadClientOperations(); loadStaffWork(); roomLoad(); roomLive(); sb.from('chat_reports').select('id').eq('status', 'open').then(check).then(function (r) { repOpenN = r.length; paintBadges(); }).catch(function () {});
     if (!hqChat && window.LZChat) hqChat = LZChat.mount($('hq-chat-root'), { me: p, isAdmin: true, only: 'clients', onUnread: function (n) { chatUnread = n; paintBadges(); } });
@@ -2734,7 +2737,7 @@
     if (document.body.classList.contains('staff-mode')) return { p: panel, w: ws.tab, d: ws.dept, c: co.tab, s: panel === 'studio' ? st : null };
     return null;
   }
-  function navSame(a, b) { return !!a && !!b && JSON.stringify(Object.assign({}, a, { drawer: 0 })) === JSON.stringify(Object.assign({}, b, { drawer: 0 })); }
+  function navSame(a, b) { return !!a && !!b && JSON.stringify(Object.assign({}, a, { drawer: 0, ai: 0 })) === JSON.stringify(Object.assign({}, b, { drawer: 0, ai: 0 })); }
   function navPush() {
     if (navLock) return; var snap = navSnap(); if (!snap) return;
     if (navReplaceNext) { navReplaceNext = false; history.replaceState(snap, ''); return; }

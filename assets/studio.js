@@ -198,6 +198,7 @@
         '<label style="flex:1 1 140px">Claude input<input name="ai_" type="number" min="0" step="0.01" value="' + cents(s.anthropic_in_cents) + '"></label><label style="flex:1 1 140px">Claude output<input name="ao" type="number" min="0" step="0.01" value="' + cents(s.anthropic_out_cents) + '"></label>' +
         '<label style="flex:1 1 140px">OpenAI input<input name="oi" type="number" min="0" step="0.01" value="' + cents(s.openai_in_cents) + '"></label><label style="flex:1 1 140px">OpenAI output<input name="oo" type="number" min="0" step="0.01" value="' + cents(s.openai_out_cents) + '"></label></div></fieldset>' +
         '<label>Monthly spending limit in US dollars <span class="muted" style="font-weight:400">· empty means no limit</span><input name="lim" type="number" min="0" step="1" value="' + (s.monthly_limit_cents == null ? '' : s.monthly_limit_cents / 100) + '"></label>' +
+        '<label>Who can use the Ask AI assistant<select name="cf"><option value="everyone"' + (s.chat_for === 'everyone' ? ' selected' : '') + '>Everyone at Lytmoz</option><option value="permission"' + (s.chat_for === 'permission' ? ' selected' : '') + '>Only positions with the "Use the AI assistant" permission</option><option value="owner"' + (s.chat_for === 'owner' ? ' selected' : '') + '>Only me</option></select></label>' +
         '<label>Longest answer the AI may write (tokens)<input name="mx" type="number" min="2000" max="64000" step="1000" value="' + s.max_output_tokens + '"></label>' +
         '<p class="muted" style="margin:0;font-size:13px">Spent this month: ' + dollars(S.access.month_cents) + '. Each provider also lets you set a hard limit on their own billing page.</p>' +
         '<div class="row"><button class="btn" type="submit">Save</button><p class="msg" role="status" style="margin:0"></p></div></form>';
@@ -246,7 +247,7 @@
     if (f.id === 'ai-set') {
       e.preventDefault(); m = f.querySelector('.msg'); b = f.querySelector('button[type=submit]'); busy(b, true);
       var c = function (v) { return v === '' ? null : Math.round(Number(v) * 100 * 10000) / 10000; };
-      return void sb.from('ai_settings').update({ default_provider: f.dp.value, anthropic_model: f.am.value.trim(), openai_model: f.om.value.trim(), anthropic_in_cents: c(f.ai_.value), anthropic_out_cents: c(f.ao.value), openai_in_cents: c(f.oi.value), openai_out_cents: c(f.oo.value), monthly_limit_cents: f.lim.value === '' ? null : Math.round(Number(f.lim.value) * 100), max_output_tokens: +f.mx.value, updated_at: new Date().toISOString() }).eq('id', 1).then(check)
+      return void sb.from('ai_settings').update({ default_provider: f.dp.value, anthropic_model: f.am.value.trim(), openai_model: f.om.value.trim(), anthropic_in_cents: c(f.ai_.value), anthropic_out_cents: c(f.ao.value), openai_in_cents: c(f.oi.value), openai_out_cents: c(f.oo.value), monthly_limit_cents: f.lim.value === '' ? null : Math.round(Number(f.lim.value) * 100), max_output_tokens: +f.mx.value, chat_for: f.cf.value, updated_at: new Date().toISOString() }).eq('id', 1).then(check)
         .then(function () { busy(b, false); msg(m, 'Saved.', 'ok'); }).catch(function (err) { busy(b, false); msg(m, err.message, 'err'); });
     }
   });

@@ -60,13 +60,15 @@ function splitOutput(text: string) {
   return { html, notes: m ? m[1].trim().slice(0, 4000) : null };
 }
 
-async function callAI(provider: string, model: string, key: string, system: string, user: string, maxOut: number) {
-  const signal = AbortSignal.timeout(140_000);
+type Msg = { role: "user" | "assistant"; content: string };
+async function callAI(provider: string, model: string, key: string, system: string, user: string | Msg[], maxOut: number, timeoutMs = 140_000) {
+  const signal = AbortSignal.timeout(timeoutMs);
+  const msgs: Msg[] = Array.isArray(user) ? user : [{ role: "user", content: user }];
   if (provider === "anthropic") {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST", signal,
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model, max_tokens: maxOut, system, messages: [{ role: "user", content: user }] }),
+      body: JSON.stringify({ model, max_tokens: maxOut, system, messages: msgs }),
     });
     const d = await r.json();
     if (!r.ok) throw new Error("Claude: " + (d?.error?.message || r.status));
@@ -76,7 +78,7 @@ async function callAI(provider: string, model: string, key: string, system: stri
   const r = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST", signal,
     headers: { Authorization: "Bearer " + key, "content-type": "application/json" },
-    body: JSON.stringify({ model, max_completion_tokens: maxOut, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
+    body: JSON.stringify({ model, max_completion_tokens: maxOut, messages: [{ role: "system", content: system }, ...msgs] }),
   });
   const d = await r.json();
   if (!r.ok) throw new Error("OpenAI: " + (d?.error?.message || r.status));
@@ -133,6 +135,55 @@ Deno.serve(async (req) => {
     catch (e) { status = "failed"; note = String((e as Error).message || e).slice(0, 300); }
     await admin.from("integrations").update({ status, status_note: note, checked_at: new Date().toISOString() }).eq("provider", provider);
     return json(req, { status, note });
+  }
+
+  // ---- AI assistant chat (owner and staff) ----
+  if (action === "chat") {
+    if (!access.chat) return json(req, { error: "The AI assistant is not turned on for you. Ask the owner." }, 403);
+    const { data: s0 } = await admin.from("ai_settings").select("*").eq("id", 1).single();
+    const cs = s0 as Settings;
+    const ready: string[] = access.ai_ready || [];
+    if (!ready.length) return json(req, { error: "No AI is connected yet. The owner connects Claude or OpenAI in AI & Integrations." }, 400);
+    const prov = ready.includes(cs.default_provider) ? cs.default_provider : ready[0];
+    const raw = Array.isArray(body.messages) ? body.messages.slice(-20) : [];
+    const msgs: Msg[] = raw.filter((m: any) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content.trim())
+      .map((m: any) => ({ role: m.role, content: String(m.content).slice(0, 8000) }));
+    while (msgs.length && msgs[0].role !== "user") msgs.shift();
+    if (!msgs.length || msgs[msgs.length - 1].role !== "user") return json(req, { error: "Type a message" }, 400);
+    if (msgs.reduce((a, m) => a + m.content.length, 0) > 60000) return json(req, { error: "This chat is too long. Start a new chat." }, 400);
+    const minute = new Date(Date.now() - 60_000).toISOString();
+    const { count: recent } = await admin.from("ai_usage").select("id", { count: "exact", head: true }).eq("created_by", u.user.id).eq("kind", "chat").gte("created_at", minute);
+    if ((recent || 0) >= 8) return json(req, { error: "Too many messages in a minute. Wait a moment." }, 429);
+    if (cs.monthly_limit_cents != null) {
+      const since = new Date(); since.setUTCDate(1); since.setUTCHours(0, 0, 0, 0);
+      const { data: rows } = await admin.from("ai_usage").select("cost_cents").gte("created_at", since.toISOString());
+      const spent = (rows || []).reduce((a: number, r: any) => a + Number(r.cost_cents || 0), 0);
+      if (spent >= cs.monthly_limit_cents) return json(req, { error: "This month's AI limit is reached. The owner can raise it in AI & Integrations." }, 402);
+    }
+    const { data: key } = await admin.rpc("integration_secret", { provider_: prov });
+    if (!key) return json(req, { error: "The AI key is missing. Ask the owner to reconnect it." }, 400);
+    const { data: me } = await admin.from("profiles").select("name").eq("id", u.user.id).maybeSingle();
+    const { data: tasks } = await asUser.from("work_items").select("title, instructions, status, due_on").eq("assignee", u.user.id)
+      .in("status", ["assigned", "in_progress", "returned"]).order("due_on", { ascending: true, nullsFirst: false }).limit(8);
+    const taskText = (tasks || []).map((t: any) => "- " + t.title + " (" + t.status.replace("_", " ") + (t.due_on ? ", due " + t.due_on : "") + ")" + (t.instructions ? ": " + String(t.instructions).slice(0, 300) : "")).join("\n");
+    const system = `You are the Lytmoz work assistant inside Lytmoz HQ. Lytmoz is a web, app and business-systems agency in Accra, Ghana. Lytmoz builds client sites with one GitHub repository per client, Cloudflare Pages hosting and Supabase as the backend.
+You are talking with ${me?.name || "a Lytmoz team member"}${access.owner ? " (the owner)" : ""}. Today is ${new Date().toISOString().slice(0, 10)}.
+${taskText ? "Their open tasks:\n" + taskText : "They have no open tasks right now."}
+Help them do their work well: plan tasks, write and improve client messages, proposals and website copy, explain technical steps, review and write code (HTML, CSS, JavaScript, SQL), and think through problems.
+Rules:
+- Never invent facts about clients, prices, deadlines or Lytmoz policies. If you do not know, say so and suggest asking their manager or the owner.
+- Never ask for, store or repeat passwords, API keys, card numbers or Mobile Money PINs. If someone pastes one, tell them to remove it and change it.
+- You cannot send messages, change HQ data or open websites. Give the steps or the text instead.
+- Keep answers clear, practical and short unless asked for detail. Use simple English suitable for Ghana.`;
+    try {
+      const r = await callAI(prov, prov === "anthropic" ? cs.anthropic_model : cs.openai_model, key as string, system, msgs, 2000, 60_000);
+      const cost = costCents(cs, prov, r.inT, r.outT);
+      await admin.from("ai_usage").insert({ kind: "chat", provider: prov, model: prov === "anthropic" ? cs.anthropic_model : cs.openai_model, input_tokens: r.inT, output_tokens: r.outT, cost_cents: cost, created_by: u.user.id });
+      return json(req, { reply: r.text || "(No answer. Try again.)", cut: r.cut, provider: prov });
+    } catch (e) {
+      const m = (e as Error).name === "TimeoutError" ? "The AI took too long. Try again." : String((e as Error).message || e).slice(0, 300);
+      return json(req, { error: m }, 502);
+    }
   }
 
   // ---- generate / revise ----

@@ -74,7 +74,9 @@ Deno.serve(async (req: Request) => {
     } catch {
       return out({ ok: false, code: "mismatch" });
     }
-    const amountCents = Number(t.amount);
+    // When the customer pays Paystack's fees, `amount` includes them; `requested_amount`
+    // is what was asked for the invoice. Credit the invoice with the requested amount.
+    const amountCents = Number(t.requested_amount ?? t.amount);
     const remainingCents = Number(inv.amount_cents) - Number(inv.paid_cents);
     if (String(meta.lytmoz_invoice) !== String(invoiceId) || t.currency !== inv.currency) {
       return out({ ok: false, code: "mismatch" });

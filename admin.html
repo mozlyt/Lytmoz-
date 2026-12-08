@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/hq-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=28">
+<link rel="stylesheet" href="assets/app.css?v=29">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -339,7 +339,7 @@
 <script src="config.js?v=4"></script>
 <script src="assets/api.js?v=4"></script>
 <script src="assets/chat.js?v=3"></script>
-<script src="assets/studio.js?v=2"></script>
+<script src="assets/studio.js?v=3"></script>
 <script>
 (function () {
   var sb = LZ.sb, check = LZ.check, esc = LZ.esc, money = LZ.money, when = LZ.when;
@@ -1351,6 +1351,7 @@
     var t = e.target, x;
     if ((x = t.closest('.nav-i[data-tab="ws"]'))) { ws.tab = x.dataset.wsTab || 'overview'; loadCompany(); return; }
     if (!co.loaded) return;
+    if (t.closest('[data-ws-studio]')) { var sb_ = document.querySelector('.hq-nav .studio-b'); if (sb_) sb_.click(); return; }
     if ((x = t.closest('[data-ws-go]'))) return wsGo(x.dataset.wsGo);
     if ((x = t.closest('[data-ws-dept]'))) { ws.dept = +x.dataset.wsDept; return renderWs(); }
     var inv = function (id) { return co.invites.filter(function (i) { return i.id === +id; })[0]; };
@@ -1737,6 +1738,20 @@
     var d = new Date(), mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     return '<div class="wsx-week">' + [0, 1, 2, 3, 4].map(function (i) { var x = new Date(mon); x.setDate(mon.getDate() + i); var on = x.toDateString() === d.toDateString(); return '<span class="' + (on ? 'on' : '') + '"><small>' + x.toLocaleDateString('en-GB', { weekday: 'short' }) + '</small><b>' + x.getDate() + '</b></span>'; }).join('') + '</div>';
   }
+  // Every section the person can open, shown as app tiles: tasks, their department, rooms, the sections their
+  // position gives them, and Prototypes when they have it. Built from the menu, so permissions stay the source of truth.
+  function wsApps(wc, posts) {
+    var counts = { work: wk.loaded ? wc.todo + wc.doing : 0, messages: posts.length };
+    var apps = [].slice.call(document.querySelectorAll('.hq-nav .nav-i[data-tab="ws"], .hq-nav .studio-b')).filter(function (b) {
+      return b.dataset.wsTab !== 'overview' && !b.hidden && getComputedStyle(b).display !== 'none';
+    }).map(function (b) {
+      var u = b.querySelector('use'), icon = u ? (u.getAttribute('href') || '').replace('#i-', '') : 'overview', label = (b.querySelector('span') || b).textContent.trim();
+      var n = counts[b.dataset.wsTab] || 0;
+      return '<button type="button" class="wsx-app" ' + (b.classList.contains('studio-b') ? 'data-ws-studio' : 'data-ws-go="' + esc(b.dataset.wsTab) + '"') + '><span class="side-app-icon">' + IC(icon) + (n ? '<b class="side-app-n">' + (n > 99 ? '99+' : n) + '</b>' : '') + '</span><strong>' + esc(label) + '</strong></button>';
+    });
+    return '<section class="card wsx-apps-card"><div class="wsx-ch"><h2>' + IC('overview') + 'My apps</h2></div><div class="wsx-apps">' + apps.join('') + '</div></section>';
+  }
+  window.LZWsRefresh = function () { if (ws && ws.tab === 'overview' && document.body.classList.contains('staff-mode')) renderWs(); };
   function wsOverview(mine, posts) {
     var first = String(co.me.name || '').trim().split(/\s+/)[0], h = new Date().getHours(), c = wsClock(), f = wsFocus(), ps = ws.me ? ws.me.positions : [];
     var d0 = mine[0], sup = d0 ? wsSupervisor(d0) : null, role = d0 ? wsRole(d0) : '', lead = ps.filter(function (p) { return p.level <= 2; })[0];
@@ -1764,7 +1779,7 @@
     return '<div class="wsx-hero"><div><h3>Good ' + (h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening') + ', ' + esc(first) + '</h3><p>' + esc((ws.me && ws.me.settings && ws.me.settings.welcome) || 'Your work environment is ready. Let\'s make it happen today.') + '</p></div>' +
       '<div class="wsx-clock">' + IC('activity') + '<div><b id="wsx-day">' + c.day + '</b><span id="wsx-time">' + c.time + '</span></div></div></div>' +
       '<div class="wsx-grid"><div class="wsx-main">' +
-        '<div class="card wsx-quick">' + quick.map(function (q) { return '<button type="button" data-ws-go="' + q[0] + '">' + IC(q[1]) + '<strong>' + q[2] + '</strong>' + (q[3] ? '<small>(' + q[3] + ')</small>' : '') + '</button>'; }).join('') + '</div>' +
+        wsApps(wc, posts) +
         '<div class="wsx-two">' + wsCard('case', 'My Tasks', 'work', tasks) + wsCard(f.icon, f.title, f.k ? 'b:' + f.k : null, '<div id="wsx-focus"><p class="muted" style="margin:0">Loading…</p></div>') + '</div>' +
         '<div class="wsx-three">' + wsCard('chat', 'Team Chat', 'messages', chat) + wsCard('activity', 'This Week', 'work', cal) + wsCard('megaphone', 'Announcements', 'orgroom', news) + '</div>' +
         '<div class="wsx-three">' + wsCard('team', 'My Team', myTeams().length ? 'teamroom' : null, myTeamCard()) + wsCard('chart', 'My Performance', 'work', myPerfCard()) + wsCard('bell', 'My Notifications', 'notify', (myNotes().slice(0, 5).map(noteRow).join('') || '<div class="wsx-empty">' + IC('bell') + '<p>Nothing new. Tasks, reviews, news and decisions about you appear here.</p></div>')) + '</div>' +
@@ -2456,7 +2471,7 @@
   // ===== Owner HQ layout: sidebar, top bar, dashboard, reports, help, governance pages =====
   var NAV = {
     side: [
-      { id: 'org', icon: 'org', label: 'Organization Structure', items: [
+      { id: 'org', icon: 'org', label: 'Organization Structure', desc: 'Owner, board, executives, departments, teams and positions.', items: [
         ['co:owner', 'crown', 'Owner / Founder', 'Your overall authority and duties as owner.'],
         ['co:board', 'biz', 'Board of Directors', 'Governance seats: chair, members and secretary.'],
         ['co:ceo', 'members', 'CEO – Chief Executive', 'Who leads daily operations and reports to you.'],
@@ -2466,10 +2481,10 @@
         ['co:teams', 'team', 'Teams', 'Teams inside each department and their leaders.'],
         ['co:people', 'members', 'Members & Staff', 'Invite and manage everyone who works for Lytmoz.'],
         ['co:authority', 'shield', 'Roles & Permissions', 'What each level is allowed to do.']] },
-      { id: 'studio', icon: 'bolt', label: 'AI Studio', items: [
+      { id: 'studio', icon: 'bolt', label: 'AI Studio', desc: 'AI prototypes for clients, and the services Lytmoz builds with.', items: [
         ['studio', 'sites', 'AI Prototypes', 'Turn a client brief into a draft site, then hand it to a builder.'],
         ['set:ai', 'key', 'AI & Integrations', 'Claude, OpenAI, GitHub, Supabase and Cloudflare.']] },
-      { id: 'work', icon: 'projects', label: 'Projects & Tasks', items: [
+      { id: 'work', icon: 'projects', label: 'Projects & Tasks', desc: 'Assign staff work, review submissions and follow projects.', items: [
         ['co:tasks', 'case', 'Staff tasks', 'Assign work to your staff and review what they submit.'],
         ['projects', 'projects', 'Clients & projects', 'Every client project, its stage, updates and invoices.'],
         ['svc', 'services', 'Service requests', 'New work clients have asked for.'],
@@ -2477,24 +2492,24 @@
         ['sites', 'sites', 'Websites & apps', 'The websites and apps you run for clients.'],
         ['files', 'files', 'Client files', 'Files clients have uploaded.'],
         ['infra', 'key', 'Client accounts', 'Accounts, domains and renewals for each client.']] },
-      { id: 'icomm', icon: 'megaphone', label: 'Internal Communication', items: [
+      { id: 'icomm', icon: 'megaphone', label: 'Internal Communication', desc: 'News, rooms and messages inside Lytmoz.', items: [
         ['staffchat', 'chat', 'Staff messages', 'Private chats between you and your staff.'],
         ['co:orgroom', 'megaphone', 'Organization Room', 'Company news and discussion for everyone at Lytmoz.'],
         ['co:deptrooms', 'chat', 'Department Rooms', 'Read each department\'s private room.'],
         ['co:teamrooms', 'team', 'Team Rooms', 'Read each team\'s private room.'],
         ['co:reports', 'shield', 'Reported conversations', 'Private chats someone has reported to you.']] },
-      { id: 'comm', icon: 'chat', label: 'Communication', items: [
+      { id: 'comm', icon: 'chat', label: 'Communication', desc: 'Talking with clients and staff.', items: [
         ['chat', 'chat', 'Messages', 'Live one-to-one chat with clients, like WhatsApp.'],
         ['messages', 'support', 'Support', 'Support requests clients send to Lytmoz.'],
         ['email', 'inbox', 'Email', 'Write to clients and open the Lytmoz mailbox.'],
         ['leads', 'inbox', 'Consultations', 'Consultation requests sent from the website.']] },
-      { id: 'rep', icon: 'chart', label: 'Reports & Analytics', items: [
+      { id: 'rep', icon: 'chart', label: 'Reports & Analytics', desc: 'Figures, records and what happened in HQ.', items: [
         ['dash', 'overview', 'Dashboard overview', 'Key figures, requests and activity at a glance.'],
         ['reports:rev', 'wallet', 'Revenue', 'Money received month by month and what is still owed.'],
         ['reports:req', 'projects', 'Requests & projects', 'Requests per month and projects by stage.'],
         ['reports:cli', 'members', 'Clients & businesses', 'New clients and businesses over time.']] },
       { key: 'activity', icon: 'activity', label: 'System Logs', desc: 'A record of every change made in HQ and the client portal.' },
-      { id: 'set', icon: 'gear', label: 'Organization Settings', items: [
+      { id: 'set', icon: 'gear', label: 'Organization Settings', desc: 'How Lytmoz runs inside: structure, joining, work and records.', items: [
         ['set:ostruct', 'flow', 'Structure', 'Departments, teams and the five levels.'],
         ['set:opos', 'shield', 'Positions & permissions', 'What each position sees and may do.'],
         ['set:ojoin', 'members', 'Joining & leaving', 'Invitations and what happens when someone leaves.'],
@@ -2502,7 +2517,7 @@
         ['set:ows', 'home', 'Staff workspace', 'What staff see when they sign in.'],
         ['set:ocomm', 'megaphone', 'Communication', 'Rooms, private messages and who is stopped.'],
         ['set:orecords', 'activity', 'Organization records', 'Who did what across Lytmoz.']] },
-      { id: 'help', icon: 'help', label: 'Help & Support', items: [
+      { id: 'help', icon: 'help', label: 'Help & Support', desc: 'How HQ works, and helping clients.', items: [
         ['help', 'help', 'How HQ works', 'What every button in Admin HQ does.'],
         ['messages', 'support', 'Client support', 'Answer clients who need help.']] },
       { key: 'settings', icon: 'gear', label: 'General Settings', desc: 'Every setting in one place: organization, public site and account.' }
@@ -2537,24 +2552,56 @@
     var k = {}; barMenu().forEach(function (b) { if (b.hidden) return; b.items.forEach(function (i) { if (!i[3]) k[i[0]] = 1; }); }); return k;
   }
   function inBar(key, k) { return !!(k[key] || (key.indexOf('reports:') === 0 && k.reports)); }
+  var sideGroups = [], activeSideGroup = null;
+  function showSideGroup(id) {
+    var g = sideGroups.filter(function (x) { return x.id === id; })[0];
+    if (!g) return;
+    activeSideGroup = id;
+    var home = $('side-apps'), detail = $('side-app-detail');
+    if (home) home.hidden = true;
+    if (detail) {
+      detail.hidden = false;
+      $('side-app-title').textContent = g.label;
+      var hi = document.querySelector('#side-app-detail .side-app-detail-heading use'); if (hi) hi.setAttribute('href', '#i-' + g.icon);
+      $('side-app-description').textContent = g.desc || 'Choose a workspace area.';
+      $('side-app-items').innerHTML = g.key
+        ? '<button type="button" class="sg-i" data-go="' + g.key + '">' + ICN(g.icon) + '<span>Open ' + esc(g.label) + '</span></button>'
+        : g.items.map(function (i) { return '<button type="button" class="sg-i" data-go="' + i[0] + '">' + ICN(i[1]) + '<span>' + esc(i[2]) + '</span></button>'; }).join('');
+    }
+  }
+  function showSideApps() {
+    activeSideGroup = null;
+    if ($('side-apps')) $('side-apps').hidden = false;
+    if ($('side-app-detail')) $('side-app-detail').hidden = true;
+  }
   function buildShell() {
-    var bk = barKeys(), known = {}; NAV.side.forEach(function (g) { if (g.key) known[g.key] = 1; (g.items || []).forEach(function (i) { known[i[0]] = 1; }); });
+    var bk = barKeys(), known = {};
+    NAV.side.forEach(function (g) { if (g.key) known[g.key] = 1; (g.items || []).forEach(function (i) { known[i[0]] = 1; }); });
     var more = Object.keys(PUB).filter(function (k) { return !bk[k] && !known[k]; }).map(function (k) { return [k, PUB[k][0], PUB[k][1]]; });
-    var groups = NAV.side.slice(); if (more.length) groups.splice(groups.length - 1, 0, { id: 'more', icon: 'menu', label: 'More', items: more });
-    var side = groups.map(function (g) {
-      if (g.key && inBar(g.key, bk)) return '';
-      if (!g.key) { g = Object.assign({}, g, { items: g.items.filter(function (i) { return !inBar(i[0], bk); }) }); if (!g.items.length) return ''; }
-      if (g.key) return '<button type="button" class="sg-h solo" data-go="' + g.key + '">' + ICN(g.icon) + '<span>' + g.label + '</span></button>';
-      return '<div class="sg"><button type="button" class="sg-h" data-sg="' + g.id + '" aria-expanded="' + (g.id === 'org') + '">' + ICN(g.icon) + '<span>' + g.label + '</span>' + ICN('chev', 'sg-chev') + '</button>' +
-        '<div class="sg-items" id="sg-' + g.id + '"' + (g.id === 'org' ? '' : ' hidden') + '>' + g.items.map(function (i) { return '<button type="button" class="sg-i" data-go="' + i[0] + '">' + ICN(i[1]) + '<span>' + i[2] + '</span></button>'; }).join('') + '</div></div>';
+    sideGroups = NAV.side.map(function (g) { return Object.assign({}, g, { items: g.items ? g.items.slice() : null }); });
+    if (more.length) sideGroups.splice(sideGroups.length - 1, 0, { id: 'more', icon: 'menu', label: 'More', desc: 'Other tools that are not in the top bar.', items: more });
+    sideGroups = sideGroups.filter(function (g) {
+      if (g.key && inBar(g.key, bk)) return false;
+      if (!g.key) g.items = g.items.filter(function (i) { return !inBar(i[0], bk); });
+      return !!g.key || g.items.length > 0;
+    });
+    var apps = sideGroups.map(function (g) {
+      var count = g.items ? g.items.length : 1;
+      var keys = g.key ? [g.key] : g.items.map(function (i) { return i[0]; });
+      return '<button type="button" class="side-app" ' + (g.key ? 'data-go="' + esc(g.key) + '"' : 'data-app-group="' + esc(g.id) + '"') + ' data-app-keys="' + esc(keys.join(' ')) + '">' +
+        '<span class="side-app-icon">' + ICN(g.icon) + '<b class="side-app-n" hidden></b></span><span class="side-app-copy"><strong>' + esc(g.label) + '</strong><small>' + (g.key ? 'Open' : count + (count === 1 ? ' tool' : ' tools')) + '</small></span>' + ICN('chev', 'side-app-chevron') + '</button>';
     }).join('');
-    $('side-nav').innerHTML = side + '<button type="button" class="sg-h solo" id="side-logout">' + ICN('logout') + '<span>Log out</span></button>';
+    $('side-nav').innerHTML =
+      '<div class="side-apps" id="side-apps"><div class="side-apps-heading"><span>WORKSPACES</span><small>Select a module to open its tools</small></div><div class="side-app-grid">' + apps + '</div></div>' +
+      '<section class="side-app-detail" id="side-app-detail" hidden><button type="button" class="side-app-back" data-app-back>' + ICN('back') + ' All modules</button><div class="side-app-detail-heading"><span class="side-app-icon">' + ICN('overview') + '</span><div><strong id="side-app-title"></strong><small id="side-app-description"></small></div></div><div class="side-app-items" id="side-app-items"></div></section>' +
+      '<button type="button" class="sg-h solo side-logout" id="side-logout">' + ICN('logout') + '<span>Log out</span></button>';
     $('bar-menu').innerHTML = barMenu().filter(function (b) { return !b.hidden; }).map(function (b) {
       var vis = b.items.filter(function (i) { return !i[3]; }), keys = vis.map(function (i) { return i[0]; }).join(' ');
       if (!vis.length) return '';
       return vis.length === 1 ? '<button type="button" class="bm" data-go="' + vis[0][0] + '" data-bkeys="' + keys + '">' + ICN(b.icon) + '<span>' + esc(b.label) + '</span><span class="bm-n" hidden></span></button>'
         : '<button type="button" class="bm" data-dd="' + b.id + '" data-bkeys="' + keys + '" aria-haspopup="true" aria-expanded="false">' + ICN(b.icon) + '<span>' + esc(b.label) + '</span><span class="bm-n" hidden></span>' + ICN('chev', 'bm-down') + '</button>';
     }).join('');
+    showSideApps();
     paintBadges();
   }
   function ddClose() {
@@ -2573,8 +2620,9 @@
   function ddItems(list) { return list.map(function (i) { return '<button type="button" class="dd-i" data-go="' + i[0] + '"' + (i[5] ? ' data-deep="' + i[5] + '"' : '') + '>' + ICN(i[1]) + '<span>' + i[2] + (i[3] ? '<small>' + i[3] + '</small>' : '') + '</span>' + (i[4] ? '<b class="bm-n">' + i[4] + '</b>' : '') + '</button>'; }).join(''); }
   function markNav(key) {
     document.querySelectorAll('#side [data-go],#bar-menu [data-go]').forEach(function (b) { if (b.dataset.go === key) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-    var hit = document.querySelector('#side .sg-i[data-go="' + key + '"]');
-    if (hit) { var box = hit.parentNode; box.hidden = false; box.previousElementSibling.setAttribute('aria-expanded', 'true'); }
+    var match = null;
+    sideGroups.some(function (g) { if ((g.items || []).some(function (i) { return i[0] === key; }) || g.key === key) { match = g; return true; } return false; });
+    if (match) showSideGroup(match.id || match.key);
     document.querySelectorAll('#bar-menu [data-dd]').forEach(function (b) {
       var g = barMenu().filter(function (x) { return x.id === b.dataset.dd; })[0];
       b.classList.toggle('on', !!(g && g.items.some(function (i) { return i[0] === key && !i[3]; })));
@@ -2608,6 +2656,8 @@
   document.addEventListener('click', function (e) {
     var t = e.target, x;
     if (!document.body.classList.contains('owner-mode')) return;
+    if ((x = t.closest('[data-app-back]'))) { showSideApps(); return; }
+    if ((x = t.closest('[data-app-group]'))) { showSideGroup(x.dataset.appGroup); return; }
     if ((x = t.closest('[data-go]')) && !t.closest('[data-panel="company"] form')) { e.preventDefault(); goTo(x.dataset.go); return; }
     if ((x = t.closest('[data-sg]'))) { var box = $('sg-' + x.dataset.sg), open = box.hidden; box.hidden = !open; x.setAttribute('aria-expanded', open ? 'true' : 'false'); return; }
     if ((x = t.closest('[data-dd]'))) { var g = barMenu().filter(function (b) { return b.id === x.dataset.dd; })[0], cnt = badgeCounts(), last = null, html = '';
@@ -2813,6 +2863,10 @@
     document.querySelectorAll('#bar-menu [data-bkeys]').forEach(function (b) {
       var n = b.dataset.bkeys.split(' ').reduce(function (a, k) { return a + (cnt[k] || 0); }, 0), el = b.querySelector('.bm-n');
       el.textContent = n; el.hidden = !n;
+    });
+    document.querySelectorAll('#side-nav [data-app-keys]').forEach(function (b) {
+      var n = b.dataset.appKeys.split(' ').reduce(function (a, k) { return a + (cnt[k] || 0); }, 0), el = b.querySelector('.side-app-n');
+      if (el) { el.textContent = n > 99 ? '99+' : n; el.hidden = !n; }
     });
     $('bell-n').textContent = total; $('bell-n').hidden = !total;
     $('bell').setAttribute('aria-label', 'Notifications' + (total ? ', ' + total + ' waiting' : ''));

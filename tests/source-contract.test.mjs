@@ -107,3 +107,11 @@ test("HQ app launcher copies menu groups instead of changing them, and staff get
   assert.match(html, /function wsApps\(/);
   assert.match(html, /wsApps\(wc, posts\)/);
 });
+
+test("HQ Home is the owner's start page and builds its figures from live state", async () => {
+  const html = await read("../admin.html");
+  assert.match(html, /goTo\('home'\);/);
+  assert.match(html, /data-panel="home"/);
+  assert.match(html, /function renderHome\(/);
+  assert.doesNotMatch(html, /1,428|24 Depts|V2\.4 Live/);
+});

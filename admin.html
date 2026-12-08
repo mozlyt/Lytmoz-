@@ -2537,24 +2537,54 @@
     var k = {}; barMenu().forEach(function (b) { if (b.hidden) return; b.items.forEach(function (i) { if (!i[3]) k[i[0]] = 1; }); }); return k;
   }
   function inBar(key, k) { return !!(k[key] || (key.indexOf('reports:') === 0 && k.reports)); }
+  var sideGroups = [], activeSideGroup = null;
+  function showSideGroup(id) {
+    var g = sideGroups.filter(function (x) { return x.id === id; })[0];
+    if (!g) return;
+    activeSideGroup = id;
+    var home = $('side-apps'), detail = $('side-app-detail');
+    if (home) home.hidden = true;
+    if (detail) {
+      detail.hidden = false;
+      $('side-app-title').textContent = g.label;
+      $('side-app-description').textContent = g.desc || 'Choose a workspace area.';
+      $('side-app-items').innerHTML = g.key
+        ? '<button type="button" class="sg-i" data-go="' + g.key + '">' + ICN(g.icon) + '<span>Open ' + esc(g.label) + '</span></button>'
+        : g.items.map(function (i) { return '<button type="button" class="sg-i" data-go="' + i[0] + '">' + ICN(i[1]) + '<span>' + esc(i[2]) + '</span></button>'; }).join('');
+    }
+  }
+  function showSideApps() {
+    activeSideGroup = null;
+    if ($('side-apps')) $('side-apps').hidden = false;
+    if ($('side-app-detail')) $('side-app-detail').hidden = true;
+  }
   function buildShell() {
-    var bk = barKeys(), known = {}; NAV.side.forEach(function (g) { if (g.key) known[g.key] = 1; (g.items || []).forEach(function (i) { known[i[0]] = 1; }); });
+    var bk = barKeys(), known = {};
+    NAV.side.forEach(function (g) { if (g.key) known[g.key] = 1; (g.items || []).forEach(function (i) { known[i[0]] = 1; }); });
     var more = Object.keys(PUB).filter(function (k) { return !bk[k] && !known[k]; }).map(function (k) { return [k, PUB[k][0], PUB[k][1]]; });
-    var groups = NAV.side.slice(); if (more.length) groups.splice(groups.length - 1, 0, { id: 'more', icon: 'menu', label: 'More', items: more });
-    var side = groups.map(function (g) {
-      if (g.key && inBar(g.key, bk)) return '';
-      if (!g.key) { g = Object.assign({}, g, { items: g.items.filter(function (i) { return !inBar(i[0], bk); }) }); if (!g.items.length) return ''; }
-      if (g.key) return '<button type="button" class="sg-h solo" data-go="' + g.key + '">' + ICN(g.icon) + '<span>' + g.label + '</span></button>';
-      return '<div class="sg"><button type="button" class="sg-h" data-sg="' + g.id + '" aria-expanded="' + (g.id === 'org') + '">' + ICN(g.icon) + '<span>' + g.label + '</span>' + ICN('chev', 'sg-chev') + '</button>' +
-        '<div class="sg-items" id="sg-' + g.id + '"' + (g.id === 'org' ? '' : ' hidden') + '>' + g.items.map(function (i) { return '<button type="button" class="sg-i" data-go="' + i[0] + '">' + ICN(i[1]) + '<span>' + i[2] + '</span></button>'; }).join('') + '</div></div>';
+    sideGroups = NAV.side.slice();
+    if (more.length) sideGroups.splice(sideGroups.length - 1, 0, { id: 'more', icon: 'menu', label: 'More', desc: 'Additional tools and destinations.', items: more });
+    sideGroups = sideGroups.filter(function (g) {
+      if (g.key && inBar(g.key, bk)) return false;
+      if (!g.key) g.items = g.items.filter(function (i) { return !inBar(i[0], bk); });
+      return !!g.key || g.items.length > 0;
+    });
+    var apps = sideGroups.map(function (g) {
+      var count = g.items ? g.items.length : 1;
+      return '<button type="button" class="side-app" data-app-group="' + esc(g.id || g.key) + '">' +
+        '<span class="side-app-icon">' + ICN(g.icon) + '</span><span class="side-app-copy"><strong>' + esc(g.label) + '</strong><small>' + count + (count === 1 ? ' destination' : ' tools') + '</small></span>' + ICN('chev', 'side-app-chevron') + '</button>';
     }).join('');
-    $('side-nav').innerHTML = side + '<button type="button" class="sg-h solo" id="side-logout">' + ICN('logout') + '<span>Log out</span></button>';
+    $('side-nav').innerHTML =
+      '<div class="side-apps" id="side-apps"><div class="side-apps-heading"><span>WORKSPACES</span><small>Select a module to open its tools</small></div><div class="side-app-grid">' + apps + '</div></div>' +
+      '<section class="side-app-detail" id="side-app-detail" hidden><button type="button" class="side-app-back" data-app-back>' + ICN('back') + ' All modules</button><div class="side-app-detail-heading"><span class="side-app-icon">' + ICN('overview') + '</span><div><strong id="side-app-title"></strong><small id="side-app-description"></small></div></div><div class="side-app-items" id="side-app-items"></div></section>' +
+      '<button type="button" class="sg-h solo side-logout" id="side-logout">' + ICN('logout') + '<span>Log out</span></button>';
     $('bar-menu').innerHTML = barMenu().filter(function (b) { return !b.hidden; }).map(function (b) {
       var vis = b.items.filter(function (i) { return !i[3]; }), keys = vis.map(function (i) { return i[0]; }).join(' ');
       if (!vis.length) return '';
       return vis.length === 1 ? '<button type="button" class="bm" data-go="' + vis[0][0] + '" data-bkeys="' + keys + '">' + ICN(b.icon) + '<span>' + esc(b.label) + '</span><span class="bm-n" hidden></span></button>'
         : '<button type="button" class="bm" data-dd="' + b.id + '" data-bkeys="' + keys + '" aria-haspopup="true" aria-expanded="false">' + ICN(b.icon) + '<span>' + esc(b.label) + '</span><span class="bm-n" hidden></span>' + ICN('chev', 'bm-down') + '</button>';
     }).join('');
+    showSideApps();
     paintBadges();
   }
   function ddClose() {
@@ -2573,8 +2603,9 @@
   function ddItems(list) { return list.map(function (i) { return '<button type="button" class="dd-i" data-go="' + i[0] + '"' + (i[5] ? ' data-deep="' + i[5] + '"' : '') + '>' + ICN(i[1]) + '<span>' + i[2] + (i[3] ? '<small>' + i[3] + '</small>' : '') + '</span>' + (i[4] ? '<b class="bm-n">' + i[4] + '</b>' : '') + '</button>'; }).join(''); }
   function markNav(key) {
     document.querySelectorAll('#side [data-go],#bar-menu [data-go]').forEach(function (b) { if (b.dataset.go === key) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-    var hit = document.querySelector('#side .sg-i[data-go="' + key + '"]');
-    if (hit) { var box = hit.parentNode; box.hidden = false; box.previousElementSibling.setAttribute('aria-expanded', 'true'); }
+    var match = null;
+    sideGroups.some(function (g) { if ((g.items || []).some(function (i) { return i[0] === key; }) || g.key === key) { match = g; return true; } return false; });
+    if (match) showSideGroup(match.id || match.key);
     document.querySelectorAll('#bar-menu [data-dd]').forEach(function (b) {
       var g = barMenu().filter(function (x) { return x.id === b.dataset.dd; })[0];
       b.classList.toggle('on', !!(g && g.items.some(function (i) { return i[0] === key && !i[3]; })));
@@ -2608,6 +2639,8 @@
   document.addEventListener('click', function (e) {
     var t = e.target, x;
     if (!document.body.classList.contains('owner-mode')) return;
+    if ((x = t.closest('[data-app-back]'))) { showSideApps(); return; }
+    if ((x = t.closest('[data-app-group]'))) { showSideGroup(x.dataset.appGroup); return; }
     if ((x = t.closest('[data-go]')) && !t.closest('[data-panel="company"] form')) { e.preventDefault(); goTo(x.dataset.go); return; }
     if ((x = t.closest('[data-sg]'))) { var box = $('sg-' + x.dataset.sg), open = box.hidden; box.hidden = !open; x.setAttribute('aria-expanded', open ? 'true' : 'false'); return; }
     if ((x = t.closest('[data-dd]'))) { var g = barMenu().filter(function (b) { return b.id === x.dataset.dd; })[0], cnt = badgeCounts(), last = null, html = '';

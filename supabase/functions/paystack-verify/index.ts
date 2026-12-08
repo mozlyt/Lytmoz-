@@ -40,6 +40,9 @@ Deno.serve(async (req: Request) => {
     const asUser = createClient(url, Deno.env.get("SUPABASE_ANON_KEY") || "sb_publishable_oUnHKZ1NqD1Q7_aKe40Riw_xaMh6e3e", { global: { headers: { Authorization: "Bearer " + token } } });
     const { data: inv } = await asUser.from("invoices").select("id, amount_cents, paid_cents, currency, status").eq("id", invoiceId).maybeSingle();
     if (!inv) return out({ ok: false, error: "Invoice not found" }, 404);
+    if (inv.status === "void" || inv.paid_cents >= inv.amount_cents) {
+      return out({ ok: false, code: "invoice_not_payable" }, 409);
+    }
 
     // Already recorded? Then we are done.
     const { data: seen } = await admin.from("payments").select("id, invoice_id").eq("reference", reference).eq("verified_by", "paystack").maybeSingle();
@@ -55,15 +58,36 @@ Deno.serve(async (req: Request) => {
     if (t.status !== "success") return out({ ok: false, code: "not_paid", status: t.status });
 
     // The payment must have been made for this invoice, in its currency.
-    const meta = typeof t.metadata === "string" ? JSON.parse(t.metadata || "{}") : (t.metadata || {});
-    if (String(meta.lytmoz_invoice) !== String(invoiceId) || t.currency !== inv.currency) return out({ ok: false, code: "mismatch" });
+    let meta: Record<string, unknown>;
+    try {
+      meta = typeof t.metadata === "string" ? JSON.parse(t.metadata || "{}") : (t.metadata || {});
+    } catch {
+      return out({ ok: false, code: "mismatch" });
+    }
+    const amountCents = Number(t.amount);
+    const remainingCents = Number(inv.amount_cents) - Number(inv.paid_cents);
+    if (String(meta.lytmoz_invoice) !== String(invoiceId) || t.currency !== inv.currency) {
+      return out({ ok: false, code: "mismatch" });
+    }
+    if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > remainingCents) {
+      return out({ ok: false, code: "amount_mismatch", remaining_cents: Math.max(remainingCents, 0) }, 409);
+    }
 
     const { error } = await admin.from("payments").insert({
-      invoice_id: invoiceId, client_id: user.id, method: "online", amount_cents: t.amount, currency: t.currency,
+      invoice_id: invoiceId, client_id: user.id, method: "online", amount_cents: amountCents, currency: t.currency,
       reference, note: "Paystack · " + (t.channel || "online"), status: "confirmed", verified_by: "paystack", reviewed_at: new Date().toISOString(),
     });
-    if (error && error.code !== "23505") throw error;
-    return out({ ok: true, confirmed: true, amount_cents: t.amount, currency: t.currency });
+    if (error?.code === "23505") {
+      const { data: duplicate } = await admin.from("payments").select("invoice_id").eq("reference", reference).eq("verified_by", "paystack").maybeSingle();
+      return out({ ok: duplicate?.invoice_id === invoiceId, confirmed: duplicate?.invoice_id === invoiceId });
+    }
+    if (error) {
+      if (error.message?.toLowerCase().includes("invoice payment exceeds balance")) {
+        return out({ ok: false, code: "amount_mismatch" }, 409);
+      }
+      throw error;
+    }
+    return out({ ok: true, confirmed: true, amount_cents: amountCents, currency: t.currency });
   } catch (e) {
     console.error(e);
     return out({ ok: false, error: "Something went wrong on our side." }, 500);

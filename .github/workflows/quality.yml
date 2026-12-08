@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - security/group-candidates-client-only-2026-12-08
 
 permissions:
   contents: read

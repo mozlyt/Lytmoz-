@@ -347,6 +347,7 @@
     $('auth-title').textContent = which === 'login' ? 'Welcome back.' : 'Your Lytmoz account.';
   }
   document.querySelectorAll('[data-auth]').forEach(function (b) { b.addEventListener('click', function () { setAuth(b.dataset.auth); }); });
+  var authMode = /[?&]mode=(login|signup)\b/.exec(location.search); if (authMode) setAuth(authMode[1]);
   function showLogin() { $('app').hidden = true; $('login').hidden = false; }
 
   function renderThread(rows) {

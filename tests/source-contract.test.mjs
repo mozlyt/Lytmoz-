@@ -6,7 +6,7 @@ const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
 // A repeated function name silently replaces the earlier one (this hid HQ's
 // client operations until PR #1), so every page and script is checked.
-for (const file of ["admin.html", "portal.html", "assets/api.js", "assets/chat.js", "assets/content.js", "assets/site.js", "assets/studio.js"]) {
+for (const file of ["admin.html", "portal.html", "assets/api.js", "assets/chat.js", "assets/content.js", "assets/site.js", "assets/studio.js", "assets/assistant.js"]) {
   test(`${file} has no duplicate named function declarations`, async () => {
     const source = await read("../" + file);
     const names = [...source.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]);
@@ -123,4 +123,14 @@ test("HQ screens add a step to the phone's back history", async () => {
   assert.match(html, /markNav\(key\); ddClose\(\); sideOpen\(false, true\); navPush\(\);/);
   const js = await read("../assets/studio.js");
   assert.match(js, /LZNav\.push\(\)/);
+});
+
+test("Ask AI escapes text before formatting and the server checks chat access and limits", async () => {
+  const js = await read("../assets/assistant.js");
+  assert.match(js, /var parts = String\(t\)\.split\('```'\)/);
+  assert.match(js, /esc\(p\)\.replace/);
+  const ts = await read("../supabase/functions/ai-build/index.ts");
+  assert.match(ts, /if \(!access\.chat\)/);
+  assert.match(ts, />= 8\) return json\(req, \{ error: "Too many messages/);
+  assert.match(ts, /Never ask for, store or repeat passwords/);
 });

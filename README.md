@@ -40,3 +40,7 @@ Already set up: see `supabase/README.md`. The site connects through `config.js`.
 - Logins are handled by Supabase Auth.
 - The key in `config.js` is the public (publishable) key; database rules protect the data.
 - No secret keys live in this repository.
+
+## Operating launch
+
+The [30-day operations launch package](docs/operations/README.md) contains the recruitment plan, sales and delivery playbook, service-offer approval template, HQ management controls and product implementation backlog.

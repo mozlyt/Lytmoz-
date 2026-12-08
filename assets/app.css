@@ -623,3 +623,13 @@ body.staff-mode .hq-nav .nav-i[aria-selected="true"] .ic{color:#1a120b}
 .side-logout{margin-top:18px}
 @media(max-width:860px){.side-app-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.side-app{min-height:100px;padding:12px 10px}.side-app-copy strong{font-size:12.5px}}
 @media(min-width:861px){.side-app-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.side-app-icon{position:relative;flex:none}
+.side-app-n{position:absolute;top:-7px;right:-9px;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--copper);color:#1a120b;font-size:11px;font-weight:800;line-height:20px;text-align:center}
+.side-app[aria-current="page"]{border-color:var(--copper)}
+/* Staff workspace: every section as an app tile */
+.wsx-apps-card{padding:18px}
+.wsx-apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin-top:12px}
+.wsx-app{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:104px;padding:14px 8px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#1D1A17,#151310);color:var(--text);font:inherit;font-size:13px;text-align:center;cursor:pointer;transition:border-color .16s,transform .16s}
+.wsx-app:hover,.wsx-app:focus-visible{border-color:var(--copper);transform:translateY(-1px)}
+.wsx-app strong{font-size:12.5px;line-height:1.3;overflow-wrap:anywhere}
+@media(max-width:480px){.wsx-apps{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wsx-app{min-height:92px;padding:10px 6px}}

@@ -45,6 +45,7 @@
     var anchor = document.querySelector('.hq-nav .nav-i[data-tab="ws"][data-ws-tab="work"]'); if (!anchor) return;
     anchor.insertAdjacentHTML('afterend', '<button type="button" class="nav-i studio-b" role="tab" aria-selected="false">' + ICN('sites') + '<span>Prototypes</span></button>');
     document.querySelector('.hq-nav .studio-b').addEventListener('click', function () { open(); });
+    if (window.LZWsRefresh) window.LZWsRefresh();
   }
   function showPanel() {
     document.querySelectorAll('[data-panel]').forEach(function (p) { p.hidden = p.dataset.panel !== 'studio'; });

@@ -99,3 +99,11 @@ test("client preview page shows the draft in a sandbox and only uses the two pub
   assert.match(sql, /revoke all on function public\.ai_build_share\(bigint, integer, text, integer\) from public, anon;/);
   assert.match(sql, /revoke all on function public\.ai_build_invoice\(bigint, bigint\) from public, anon;/);
 });
+
+test("HQ app launcher copies menu groups instead of changing them, and staff get an app grid", async () => {
+  const html = await read("../admin.html");
+  assert.match(html, /sideGroups = NAV\.side\.map\(function \(g\) \{ return Object\.assign\(\{\}, g/);
+  assert.match(html, /data-app-keys=/);
+  assert.match(html, /function wsApps\(/);
+  assert.match(html, /wsApps\(wc, posts\)/);
+});

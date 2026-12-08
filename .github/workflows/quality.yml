@@ -1,0 +1,24 @@
+name: Lytmoz source checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - testing/free-source-checks-2026-12-08
+
+permissions:
+  contents: read
+
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run source-level safety tests
+        run: npm test

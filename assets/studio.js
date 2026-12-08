@@ -60,7 +60,7 @@
   function load() {
     var view = $('studio-view'); if (!view) return;
     if (!S.builds.length) view.innerHTML = '<p class="muted">Loading…</p>';
-    return sb.from('ai_builds').select('id, title, status, provider, model, created_at, updated_at, cost_cents, input_tokens, output_tokens, work_item_id, parent_id, revision_note, error, project_id, client_id, approved_at, created_by')
+    return sb.from('ai_builds').select('id, title, status, provider, model, created_at, updated_at, cost_cents, input_tokens, output_tokens, work_item_id, parent_id, revision_note, error, project_id, client_id, approved_at, created_by, client_response, share_enabled, deposit_invoice_id')
       .order('id', { ascending: false }).limit(150).then(check).then(function (rows) {
         S.builds = rows || []; paint(); schedulePoll();
       }).catch(function (err) { view.innerHTML = '<p class="msg err">' + esc(err.message) + '</p>'; });
@@ -93,7 +93,7 @@
         '<div class="row"><button class="btn" type="submit">' + ICN('bolt') + 'Generate prototype</button><p class="msg" role="status" style="margin:0"></p></div></form>';
     var list = S.builds.length ? '<div class="card" style="padding:6px 14px">' + S.builds.map(function (b) {
       var st = stuck(b) ? ['Stopped', 'red'] : STATUS[b.status] || [b.status, ''];
-      return '<button type="button" class="item" data-ai-open="' + b.id + '" style="width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer"><div class="main"><strong>' + esc(b.title) + (b.parent_id ? ' <span class="muted" style="font-weight:400">· revision</span>' : '') + '</strong><span>' + AI_NAME[b.provider] + ' · ' + when(b.created_at) + (S.access.owner && b.cost_cents != null ? ' · ' + dollars(b.cost_cents) : '') + (b.work_item_id ? ' · handed to a builder' : '') + '</span></div><span class="pill ' + st[1] + '">' + st[0] + '</span></button>';
+      return '<button type="button" class="item" data-ai-open="' + b.id + '" style="width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer"><div class="main"><strong>' + esc(b.title) + (b.parent_id ? ' <span class="muted" style="font-weight:400">· revision</span>' : '') + '</strong><span>' + AI_NAME[b.provider] + ' · ' + when(b.created_at) + (S.access.owner && b.cost_cents != null ? ' · ' + dollars(b.cost_cents) : '') + (b.work_item_id ? ' · handed to a builder' : '') + (b.client_response === 'accepted' ? ' · <b style="color:#9FD3AE">client said yes</b>' : b.client_response === 'changes' ? ' · <b>client wants changes</b>' : b.share_enabled ? ' · sent to client' : '') + '</span></div><span class="pill ' + st[1] + '">' + st[0] + '</span></button>';
     }).join('') + '</div>' : '<p class="muted">No prototypes yet.</p>';
     var spend = S.access.owner && S.access.month_cents != null ? '<p class="muted" style="margin:0;font-size:13px">AI spend this month: ' + dollars(S.access.month_cents) + ' (only counted once prices are set in AI & Integrations).</p>' : '';
     view.innerHTML = form + spend + '<h3 class="set-sec" style="margin:6px 0 0">Prototypes</h3>' + list;
@@ -124,6 +124,7 @@
       if (b.notes) html += '<div class="card stack" style="gap:6px"><strong>Things to confirm with the client</strong><p style="margin:0;white-space:pre-wrap">' + esc(b.notes) + '</p></div>';
       html += '<details class="card"><summary><strong>The brief</strong></summary><p style="white-space:pre-wrap;margin:10px 0 0">' + esc(b.brief) + '</p></details>';
       if (chain.length) html += '<div class="card stack" style="gap:6px"><strong>Other versions</strong>' + chain.map(function (x) { return '<button type="button" class="btn small ghost" data-ai-open="' + x.id + '" style="align-self:flex-start">' + (x.id === b.parent_id ? 'Earlier version' : 'Revision') + ' · ' + when(x.created_at) + '</button>'; }).join('') + '</div>';
+      if (done && canMake()) html += clientCard(b);
       if (done && canMake()) html += '<form class="card stack" id="ai-rev" style="gap:10px"><strong>Ask the AI to change it</strong><textarea name="ins" required minlength="3" maxlength="4000" rows="3" placeholder="e.g. Make the colours green and gold, add a menu page, move WhatsApp to the top"></textarea><div class="row"><button class="btn small" type="submit">Make a revised version</button><p class="msg" role="status" style="margin:0"></p></div></form>';
       if (done && canMake()) html += b.work_item_id ? '<p class="muted">Handed to a builder as a task. Follow it in Staff work.</p>' :
         '<form class="card stack" id="ai-asg" style="gap:10px"><strong>Hand to a builder</strong><p class="muted" style="margin:0;font-size:13px">Creates a task in their workspace with a link to this prototype and the list of things to confirm.</p>' +
@@ -134,9 +135,38 @@
       if (S.access.owner) html += '<div class="row" style="gap:8px">' + (b.status === 'ready' ? '<button type="button" class="btn small" data-ai-approve>Approve this version</button>' : '') + '<button type="button" class="btn small ghost" data-ai-del>Delete</button><p class="msg" id="ai-own-msg" role="status" style="margin:0"></p></div>';
       view.innerHTML = html;
       var fr = $('ai-frame'); if (fr) fr.srcdoc = b.html;
-      if (done && canMake() && S.people === null) lookups().then(function () { if (S.view === 'build' && S.id === b.id && $('ai-asg')) paintBuild(); });
+      if (b.deposit_invoice_id) sb.from('invoices').select('amount_cents, paid_cents, currency, status').eq('id', b.deposit_invoice_id).maybeSingle().then(check).then(function (i) { var el = $('ai-dep'); if (el && i) el.innerHTML = 'Deposit invoice: <strong>' + money(i.amount_cents, i.currency) + '</strong> · ' + (i.status === 'paid' ? '<span class="pill green">Paid</span>' : '<span class="pill">Waiting for payment</span>'); }).catch(function () {});
+      if (done && canMake() && (S.people === null || S.projects === null)) lookups().then(function () { if (S.view === 'build' && S.id === b.id) paintBuild(); });
       if ((b.status === 'running' || b.status === 'queued') && !stuck(b)) { clearTimeout(S.poll); S.poll = setTimeout(function () { if (S.view === 'build' && S.id === b.id) paintBuild(); }, 5000); }
     }).catch(function (err) { view.innerHTML = '<button type="button" class="back" data-ai-back>' + ICN('back') + 'All prototypes</button><p class="msg err">' + esc(err.message) + '</p>'; });
+  }
+
+
+  function money(c, cur) { return (cur === 'USD' ? '$' : cur === 'NGN' ? '₦' : 'GH₵') + (Number(c) / 100).toLocaleString('en-GB', { maximumFractionDigits: 2 }); }
+  function shareUrl(b) { return location.origin + '/preview.html?t=' + b.share_token; }
+  function clientCard(b) {
+    var live = b.share_enabled && b.share_token && new Date(b.share_expires) > new Date(), h = '<div class="card stack" style="gap:10px"><strong>Send to the client</strong>';
+    if (live) {
+      var url = shareUrl(b), wa = 'Hello' + (b.response_name ? ' ' + b.response_name : '') + ', here is the first look at your website from Lytmoz: ' + url + ' . Tap "I want this" if you like it, or "Change something".';
+      h += '<p class="muted" style="margin:0;font-size:13.5px">Anyone with this link can see the draft until ' + when(b.share_expires) + '. Full price ' + money(b.price_cents, b.currency) + ', deposit ' + b.deposit_pct + '%: ' + money(Math.ceil(b.price_cents * b.deposit_pct / 100), b.currency) + '.</p>' +
+        '<input readonly value="' + esc(url) + '" onclick="this.select()">' +
+        '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-ai-copy="' + esc(url) + '">Copy link</button><a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(wa) + '">Send on WhatsApp</a><button type="button" class="btn small ghost" data-ai-unshare>Switch link off</button></div>';
+    } else h += '<p class="muted" style="margin:0;font-size:13.5px">Creates a private link the client can open without an account. They see the live draft, the price and the ' + b.deposit_pct + '% deposit, and can press "I want this" or "Change something".</p>';
+    h += '<form id="ai-share" class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap"><label style="flex:1 1 140px">Full price<input name="price" type="number" min="1" step="0.01" required value="' + (b.price_cents ? b.price_cents / 100 : '') + '"></label>' +
+      '<label style="flex:0 1 110px">Currency<select name="cur">' + ['GHS', 'USD', 'NGN'].map(function (c) { return '<option' + (b.currency === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></label>' +
+      '<label style="flex:0 1 130px">Link lasts<select name="days"><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option></select></label>' +
+      '<button class="btn small" type="submit">' + (live ? 'Update' : 'Create link') + '</button></form><p class="msg" id="ai-share-msg" role="status" style="margin:0"></p></div>';
+    if (b.client_response) {
+      var acc = b.client_response === 'accepted', waNum = String(b.response_contact || '').replace(/[^0-9]/g, '');
+      h += '<div class="card stack" style="gap:8px"><div class="row" style="gap:8px"><strong style="flex:1">The client\'s answer</strong><span class="pill ' + (acc ? 'green' : '') + '">' + (acc ? 'Said yes' : 'Wants changes') + '</span></div>' +
+        '<p style="margin:0">' + esc(b.response_name) + ' · <a href="https://wa.me/' + esc(waNum) + '" target="_blank" rel="noopener">' + esc(b.response_contact) + '</a> · ' + when(b.responded_at) + '</p>' +
+        (b.response_note ? '<p style="margin:0;white-space:pre-wrap">' + esc(b.response_note) + '</p>' : '') +
+        (!acc && b.response_note ? '<button type="button" class="btn small ghost" data-ai-userev style="align-self:flex-start">Use this as the change for a revised version</button>' : '') +
+        (b.deposit_invoice_id ? '<p id="ai-dep" style="margin:0" class="muted">Checking the deposit invoice…</p>' :
+          acc && S.access.owner ? '<p class="muted" style="margin:0;font-size:13.5px">' + (b.project_id ? '' : 'This client has no Lytmoz account yet. Create their client account and project (Clients & projects), then choose it here. ') + 'The deposit invoice appears in their client portal, where they pay with Mobile Money or card.</p>' +
+            '<form id="ai-dep-form" class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap"><label style="flex:1 1 200px">Client project<select name="proj" required><option value="">Choose…</option>' + (S.projects || []).map(function (p) { return '<option value="' + p.id + '"' + (p.id === b.project_id ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label><button class="btn small" type="submit">Send the deposit invoice</button></form><p class="msg" id="ai-dep-msg" role="status" style="margin:0"></p>' : '') + '</div>';
+    }
+    return h;
   }
 
   // ---------- settings (owner) ----------
@@ -188,6 +218,16 @@
         .then(function (d) { S.view = 'build'; S.id = d.id; return load(); })
         .catch(function (err) { busy(b, false); msg(m, err.message, 'err'); });
     }
+    if (f.id === 'ai-share') {
+      e.preventDefault(); b = f.querySelector('button[type=submit]'); busy(b, true);
+      return void sb.rpc('ai_build_share', { build_: S.id, price_cents_: Math.round(Number(f.price.value) * 100), currency_: f.cur.value, days_: +f.days.value }).then(check)
+        .then(function () { paintBuild(); }).catch(function (err) { busy(b, false); msg($('ai-share-msg'), err.message, 'err'); });
+    }
+    if (f.id === 'ai-dep-form') {
+      e.preventDefault(); b = f.querySelector('button[type=submit]'); busy(b, true);
+      return void sb.rpc('ai_build_invoice', { build_: S.id, project_: +f.proj.value }).then(check)
+        .then(function () { paintBuild(); }).catch(function (err) { busy(b, false); msg($('ai-dep-msg'), err.message, 'err'); });
+    }
     if (f.id === 'ai-asg') {
       e.preventDefault(); m = f.querySelector('.msg'); b = f.querySelector('button[type=submit]'); busy(b, true);
       return void sb.rpc('ai_build_assign', { build_: S.id, assignee_: f.who.value, instructions_: f.ins.value.trim() || null, due_: f.due.value || null, reviewer_: null }).then(check)
@@ -214,6 +254,9 @@
     if ((x = t.closest('[data-ai-w]'))) { S.width = x.dataset.aiW; var fr = $('ai-frame'); if (fr) fr.style.width = S.width === 'phone' ? '390px' : '1200px'; document.querySelectorAll('[data-ai-w]').forEach(function (y) { y.setAttribute('aria-pressed', y === x ? 'true' : 'false'); }); return; }
     if (t.closest('[data-ai-dl]') && S.cur) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([S.cur.html], { type: 'text/html' })); a.download = (S.cur.title || 'prototype').replace(/[^\w-]+/g, '-').toLowerCase() + '.html'; document.body.appendChild(a); a.click(); a.remove(); return; }
     if (t.closest('[data-ai-tab]') && S.cur) { var w = window.open('', '_blank'); if (w) { w.opener = null; w.document.write('<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(S.cur.title) + '</title><style>html,body,iframe{margin:0;border:0;width:100%;height:100%}</style><iframe sandbox="allow-scripts"></iframe>'); w.document.close(); w.document.querySelector('iframe').srcdoc = S.cur.html; } return; }
+    if ((x = t.closest('[data-ai-copy]'))) { var done_ = function () { x.textContent = 'Copied'; setTimeout(function () { x.textContent = 'Copy link'; }, 2000); }; if (navigator.clipboard) navigator.clipboard.writeText(x.dataset.aiCopy).then(done_, function () {}); return; }
+    if ((x = t.closest('[data-ai-unshare]'))) { x.disabled = true; return void sb.rpc('ai_build_unshare', { build_: S.id }).then(check).then(function () { paintBuild(); }).catch(function (err) { x.disabled = false; msg($('ai-share-msg'), err.message, 'err'); }); }
+    if (t.closest('[data-ai-userev]') && S.cur && $('ai-rev')) { $('ai-rev').ins.value = S.cur.response_note || ''; $('ai-rev').scrollIntoView({ block: 'center' }); $('ai-rev').ins.focus(); return; }
     if (t.closest('[data-ai-approve]')) { x = t.closest('[data-ai-approve]'); x.disabled = true; return void sb.rpc('ai_build_approve', { build_: S.id }).then(check).then(function () { return load(); }).catch(function (err) { x.disabled = false; msg($('ai-own-msg'), err.message, 'err'); }); }
     if (t.closest('[data-ai-del]') && confirm('Delete this prototype? This cannot be undone. Its task, if any, stays.')) { return void sb.rpc('ai_build_delete', { build_: S.id }).then(check).then(function () { S.view = 'list'; S.id = null; return load(); }).catch(function (err) { msg($('ai-own-msg'), err.message, 'err'); }); }
     if ((x = t.closest('[data-ai-test]'))) { f = x.closest('form'); x.disabled = true; msg(f.querySelector('.msg'), 'Testing…', 'ok'); return void callFn({ action: 'test', provider: f.dataset.p }).then(function () { settings($('ai-settings')); }).catch(function (err) { x.disabled = false; msg(f.querySelector('.msg'), err.message, 'err'); }); }

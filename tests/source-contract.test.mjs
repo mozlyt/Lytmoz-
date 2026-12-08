@@ -85,3 +85,17 @@ test("ai-build checks access, budget and connects all five services", async () =
   for (const host of ["api.anthropic.com", "api.openai.com", "api.github.com", "api.supabase.com", "api.cloudflare.com"]) assert.ok(ts.includes(host), host);
   assert.match(ts, /Never invent testimonials/);
 });
+
+test("client preview page shows the draft in a sandbox and only uses the two public functions", async () => {
+  const html = await read("../preview.html");
+  const sandboxes = [...html.matchAll(/sandbox="([^"]*)"/g)].map((m) => m[1]);
+  assert.equal(sandboxes.length, 1);
+  assert.doesNotMatch(sandboxes[0], /allow-same-origin|allow-top-navigation|allow-popups/);
+  assert.match(html, /noindex/);
+  const rpcs = [...html.matchAll(/rpc\('([a-z_]+)'/g)].map((m) => m[1]).sort();
+  assert.deepEqual([...new Set(rpcs)], ["preview_get", "preview_respond"]);
+  const sql = await read("../supabase/ai_studio_share.sql");
+  assert.match(sql, /grant execute on function public\.preview_get\(text\) to anon, authenticated;/);
+  assert.match(sql, /revoke all on function public\.ai_build_share\(bigint, integer, text, integer\) from public, anon;/);
+  assert.match(sql, /revoke all on function public\.ai_build_invoice\(bigint, bigint\) from public, anon;/);
+});

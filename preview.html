@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Your website draft · Lytmoz</title>
+<link rel="icon" href="/assets/favicon.svg?v=3" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css?v=28">
+<style>
+  .pv-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .pv-top .t{flex:1;min-width:180px}
+  .pv-frame{display:block;width:100%;height:calc(100vh - 150px);min-height:480px;border:0;background:#fff}
+  .pv-bar{position:sticky;bottom:0;display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 16px;background:var(--panel);border-top:1px solid var(--line)}
+  .pv-bar .price{flex:1;min-width:200px;font-size:14px;color:var(--soft)}
+  .pv-sheet{max-width:520px;margin:24px auto;padding:0 16px}
+  .msg{font-size:14px}.msg.err{color:#F0A9A0}.msg.ok{color:#9FD3AE}
+</style>
+</head>
+<body>
+<header class="pv-top">
+  <a class="brand" href="/"><img src="assets/favicon.svg" width="30" height="30" alt=""><span style="font-size:22px">Lytmoz</span></a>
+  <div class="t"><strong id="pv-title">Your website draft</strong><div class="muted" style="font-size:12.5px">A first draft made for you. Lytmoz checks and finishes every page after you confirm.</div></div>
+</header>
+<main id="pv-main"><p class="muted" style="padding:24px 16px">Loading your draft…</p></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js?v=4"></script>
+<script>
+(function () {
+  var cfg = window.LYTMOZ, sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: false } });
+  var tok = new URLSearchParams(location.search).get('t') || '', main = document.getElementById('pv-main'), data = null;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function money(c, cur) { return (cur === 'USD' ? '$' : cur === 'NGN' ? '₦' : 'GH₵') + (c / 100).toLocaleString('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+  function gone() { main.innerHTML = '<div class="pv-sheet"><div class="card stack"><h1 class="serif" style="font-size:30px">This link is not active</h1><p class="muted" style="margin:0">It may have expired. Please ask Lytmoz for a new link on WhatsApp.</p><a class="btn" href="https://wa.me/' + esc(cfg.whatsapp) + '">Message Lytmoz</a></div></div>'; }
+  function done(accepted, invoice) {
+    main.innerHTML = '<div class="pv-sheet"><div class="card stack"><h1 class="serif" style="font-size:30px">' + (accepted ? 'Thank you!' : 'Thank you, we got it') + '</h1><p style="margin:0;line-height:1.6">' +
+      (accepted ? (invoice ? 'Your deposit invoice is ready. Log in to your Lytmoz client portal to pay it with Mobile Money or card. We start building as soon as it is paid.' : 'Lytmoz will message you on WhatsApp shortly with your deposit invoice. We start building as soon as it is paid.')
+        : 'Lytmoz will update the draft and send you a new look.') + '</p>' +
+      (accepted && invoice ? '<a class="btn" href="/portal.html">Open the client portal</a>' : '') + '<button type="button" class="btn ghost" id="pv-back">See the draft again</button></div></div>';
+    document.getElementById('pv-back').onclick = show;
+  }
+  function form(kind) {
+    var acc = kind === 'accepted';
+    main.innerHTML = '<div class="pv-sheet"><form class="card stack" id="pv-form"><h1 class="serif" style="font-size:30px">' + (acc ? 'Yes, I want this' : 'What should change?') + '</h1>' +
+      (acc && data.price_cents ? '<p style="margin:0;line-height:1.6">Full price: <strong>' + money(data.price_cents, data.currency) + '</strong>. Pay <strong>' + money(Math.ceil(data.price_cents * data.deposit_pct / 100), data.currency) + '</strong> (' + data.deposit_pct + '%) to start; the rest before your site goes live.</p>' : '') +
+      '<label>Your name<input name="name" required maxlength="120" autocomplete="name"></label>' +
+      '<label>WhatsApp number<input name="wa" required type="tel" maxlength="40" autocomplete="tel" placeholder="+233…"></label>' +
+      '<label>' + (acc ? 'Anything else? <span class="muted" style="font-weight:400">· optional</span>' : 'Tell us what to change') + '<textarea name="note" rows="4" maxlength="3000"' + (acc ? '' : ' required') + '></textarea></label>' +
+      '<div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn" type="submit">' + (acc ? 'Confirm' : 'Send') + '</button><button type="button" class="btn ghost" id="pv-cancel">Back to the draft</button></div><p class="msg" role="status" style="margin:0"></p></form></div>';
+    document.getElementById('pv-cancel').onclick = show;
+    document.getElementById('pv-form').onsubmit = function (e) {
+      e.preventDefault(); var f = e.target, b = f.querySelector('button[type=submit]'), m = f.querySelector('.msg'); b.disabled = true; m.textContent = '';
+      sb.rpc('preview_respond', { token_: tok, kind_: kind, name_: f.name.value, contact_: f.wa.value, note_: f.note.value || null }).then(function (r) {
+        if (r.error) throw new Error(r.error.message); data.response = kind; done(acc, r.data && r.data.invoice);
+      }).catch(function (err) { b.disabled = false; m.className = 'msg err'; m.textContent = err.message; });
+    };
+  }
+  function show() {
+    var price = data.price_cents ? 'Full price <strong>' + money(data.price_cents, data.currency) + '</strong> · ' + data.deposit_pct + '% deposit to start: <strong>' + money(Math.ceil(data.price_cents * data.deposit_pct / 100), data.currency) + '</strong>' : '';
+    main.innerHTML = '<iframe class="pv-frame" title="Website draft" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>' +
+      '<div class="pv-bar"><div class="price">' + price + (data.response === 'accepted' ? '<br><span style="color:#9FD3AE">You confirmed this draft.</span>' : '') + '</div>' +
+      (data.response === 'accepted' ? '' : '<button type="button" class="btn ghost small" id="pv-chg">Change something</button><button type="button" class="btn small" id="pv-yes">I want this</button>') + '</div>';
+    main.querySelector('iframe').srcdoc = data.html;
+    if (data.response !== 'accepted') { document.getElementById('pv-chg').onclick = function () { form('changes'); }; document.getElementById('pv-yes').onclick = function () { form('accepted'); }; }
+  }
+  if (!/^[0-9a-f]{48}$/.test(tok)) return gone();
+  sb.rpc('preview_get', { token_: tok }).then(function (r) {
+    if (r.error || !r.data) return gone();
+    data = r.data; document.getElementById('pv-title').textContent = data.title; document.title = data.title + ' · Lytmoz draft'; show();
+  }, gone);
+})();
+</script>
+</body>
+</html>

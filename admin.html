@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/hq-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=30">
+<link rel="stylesheet" href="assets/app.css?v=31">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -530,7 +530,7 @@
         var d = a.details || {}, txt = a.action === 'update' ? Object.keys(d).map(function (k) { return esc(k) + ': ' + esc(String(d[k].from)) + ' → ' + esc(String(d[k].to)); }).join('; ') : esc(d.name || d.plan || d.description || d.text || '');
         return '<tr><td class="muted" style="white-space:nowrap">' + when(a.created_at) + '</td><td>' + esc(a.actor ? label(a.actor) : 'System') + '</td><td>' + esc(a.table_name.replace(/_/g, ' ')) + ' ' + (what[a.action] || a.action) + '</td><td class="muted" style="font-size:13px">' + txt.slice(0, 160) + '</td></tr>';
       }).join('') : '<tr><td colspan="4" class="muted">Changes you make will be recorded here.</td></tr>';
-      [loadWork, loadInfra, loadPayments].forEach(function (fn) { try { fn(); } catch (err) { console.error(err); } });
+      [loadClientOperations, loadInfra, loadPayments].forEach(function (fn) { try { fn(); } catch (err) { console.error(err); } });
     }).catch(fail);
   }
   document.addEventListener('change', function (e) {
@@ -1934,7 +1934,7 @@
       (c.review ? '<button type="button" class="btn small" data-ws-go="team" style="align-self:flex-start">' + c.review + ' to review from your team</button>' : '');
   }
   function wkAfter(f, p) {
-    return p.then(check).then(loadWork).catch(function (err) { if (f) { var b = f.querySelector('button[type=submit]'); if (b) b.disabled = false; var m = f.querySelector('.msg'); if (m) LZ.setMsg(m, err.message, 'err'); } else alert(err.message); });
+    return p.then(check).then(loadStaffWork).catch(function (err) { if (f) { var b = f.querySelector('button[type=submit]'); if (b) b.disabled = false; var m = f.querySelector('.msg'); if (m) LZ.setMsg(m, err.message, 'err'); } else alert(err.message); });
   }
   document.addEventListener('submit', function (e) {
     var f = e.target, x;
@@ -2660,7 +2660,7 @@
     var body = $('hh-body'); if (!body) return;
     var h = new Date().getHours(); $('hh-hello').textContent = 'Good ' + (h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening') + ', ' + String((co.me || {}).name || '').split(' ')[0];
     if (hhAi === null) { hhAi = false; sb.rpc('ai_access').then(check).then(function (a) { hhAi = a || {}; if (hqKey.split(':')[0] === 'home') renderHome(hqKey.split(':')[1]); }, function () { hhAi = {}; }); }
-    var groups = sideGroups.length ? sideGroups : NAV.side;
+    var groups = NAV.side; // Home shows every module, even ones that also sit in the top bar
     if (sub) { // one module opened as an app
       var g = groups.filter(function (x) { return x.id === sub; })[0]; if (!g) return renderHome();
       body.innerHTML = '<button type="button" class="back" data-go="home">' + ICN('back') + 'HQ Home</button>' +

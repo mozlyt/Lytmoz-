@@ -21,7 +21,7 @@ test("HQ client operations and staff tasks use separate loaders", async () => {
   const html = await read("../admin.html");
   assert.match(html, /function\s+loadClientOperations\s*\(/);
   assert.match(html, /function\s+loadStaffWork\s*\(/);
-  assert.doesNotMatch(html, /\bloadWork\s*\(/);
+  assert.doesNotMatch(html, /\bloadWork\b/);
   assert.match(html, /loadClientOperations\(\);\s*loadStaffWork\(\)/);
 });
 

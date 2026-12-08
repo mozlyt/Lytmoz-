@@ -44,13 +44,19 @@ Deno.serve(async (req: Request) => {
     const asUser = createClient(url, Deno.env.get("SUPABASE_ANON_KEY") || "sb_publishable_oUnHKZ1NqD1Q7_aKe40Riw_xaMh6e3e", { global: { headers: { Authorization: "Bearer " + token } } });
     const { data: inv } = await asUser.from("invoices").select("id, amount_cents, paid_cents, currency, status").eq("id", invoiceId).maybeSingle();
     if (!inv) return out({ ok: false, error: "Invoice not found" }, 404);
+    // Idempotency comes before the payable-state check: a retry after the
+    // invoice becomes paid must still receive the original successful result.
+    const { data: seen } = await admin.from("payments").select("id, invoice_id, client_id").eq("reference", reference).eq("verified_by", "paystack").maybeSingle();
+    if (seen) {
+      const samePayment = seen.invoice_id === invoiceId && seen.client_id === user.id;
+      return samePayment
+        ? out({ ok: true, confirmed: true })
+        : out({ ok: false, code: "reference_already_used" }, 409);
+    }
+
     if (inv.status !== "due" || inv.paid_cents >= inv.amount_cents) {
       return out({ ok: false, code: "invoice_not_payable" }, 409);
     }
-
-    // Already recorded? Then we are done.
-    const { data: seen } = await admin.from("payments").select("id, invoice_id").eq("reference", reference).eq("verified_by", "paystack").maybeSingle();
-    if (seen) return out({ ok: seen.invoice_id === invoiceId, confirmed: seen.invoice_id === invoiceId });
 
     const secret = Deno.env.get("PAYSTACK_SECRET_KEY");
     if (!secret) return out({ ok: false, code: "no_key" });
@@ -82,8 +88,11 @@ Deno.serve(async (req: Request) => {
       reference, note: "Paystack · " + (t.channel || "online"), status: "confirmed", verified_by: "paystack", reviewed_at: new Date().toISOString(),
     });
     if (error?.code === "23505") {
-      const { data: duplicate } = await admin.from("payments").select("invoice_id").eq("reference", reference).eq("verified_by", "paystack").maybeSingle();
-      return out({ ok: duplicate?.invoice_id === invoiceId, confirmed: duplicate?.invoice_id === invoiceId });
+      const { data: duplicate } = await admin.from("payments").select("invoice_id, client_id").eq("reference", reference).eq("verified_by", "paystack").maybeSingle();
+      const samePayment = duplicate?.invoice_id === invoiceId && duplicate?.client_id === user.id;
+      return samePayment
+        ? out({ ok: true, confirmed: true })
+        : out({ ok: false, code: "reference_already_used" }, 409);
     }
     if (error) {
       if (error.message?.toLowerCase().includes("invoice payment exceeds balance")) {

@@ -976,7 +976,7 @@
       sb.from('position_assignments').select('position_id, profile_id, ends_on').then(check, function () { return []; }),
       sb.rpc('org_directory').then(check, function () { return []; }), sb.from('teams').select('id, name, department_id, leader, is_active').order('name').then(check, function () { return []; }),
       coOwner() ? sb.from('permission_grants').select('permission, position_id, department_id, profile_id, deny').then(check, function () { return []; }) : Promise.resolve([])
-    ]).then(function (r) { co.asg = r[10] || []; co.dir = r[11] || []; co.teams = r[12] || []; co.grants = r[13] || []; co.people = r[0] || []; co.depts = r[1]; co.members = r[2]; co.rules = r[3].rules || {}; co.invites = r[4] || []; co.posts = r[5] || []; co.pos = r[6] || []; co.reqs = r[7] || []; ws.me = r[8] || (coOwner() ? null : { positions: [], permissions: [] }); co.perms = r[9] || []; co.loaded = true; if (!coOwner()) wsNav(); renderCompany(); seatSync(); renderWs(); loadWork(); roomLoad(); roomLive(); if (!coOwner()) mountStaffChat(); })
+    ]).then(function (r) { co.asg = r[10] || []; co.dir = r[11] || []; co.teams = r[12] || []; co.grants = r[13] || []; co.people = r[0] || []; co.depts = r[1]; co.members = r[2]; co.rules = r[3].rules || {}; co.invites = r[4] || []; co.posts = r[5] || []; co.pos = r[6] || []; co.reqs = r[7] || []; ws.me = r[8] || (coOwner() ? null : { positions: [], permissions: [] }); co.perms = r[9] || []; co.loaded = true; if (!coOwner()) wsNav(); renderCompany(); seatSync(); renderWs(); loadStaffWork(); roomLoad(); roomLive(); if (!coOwner()) mountStaffChat(); })
       .catch(function (err) { $('co-view').innerHTML = $('ws-view').innerHTML = '<p class="msg err">' + esc(err.message) + '</p>'; });
   }
   function deptCard(d) {
@@ -1883,13 +1883,13 @@
       '<div class="stack" style="gap:10px">' + (list.map(function (w) { return wkCard(w, 'mine'); }).join('') || wsEmpty('case', wk.tab === 'todo' ? 'Nothing to do right now' : 'Nothing here', wk.tab === 'todo' ? 'When someone assigns you work it appears here with its due date. Open a task to start it, ask a question or submit your work.' : 'Tasks move here as you work on them.')) + '</div>';
   }
   function wkSubsHtml() {
-    if (!wk.loaded) { loadWork(); return '<p class="muted">Loading…</p>'; }
+    if (!wk.loaded) { loadStaffWork(); return '<p class="muted">Loading…</p>'; }
     var m = wkMine().filter(function (w) { return ['submitted', 'returned', 'approved'].indexOf(w.status) >= 0; }).sort(function (a, b) { return String(b.updated_at).localeCompare(String(a.updated_at)); });
     return '<div class="card row" style="gap:12px;flex-wrap:nowrap;align-items:flex-start"><span style="color:var(--copper);display:inline-flex;margin-top:2px">' + IC('info') + '</span><p style="margin:0;font-size:14.5px;line-height:1.6">Work you submit is internal. It is only delivered or published after your reviewer approves it. Returned work comes back to <strong>My Tasks</strong> with the correction needed.</p></div>' +
       '<div class="stack" style="gap:10px">' + (m.map(function (w) { return wkCard(w, 'mine'); }).join('') || wsEmpty('doc', 'Nothing submitted yet', 'Open a task in My Tasks and use "Submit for review" when it is done.')) + '</div>';
   }
   function wkTeamHtml() {
-    if (!wk.loaded) { loadWork(); return '<p class="muted">Loading…</p>'; }
+    if (!wk.loaded) { loadStaffWork(); return '<p class="muted">Loading…</p>'; }
     var t = wkTeam(), g = { review: t.filter(wkReviewable), overdue: t.filter(wkLate), active: t.filter(wkActive), done: t.filter(function (w) { return w.status === 'approved' || w.status === 'cancelled'; }) };
     var form = wk.directs.length ? '<form id="wk-assign" class="card stack"><h2 style="font-size:18px">Assign work</h2>' +
       '<div class="row" style="gap:12px"><label style="flex:2 1 240px">Task<input name="title" required maxlength="160" placeholder="Reconcile October payments"></label><label style="flex:1 1 200px">Assign to<select name="who">' + wk.directs.map(function (d) { return '<option value="' + d.id + '">' + esc(d.name) + (d.title ? ' · ' + esc(d.title) : '') + '</option>'; }).join('') + '</select></label></div>' +

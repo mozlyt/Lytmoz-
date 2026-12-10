@@ -21,6 +21,15 @@ create table public.leave_types (
   created_at timestamptz not null default now()
 );
 
+create table public.leave_public_holidays (
+  holiday_date date primary key,
+  name text not null check (char_length(btrim(name)) between 1 and 100),
+  country_code text not null default 'GH' check (country_code = 'GH'),
+  source_url text not null check (source_url like 'https://%'),
+  is_confirmed boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
 create table public.leave_requests (
   id bigint generated always as identity primary key,
   profile_id uuid not null default auth.uid() references public.profiles(id),
@@ -41,11 +50,15 @@ create table public.leave_requests (
 create index leave_requests_person_idx on public.leave_requests (profile_id, starts_on);
 create index leave_requests_dates_idx on public.leave_requests (starts_on, ends_on) where status = 'approved';
 
--- Monday to Friday between two dates (public holidays are not modelled yet)
+-- Monday to Friday, excluding confirmed Ghana public holidays.
 create or replace function public.leave_weekdays(a date, b date)
- returns integer language sql immutable set search_path to '' as $$
-  select count(*)::integer from generate_series(a, b, interval '1 day') d where extract(isodow from d) < 6;
-$$;
+ returns integer language sql stable set search_path to '' as $
+  select count(*)::integer
+    from generate_series(a, b, interval '1 day') d
+   where extract(isodow from d) < 6
+     and not exists (select 1 from public.leave_public_holidays h
+                      where h.country_code = 'GH' and h.is_confirmed and h.holiday_date = d::date);
+$;
 
 -- days already used or waiting this calendar year, for one person and type
 create or replace function public.leave_taken(uid uuid, t bigint, yr integer, except_id bigint default null)
@@ -161,9 +174,17 @@ create or replace function public.leave_context()
 $$;
 
 alter table public.leave_types enable row level security;
+alter table public.leave_public_holidays enable row level security;
 alter table public.leave_requests enable row level security;
 
 create policy leave_types_read on public.leave_types for select to authenticated using (public.is_admin() or public.is_staff());
+create policy leave_holidays_read on public.leave_public_holidays for select to authenticated using (public.is_staff());
+create policy leave_holidays_add on public.leave_public_holidays for insert to authenticated
+  with check (public.is_admin() or public.has_permission('people.records'));
+create policy leave_holidays_edit on public.leave_public_holidays for update to authenticated
+  using (public.is_admin() or public.has_permission('people.records'))
+  with check (public.is_admin() or public.has_permission('people.records'));
+
 create policy leave_types_add on public.leave_types for insert to authenticated
   with check (public.is_admin() or public.has_permission('people.records'));
 create policy leave_types_edit on public.leave_types for update to authenticated
@@ -177,11 +198,13 @@ create policy leave_requests_add on public.leave_requests for insert to authenti
   with check (profile_id = (select auth.uid()) and public.is_staff() and not public.is_admin());
 
 create trigger log_leave_types after insert or update on public.leave_types for each row execute function public.log_activity();
+create trigger log_leave_public_holidays after insert or update on public.leave_public_holidays for each row execute function public.log_activity();
 create trigger log_leave_requests after insert or update on public.leave_requests for each row execute function public.log_activity();
 
 -- rights: Supabase gives new tables ALL rights to anon and authenticated; take them back
-revoke all on public.leave_types, public.leave_requests from public, anon, authenticated;
+revoke all on public.leave_types, public.leave_public_holidays, public.leave_requests from public, anon, authenticated;
 grant select, insert, update on public.leave_types to authenticated;
+grant select, insert, update on public.leave_public_holidays to authenticated;
 grant select, insert on public.leave_requests to authenticated;
 revoke all on function public.leave_request_guard(), public.leave_taken(uuid, bigint, integer, bigint) from public, anon, authenticated;
 revoke all on function public.leave_weekdays(date, date), public.leave_can_decide(bigint), public.leave_decide(bigint, boolean, text),
@@ -190,6 +213,10 @@ grant execute on function public.leave_weekdays(date, date), public.leave_can_de
   public.leave_cancel(bigint, text), public.leave_my_balance(), public.leave_who_is_off(date, date), public.leave_context() to authenticated;
 
 -- starting leave types (the owner can change days, add types or switch them off in the app)
+insert into public.leave_public_holidays (holiday_date, name, source_url, is_confirmed) values
+  ('2026-12-25', 'Christmas Day', 'https://mint.gov.gh/public/index.php/documents/statutory-holidays-commemorative-days-in-the-republic-of-ghana-for-the-year-2026/download', true),
+  ('2026-12-28', 'Boxing Day (observed)', 'https://mint.gov.gh/public/index.php/documents/statutory-holidays-commemorative-days-in-the-republic-of-ghana-for-the-year-2026/download', true);
+
 insert into public.leave_types (name, days_per_year, paid) values
   ('Annual leave', 15, true), ('Sick leave', 10, true), ('Compassionate leave', 5, true), ('Unpaid leave', null, false);
 

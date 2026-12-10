@@ -38,13 +38,16 @@ create or replace function pg_temp.v(area text, name text, q text, expect text) 
 grant execute on function pg_temp.v(text,text,text,text) to authenticated;
 -- a Monday at least two weeks ahead, so weekday counts are fixed
 create temp table d as select (current_date + 2 + ((8 - extract(isodow from current_date + 2)::int) % 7))::date as mon; grant select on d to authenticated;
+insert into public.leave_public_holidays (holiday_date,name,source_url,is_confirmed)
+  select mon+1,'Test public holiday','https://mint.gov.gh/',true from d;
 
 -- ---------- requesting ----------
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1');
 select pg_temp.t('request','a leave request cannot cross 31 December', $q$insert into public.leave_requests (type_id,starts_on,ends_on) select id, make_date(extract(year from current_date)::int,12,28), make_date(extract(year from current_date)::int+1,1,3) from public.leave_types where name='Annual leave'$q$, false);
 select pg_temp.v('request','staff see the four starting leave types', $q$select count(*)::text from public.leave_types where is_active$q$, '4');
+select pg_temp.v('request','staff can read the Ghana public holiday calendar', $q$select count(*)::text from public.leave_public_holidays$q$, '1');
 select pg_temp.t('request','staff request a week of annual leave', $q$insert into public.leave_requests (type_id,starts_on,ends_on,reason) select id, (select mon from d), (select mon from d)+6, 'Family trip' from public.leave_types where name='Annual leave'$q$, true);
-select pg_temp.v('request','a Monday-to-Sunday request counts 5 working days', $q$select days::text from public.leave_requests where profile_id='00000000-0000-0000-0000-0000000000b1'$q$, '5.0');
+select pg_temp.v('request','a Monday-to-Sunday request excludes the Tuesday public holiday', $q$select days::text from public.leave_requests where profile_id='00000000-0000-0000-0000-0000000000b1'$q$, '4.0');
 reset role; insert into ids select 'b1week', id from public.leave_requests where profile_id='00000000-0000-0000-0000-0000000000b1';
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1');
 select pg_temp.t('request','overlapping days are refused', $q$insert into public.leave_requests (type_id,starts_on,ends_on) select id, (select mon from d)+2, (select mon from d)+9 from public.leave_types where name='Sick leave'$q$, false);
@@ -121,6 +124,7 @@ select pg_temp.t('types','HR can add a leave type', $q$insert into public.leave_
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
 select pg_temp.v('types','owner can read leave types without an active staff row', $q$select count(*)::text from public.leave_types$q$, '4');
 select pg_temp.t('types','the owner can switch a type off', $q$update public.leave_types set is_active=false where name='Study leave'$q$, true);
+select pg_temp.t('types','the owner can add a confirmed public holiday', $q$insert into public.leave_public_holidays (holiday_date,name,source_url) values ('2026-12-24','Test owner holiday','https://mint.gov.gh/')$q$, true);
 select pg_temp.t('types','the owner has no own time off to request', $q$insert into public.leave_requests (type_id,starts_on,ends_on) select id, (select mon from d)+50, (select mon from d)+50 from public.leave_types where name='Unpaid leave'$q$, false);
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1');
 select pg_temp.t('types','a switched-off type cannot be requested', $q$insert into public.leave_requests (type_id,starts_on,ends_on) select id, (select mon from d)+50, (select mon from d)+50 from public.leave_types where name='Study leave'$q$, false);

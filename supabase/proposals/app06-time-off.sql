@@ -64,6 +64,9 @@ begin
   select * into lt from public.leave_types where id = new.type_id;
   if not found or not lt.is_active then raise exception 'Choose a leave type that is in use.'; end if;
   if new.starts_on < current_date - 30 then raise exception 'Time off can start at most 30 days in the past.'; end if;
+  if extract(year from new.starts_on) <> extract(year from new.ends_on) then
+    raise exception 'Time off requests cannot cross calendar years. Submit separate requests for each year.';
+  end if;
   new.status := 'requested'; new.decided_by := null; new.decided_at := null; new.decision_note := null; new.created_at := now();
   new.days := case when new.half_day then 0.5 else public.leave_weekdays(new.starts_on, new.ends_on) end;
   if new.days <= 0 or (new.half_day and extract(isodow from new.starts_on) >= 6) then
@@ -141,7 +144,7 @@ create or replace function public.leave_who_is_off(from_ date default current_da
  returns json language plpgsql stable security definer set search_path to '' as $$
 begin
   if not public.is_staff() then raise exception 'Lytmoz staff only'; end if;
-  return (select coalesce(json_agg(json_build_object('profile_id', r.profile_id, 'name', p.name, 'type', t.name,
+  return (select coalesce(json_agg(json_build_object('name', p.name, 'type', t.name,
       'starts_on', r.starts_on, 'ends_on', r.ends_on, 'half_day', r.half_day) order by r.starts_on, p.name), '[]'::json)
     from public.leave_requests r join public.profiles p on p.id = r.profile_id join public.leave_types t on t.id = r.type_id
     where r.status = 'approved' and r.starts_on <= to_ and r.ends_on >= from_ and to_ - from_ <= 366);
@@ -160,7 +163,7 @@ $$;
 alter table public.leave_types enable row level security;
 alter table public.leave_requests enable row level security;
 
-create policy leave_types_read on public.leave_types for select to authenticated using (public.is_staff());
+create policy leave_types_read on public.leave_types for select to authenticated using (public.is_admin() or public.is_staff());
 create policy leave_types_add on public.leave_types for insert to authenticated
   with check (public.is_admin() or public.has_permission('people.records'));
 create policy leave_types_edit on public.leave_types for update to authenticated

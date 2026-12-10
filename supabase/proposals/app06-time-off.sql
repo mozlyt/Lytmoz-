@@ -178,7 +178,7 @@ alter table public.leave_public_holidays enable row level security;
 alter table public.leave_requests enable row level security;
 
 create policy leave_types_read on public.leave_types for select to authenticated using (public.is_admin() or public.is_staff());
-create policy leave_holidays_read on public.leave_public_holidays for select to authenticated using (public.is_staff());
+create policy leave_holidays_read on public.leave_public_holidays for select to authenticated using (public.is_admin() or public.is_staff());
 create policy leave_holidays_add on public.leave_public_holidays for insert to authenticated
   with check (public.is_admin() or public.has_permission('people.records'));
 create policy leave_holidays_edit on public.leave_public_holidays for update to authenticated

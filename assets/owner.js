@@ -1,4 +1,4 @@
-// App 01 · Owner / Founder: Dashboard, Approvals, Leadership, Continuity (Phase 1) and the Monthly report (Phase 2).
+// App 01 · Owner / Founder: Dashboard, Approvals, Leadership, Continuity (Phase 1), the Monthly report (Phase 2); Phase 3 pages plug in via addPage/addDash.
 // Reads owner_health() and owner_inbox(); every approval uses the same database action HQ already uses.
 // Continuity sets up authenticator sign-in (a second device is the backup) and shows the owner's own activity log.
 (function () {
@@ -12,6 +12,7 @@
   };
   var PAGES = [['dash', 'overview', 'Dashboard'], ['approvals', 'shield', 'Approvals'], ['leadership', 'crown', 'Leadership'], ['continuity', 'key', 'Continuity'], ['report', 'chart', 'Monthly report']];
   var EXT = {}; // pages added by other files (the Phase 2 screens): id -> { load(), render() }
+  var DASH = []; // notices other files put at the top of the dashboard (Phase 3: an open emergency request)
 
   function days(t) { var d = Math.floor((Date.now() - new Date(t).getTime()) / 864e5); return d <= 0 ? 'today' : d === 1 ? '1 day' : d + ' days'; }
   function money(map) { var k = Object.keys(map || {}); return k.length ? k.map(function (c) { return LZ.money(map[c], c); }).join(' · ') : 'None'; }
@@ -45,7 +46,7 @@
     var box = $('owner-view'); if (!box) return;
     $('owner-tabs').innerHTML = PAGES.map(function (p) { return '<button type="button" class="own-tab" data-go="owner:' + p[0] + '" aria-current="' + (O.page === p[0] ? 'page' : 'false') + '">' + ICN(p[1]) + '<span>' + p[2] + (p[0] === 'approvals' && O.waiting ? ' <b class="own-n">' + O.waiting + '</b>' : '') + '</span></button>'; }).join('');
     box.innerHTML = '<p class="muted">Loading…</p>';
-    var job = O.page === 'dash' ? Promise.all([loadHealth(), loadInbox()]) : O.page === 'approvals' ? loadInbox() : O.page === 'continuity' ? Promise.all([loadSecurity(), loadLog()]) : O.page === 'report' ? loadReport() : EXT[O.page] ? EXT[O.page].load() : Promise.resolve();
+    var job = O.page === 'dash' ? Promise.all([loadHealth(), loadInbox()].concat(DASH.map(function (d) { return d.load().catch(function () {}); }))) : O.page === 'approvals' ? loadInbox() : O.page === 'continuity' ? Promise.all([loadSecurity(), loadLog()]) : O.page === 'report' ? loadReport() : EXT[O.page] ? EXT[O.page].load() : Promise.resolve();
     job.then(paint).catch(function (err) { box.innerHTML = '<p class="msg err">' + esc(err.message) + '</p>'; });
   }
   function paint() {
@@ -62,7 +63,7 @@
   function dash() {
     var h = O.health || {}, p = h.people || {}, w = h.work || {}, m = h.money || {}, c = h.clients || {}, r = h.risk || {}, ib = O.inbox || [];
     var oldest = ib.slice(0, 3);
-    return '<section class="card stack own-wait' + (ib.length ? ' hot' : '') + '" style="gap:10px"><div class="row" style="gap:10px"><strong style="flex:1;font-size:16px">' + (ib.length ? ib.length + ' waiting for you' : 'Nothing is waiting for you') + '</strong>' + (ib.length ? '<button type="button" class="btn small" data-go="owner:approvals">Open approvals</button>' : '') + '</div>' +
+    return DASH.map(function (d) { return d.render(); }).join('') + '<section class="card stack own-wait' + (ib.length ? ' hot' : '') + '" style="gap:10px"><div class="row" style="gap:10px"><strong style="flex:1;font-size:16px">' + (ib.length ? ib.length + ' waiting for you' : 'Nothing is waiting for you') + '</strong>' + (ib.length ? '<button type="button" class="btn small" data-go="owner:approvals">Open approvals</button>' : '') + '</div>' +
       (oldest.length ? oldest.map(function (x) { return '<div class="own-item"><span class="pill">' + KIND[x.kind][0] + '</span><span class="own-item-t">' + esc(x.title) + '</span><small class="muted">' + days(x.created_at) + '</small></div>'; }).join('') : '') + '</section>' +
       '<div class="own-grid">' +
       card('members', 'People', [['Active staff', p.staff], ['Suspended', p.suspended], ['Departments', p.departments], ['Vacant positions', p.vacant_positions]], 'co:people', false) +
@@ -302,5 +303,6 @@
     var at = PAGES.map(function (p) { return p[0]; }).indexOf('report');
     PAGES.splice(at < 0 ? PAGES.length : at, 0, [id, icon, label]);
   }
-  window.LZOwner = { start: start, open: open, gate: gate, waiting: function () { return O.waiting || 0; }, addPage: addPage, repaint: paint, me: function () { return O.uid; } };
+  function addDash(d) { DASH.push(d); }
+  window.LZOwner = { start: start, addDash: addDash, open: open, gate: gate, waiting: function () { return O.waiting || 0; }, addPage: addPage, repaint: paint, me: function () { return O.uid; } };
 })();

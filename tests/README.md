@@ -79,3 +79,14 @@ psql -d app13_dev -f tests/db/app13_appointments_test.sql   # rolled back; PASS/
 ```
 
 Browser checks (stubbed data, no network): serve the repo on port 8765, then `python3 tests/ui/appointments_ui.py`. Screenshots land in `docs/evidence/app13/`.
+
+## App 14 Field Service
+
+```sh
+createdb app14_dev --template <copy of the live structure including Apps 06 and 13>
+psql -d app14_dev -v ON_ERROR_STOP=1 -f supabase/proposals/app14-field-service.sql
+psql -d app14_dev -f tests/db/app14_field_service_test.sql   # rolled back; PASS/FAIL per check
+psql -d app14_dev -f tests/db/app13_appointments_test.sql    # App 13 still passes with the shared clash check
+```
+
+Browser checks (stubbed data, no network): serve the repo on port 8765, then `python3 tests/ui/fieldservice_ui.py`. Screenshots land in `docs/evidence/app14/`.

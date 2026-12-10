@@ -1,0 +1,103 @@
+# Browser checks for App 14 Field Service (stubbed data, no network). Serve the repo on :8765 first.
+import asyncio, json, os, datetime
+from playwright.async_api import async_playwright
+ROOT=os.path.dirname(os.path.abspath(__file__))
+BASE=open(ROOT+'/owner-stub.js').read()+"\n"+open(ROOT+'/fieldservice-stub.js').read()
+SHOTS=os.path.join(ROOT,'..','..','docs','evidence','app14'); os.makedirs(SHOTS,exist_ok=True)
+R=[]
+def ok(n,c,i=''): R.append((n,bool(c),i))
+GO="(k)=>{var b=document.createElement('button');b.dataset.go=k;b.hidden=true;document.body.appendChild(b);b.click();b.remove();}"
+TXT="()=>(document.getElementById('fs-root')||{}).innerText||''"
+TOMORROW=(datetime.date.today()+datetime.timedelta(days=1)).isoformat()
+async def page(b,vp,dsf,pre=""):
+  ctx=await b.new_context(viewport=vp,device_scale_factor=dsf); pg=await ctx.new_page(); errs=[]
+  pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: asyncio.ensure_future(d.accept("Client postponed the work")))
+  await pg.route("**/*.supabase.co/**", lambda r: r.fulfill(body="{}", content_type="application/json"))
+  await pg.route("**/supabase.js", lambda r, *a: r.fulfill(body=pre+BASE, content_type="application/javascript"))
+  await pg.goto("http://localhost:8765/admin.html"); await pg.wait_for_timeout(2500); return ctx,pg,errs
+async def visit(pg, ev, who, shots=None):
+  # set off, arrive, try to finish early, tick, add a part, finish
+  await pg.click("[data-fs-st='en_route']"); await pg.wait_for_timeout(500)
+  ok(who+": Set off marks the job On the way", 'On the way' in await ev(TXT) and await ev("__RPC.some(c=>c[0]==='fs_set_status'&&c[1].status_==='en_route')"))
+  ok(who+": checklist cannot be ticked before arriving", await ev("document.querySelector('[data-fs-tick]').disabled"))
+  await pg.click("[data-fs-st='on_site']"); await pg.wait_for_timeout(500)
+  ok(who+": Arrived on site shows the arrival time and enables the checklist", 'Arrived' in await ev(TXT) and not await ev("document.querySelector('[data-fs-tick]').disabled"))
+  await pg.click("[data-fs-finish]"); await pg.wait_for_timeout(200); await pg.fill("#fs-finish [name=report]","Installed both terminals"); await pg.click("#fs-finish button[type=submit]"); await pg.wait_for_timeout(500)
+  ok(who+": finishing with open checklist steps is refused with a clear message", 'still open' in await ev(TXT))
+  await pg.click("[data-fs-x]"); await pg.wait_for_timeout(200)
+  for i in range(2):
+    await pg.click("[data-fs-tick]:not(:checked)"); await pg.wait_for_timeout(500)
+  ok(who+": ticking both steps shows 2 of 2 done", '2 of 2 done' in await ev(TXT))
+  await pg.fill("#fs-part [name=label]","Cat6 cable (metres)"); await pg.click("#fs-part button[type=submit]"); await pg.wait_for_timeout(200)
+  ok(who+": a part without a quantity is stopped before saving", 'quantity' in await ev(TXT) and not await ev("__RPC.some(c=>c[0]==='fs_item_add'&&c[1].kind_==='part')"))
+  await pg.fill("#fs-part [name=qty]","25"); await pg.click("#fs-part button[type=submit]"); await pg.wait_for_timeout(500)
+  ok(who+": recording a part lists it with its quantity", 'Cat6 cable (metres)' in await ev(TXT) and await ev("__RPC.some(c=>c[0]==='fs_item_add'&&c[1].qty_===25)"))
+  if shots: await pg.screenshot(path=shots, full_page=False)
+  await pg.click("[data-fs-finish]"); await pg.wait_for_timeout(200)
+  await pg.fill("#fs-finish [name=report]","Installed both terminals; test payment of GHS 1 went through."); await pg.fill("#fs-finish [name=sig]","Ama (shop manager)")
+  await pg.click("#fs-finish button[type=submit]"); await pg.wait_for_timeout(600); t=await ev(TXT)
+  ok(who+": Finish job saves the report and sign-off and closes the job", 'Done' in t and 'signed off by Ama (shop manager)' in t and not await ev("!!document.querySelector('[data-fs-finish],#fs-part')"))
+async def main():
+  async with async_playwright() as p:
+    b=await p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])
+    for name,vp,dsf in (("phone",{"width":412,"height":915},2),("desktop",{"width":1366,"height":900},1)):
+      ctx,pg,errs=await page(b,vp,dsf); ev=pg.evaluate
+      ok(name+" owner: App 14 is no longer Planned", await ev("!!document.querySelector('#side-nav .dm-a[data-go=\"fs\"]')") and not await ev("!!document.querySelector('[data-dm-planned=\"14\"]')"))
+      await ev(GO,"fs"); await pg.wait_for_timeout(900); t=await ev(TXT)
+      ok(name+" owner: jobs waiting to be scheduled are listed first", 'Waiting to be scheduled (1)' in t and t.find('Fix router') < t.find('Install POS terminals'), t[:140].replace('\n',' | '))
+      ok(name+" owner: today's jobs show in time order with priority, crew and checklist", t.find('Install POS terminals') < t.find('Repair oven sensor') and 'High' in t and 'Urgent' in t and 'Ama Mensah, Kofi Boateng' in t and 'checklist 0/2' in t)
+      ok(name+" owner: manager sees New site job and Everyone / Mine", 'New site job' in t and 'Everyone' in t and 'Mine' in t)
+      await pg.screenshot(path=f"{SHOTS}/app14-owner-{name}-week.png", full_page=False)
+      await pg.click("[data-fs-new]"); await pg.wait_for_timeout(200)
+      await pg.fill("#fs-form [name=title]","Install CCTV"); await pg.click("#fs-form button[type=submit]"); await pg.wait_for_timeout(200)
+      ok(name+" owner: no client is stopped before saving", 'Choose the client' in await ev(TXT) and not await ev("__RPC.some(c=>c[0]==='fs_save')"))
+      await pg.select_option("#fs-form [name=client]","c1"); await pg.wait_for_timeout(100)
+      ok(name+" owner: choosing a client lists that client's projects", 'Bakery website' in await ev("document.querySelector('#fs-form [name=project]').innerText"))
+      await pg.fill("#fs-form [name=addr]","12 Ring Road Central, Accra"); await pg.fill("#fs-form [name=day]",TOMORROW); await pg.fill("#fs-form [name=t1]","14:00"); await pg.fill("#fs-form [name=t2]","13:00")
+      await pg.click("#fs-form button[type=submit]"); await pg.wait_for_timeout(200)
+      ok(name+" owner: ending before starting is stopped", 'end after it starts' in await ev(TXT))
+      await pg.fill("#fs-form [name=t2]","17:00"); await pg.click("#fs-form button[type=submit]"); await pg.wait_for_timeout(200)
+      ok(name+" owner: a scheduled job needs a lead", 'lead technician' in await ev(TXT))
+      await pg.select_option("#fs-form [name=lead]","s1"); await pg.evaluate("document.querySelector('#fs-form details').open=true"); await pg.check("#fs-form [name=crew][value=s2]")
+      await pg.select_option("#fs-form [name=type]","installation"); await pg.select_option("#fs-form [name=prio]","high"); await pg.fill("#fs-form [name=checklist]","Mount 4 cameras\n\nShow client the phone app\n")
+      await ev("window.__CLASH=true"); await pg.click("#fs-form button[type=submit]"); await pg.wait_for_timeout(500)
+      ok(name+" owner: a double-booking refusal is shown on the form", 'is on site job' in await ev(TXT)); await ev("window.__CLASH=false")
+      await pg.click("#fs-form button[type=submit]"); await pg.wait_for_timeout(800)
+      c=await ev("__RPC.filter(c=>c[0]==='fs_save').map(c=>c[1])"); t=await ev(TXT)
+      ok(name+" owner: Create job sends lead, crew and a clean checklist, then opens it", c[-1]['lead_']=='s1' and c[-1]['crew_']==['s2'] and c[-1]['checklist_']==['Mount 4 cameras','Show client the phone app'] and c[-1]['starts_'] and 'Install CCTV' in t and '0 of 2 done' in t, json.dumps(c[-1:])[:140])
+      ok(name+" owner: the site address has an Open in maps link", 'Ring%20Road' in (await ev("(document.querySelector('#fs-root a[href*=\"google.com/maps\"]')||{}).href||''")))
+      await pg.screenshot(path=f"{SHOTS}/app14-owner-{name}-new-job.png", full_page=False)
+      await pg.click("[data-fs-back]"); await pg.wait_for_timeout(500); await pg.click("[data-fs-open='2']"); await pg.wait_for_timeout(500)
+      ok(name+" owner: an unscheduled job offers Schedule and Cancel, not Set off", await ev("!!document.querySelector('[data-fs-edit]')&&!!document.querySelector('[data-fs-st=cancelled]')&&!document.querySelector('[data-fs-st=en_route]')"))
+      await pg.click("[data-fs-edit]"); await pg.wait_for_timeout(200)
+      ok(name+" owner: the waiting job opens with Schedule it now unticked", not await ev("document.querySelector('#fs-form [name=sched]').checked") and await ev("document.querySelector('[data-fs-sched]').hidden"))
+      await pg.check("#fs-form [name=sched]"); await pg.fill("#fs-form [name=day]",TOMORROW); await pg.fill("#fs-form [name=t1]","08:00"); await pg.fill("#fs-form [name=t2]","10:00"); await pg.select_option("#fs-form [name=lead]","s2")
+      await pg.click("#fs-form button[type=submit]"); await pg.wait_for_timeout(600)
+      ok(name+" owner: scheduling it records the new time in the history", 'Scheduled' in await ev(TXT) and 'scheduled it for' in await ev(TXT))
+      await pg.click("[data-fs-st='cancelled']"); await pg.wait_for_timeout(600)
+      ok(name+" owner: Cancel job asks for the reason and closes it", 'Cancelled' in await ev(TXT) and 'Client postponed the work' in await ev(TXT) and not await ev("!!document.querySelector('[data-fs-st]')"))
+      await pg.click("[data-fs-back]"); await pg.wait_for_timeout(500); await pg.click("[data-fs-open='1']"); await pg.wait_for_timeout(500)
+      await visit(pg, ev, name+" owner", f"{SHOTS}/app14-owner-{name}-on-site.png")
+      await pg.fill("#fs-note [name=note]","Client wants a service visit in 6 months."); await pg.click("#fs-note button[type=submit]"); await pg.wait_for_timeout(500)
+      ok(name+" owner: a note can be added after finishing and appears in history", 'added a note: Client wants a service visit' in await ev(TXT))
+      await pg.screenshot(path=f"{SHOTS}/app14-owner-{name}-done.png", full_page=True)
+      ok(name+" owner: page fits the screen width", await ev("document.documentElement.scrollWidth<=window.innerWidth+1"), await ev("document.documentElement.scrollWidth"))
+      ok(name+" owner: no page errors", not errs, errs[:2]); await ctx.close()
+    ctx,pg,errs=await page(b,{"width":412,"height":915},2,"window.__ROLE='staff';"); ev=pg.evaluate
+    ok("staff: one HQ menu with a Site jobs entry", await ev("document.querySelectorAll('.hq-nav').length")==1 and await ev("(()=>{var b=document.querySelector('.hq-nav .nav-i.fs-staff');return !!b&&getComputedStyle(b).display!=='none'})()"))
+    ok("staff: each menu button appears once", await ev("(()=>{var s=[].map.call(document.querySelectorAll('.hq-nav .nav-i'),b=>b.outerHTML);return s.length===new Set(s).size})()"))
+    await pg.click(".hq-nav .nav-i.fs-staff"); await pg.wait_for_timeout(800); t=await ev(TXT)
+    ok("staff: sees only the job they are on, no planning controls", 'Install POS terminals' in t and 'Repair oven sensor' not in t and 'Fix router' not in t and 'New site job' not in t and 'Everyone' not in t)
+    await pg.click("[data-fs-open='1']"); await pg.wait_for_timeout(500)
+    ok("staff: no Change or Cancel on a job (planning is for managers)", await ev("!document.querySelector('[data-fs-edit],[data-fs-st=cancelled]')"))
+    await pg.screenshot(path=f"{SHOTS}/app14-staff-phone-job.png", full_page=False)
+    await visit(pg, ev, "staff")
+    ok("staff: no page errors", not errs, errs[:2]); await ctx.close()
+    ctx,pg,errs=await page(b,{"width":412,"height":915},2,"window.__FSERR=true;"); ev=pg.evaluate
+    await ev(GO,"fs"); await pg.wait_for_timeout(800)
+    ok("before the database update: explains and offers retry", 'needs its database update' in await ev(TXT) and await ev("!!document.querySelector('[data-fs-retry]')"))
+    await ctx.close(); await b.close()
+try: asyncio.run(main())
+finally:
+  for n,c,i in R: print("PASS" if c else "FAIL", n, "|", str(i)[:110])
+  print("%d of %d passed"%(sum(1 for r in R if r[1]),len(R)))

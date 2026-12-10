@@ -66,31 +66,48 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addPasswordToggles); else addPasswordToggles();
 
   // Sessions: end them on the server, never only on the phone.
+  // "Already gone": Supabase says this session no longer exists (it was ended
+  // elsewhere, or by the owner). That is a finished sign-out, not a failure.
+  function gone(err) {
+    if (!err) return false;
+    if (err.name === 'AuthSessionMissingError' || err.code === 'session_not_found' || err.code === 'refresh_token_not_found') return true;
+    return err.name === 'AuthApiError' && (err.status === 401 || err.status === 403 || err.status === 404);
+  }
+  // Remove a dead session from this browser only (there is nothing left to end on the server).
+  function forget() {
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('lytmoz-auth') === 0) localStorage.removeItem(k); }); } catch (e) {}
+  }
   // signOut: ends the session with Supabase. If Supabase cannot be reached, the
   // session stays on this device, so we say so instead of pretending.
   function signOut(scope) {
     return sb.auth.signOut(scope ? { scope: scope } : undefined).then(function (r) {
-      if (r && r.error) throw new Error('We could not reach the server, so you are still signed in. Check your connection and tap Log out again.');
+      if (r && r.error) {
+        if (gone(r.error)) return forget();
+        throw new Error('We could not reach the server, so you are still signed in. Check your connection and tap Log out again.');
+      }
     });
   }
   // signIn: if another account is still signed in on this browser, require
   // Supabase to confirm the previous session's revocation before switching.
+  // A session Supabase no longer has counts as already ended.
   function signIn(creds) {
+    var stop = 'We could not confirm that your previous session was ended on the server. A new sign-in was not started. Check your connection and try again.';
     return sb.auth.getSession().then(function (r) {
-      if (!r || r.error) {
+      if (!r || (r.error && !gone(r.error))) {
         throw new Error('We could not check your current sign-in. Check your connection and try again.');
       }
       var s = r.data && r.data.session;
       if (!s) return;
       // Do not switch accounts unless Supabase confirms the previous session
-      // was revoked. signOut may reject on a network failure or resolve with
-      // an error; both cases must stop the new sign-in.
+      // was revoked (or no longer exists). A network failure stops the new sign-in.
       return sb.auth.signOut({ scope: 'local' }).then(function (out) {
         if (out && out.error) {
-          throw new Error('We could not confirm that your previous session was ended on the server. A new sign-in was not started. Check your connection and try again.');
+          if (gone(out.error)) return forget();
+          throw new Error(stop);
         }
-      }, function () {
-        throw new Error('We could not confirm that your previous session was ended on the server. A new sign-in was not started. Check your connection and try again.');
+      }, function (err) {
+        if (gone(err)) return forget();
+        throw new Error(stop);
       });
     }).then(function () { return sb.auth.signInWithPassword(creds); });
   }

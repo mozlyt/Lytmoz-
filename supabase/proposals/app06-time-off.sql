@@ -1,12 +1,12 @@
 -- PROPOSED MIGRATION (not applied anywhere): App 06 Time Off.
--- Additive only: two new tables, their functions and policies. No existing table, policy or function changes.
+-- Additive only: three new tables, their functions and policies. No existing table, policy or function changes.
 -- Tested on a private disposable copy of the live structure (tests/db/time_off_test.sql). Production needs the owner's approval.
 --
 -- Who does what
 --   Active staff: request time off for themselves, see their own requests and balances, cancel their own.
 --   Approvers:   the owner, holders of people.records, the person's current direct manager, or an active head
 --                of a department the person belongs to. Nobody decides their own request.
---   Owner and people.records: manage leave types.
+--   Owner and people.records: manage leave types and the sourced Ghana public-holiday calendar.
 --   Every active staff member: see who is off (dates and type only, never the reason).
 -- Records are never deleted; changes go through leave_decide / leave_cancel and are written to the activity log.
 

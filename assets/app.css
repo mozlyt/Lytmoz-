@@ -710,3 +710,6 @@ body.ai-open .ai-fab{display:none}
 @media(max-width:480px){.own-grid{grid-template-columns:1fr}}
 .own-appr .msg:empty,#own-sec-msg:empty{display:none}
 [data-panel="owner"]{padding-bottom:72px}
+
+/* App 01 Phase 2: "at risk" / "review due" */
+.pill.amber{background:#3A2E17;color:#F2C879}

@@ -108,8 +108,9 @@ language plpgsql
 set search_path = ''
 as $$
 begin
+  -- Serialize every vision-state event, not just activation, to avoid races.
+  perform pg_catalog.pg_advisory_xact_lock(721901, 1);
   if new.event_type = 'activated' then
-    perform pg_catalog.pg_advisory_xact_lock(721901, 1);
     if exists (
       select 1
       from public.owner_vision_events e

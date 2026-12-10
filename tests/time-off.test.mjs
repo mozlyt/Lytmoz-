@@ -19,6 +19,13 @@ test("Staff reach Time Off from their workspace", async () => {
   assert.match(html, /ws\.tab === 'timeoff' && window\.LZTimeOff\) LZTimeOff\.mount\(\$\('to-ws'\)\)/);
 });
 
+test("Owner and HR can maintain the Ghana public-holiday calendar", async () => {
+  const js = await read("../assets/timeoff.js");
+  assert.match(js, /Public holidays/);
+  assert.match(js, /leave_public_holidays/);
+  assert.match(js, /country_code: 'GH'/);
+});
+
 test("Time Off changes go through the database functions, never direct updates or deletes of requests", async () => {
   const js = await read("../assets/timeoff.js");
   assert.match(js, /sb\.rpc\('leave_decide'/);

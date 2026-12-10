@@ -154,7 +154,7 @@ create trigger owner_objective_events_immutable before update or delete on publi
 for each row execute function public.owner_governance_reject_mutation();
 create trigger owner_decisions_immutable before update or delete on public.owner_decisions
 for each row execute function public.owner_governance_reject_mutation();
-create trigger owner_decision_events_immutable before update or delete on public.owner_decisions
+create trigger owner_decision_events_immutable before update or delete on public.owner_decision_events
 for each row execute function public.owner_governance_reject_mutation();
 
 alter table public.owner_vision_versions enable row level security;

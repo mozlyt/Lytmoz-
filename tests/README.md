@@ -29,3 +29,18 @@ A true local Supabase integration suite still needs a complete, ordered migratio
 - `tests/db/position_authority_race.sh <scratch-db> [repeats]`: six simultaneous-write scenarios. Needs `DISPOSABLE=yes`, refuses Supabase/live hosts, records both sessions' exit codes and errors, and checks the final state separately. It commits rows: use a throw-away database.
 
 Apply `supabase/proposals/position-authority-integrity-fixes.sql` to a disposable copy first; never run these against the live project.
+## Governance & Policy Engine (proposal, not applied to production)
+
+`supabase/proposals/governance-engine.sql` extends the existing `has_permission(k)` decision point; it does not add a second permission engine.
+Run its checks only on a private, disposable copy of the database structure (never the live project):
+
+```sh
+createdb gov_dev --template lytmoz_final            # structure-only copy, no live rows
+# local stand-in for Supabase's auth.sessions (exists on Supabase already)
+psql -d gov_dev -c "create table if not exists auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null, created_at timestamptz default now(), updated_at timestamptz default now(), factor_id uuid, aal text, not_after timestamptz, refreshed_at timestamp, user_agent text, ip inet, tag text)"
+psql -d gov_dev -v ON_ERROR_STOP=1 -f supabase/proposals/governance-engine.sql
+psql -d gov_dev -f tests/db/governance_engine_test.sql   # rolled back; prints PASS/FAIL per check
+```
+
+Browser checks for the owner Governance panel (stubbed data, no network): serve the repo on port 8765, then `python3 tests/ui/governance_ui.py`.
+Screenshots land in `docs/evidence/governance/`.

@@ -1,0 +1,22 @@
+(function(){
+var orig=window.supabase.createClient, now=Date.now(), iso=function(m){return new Date(now+m*60000).toISOString()};
+function qq(data){var p=new Proxy(function(){},{get:function(t,k){ if(k==='then') return function(res,rej){return Promise.resolve({data:data,error:null}).then(res,rej)}; return function(){return p}; }, apply:function(){return p}}); return p;}
+var people=[{id:'u1',name:'Mensah Augustus',role:'admin'},{id:'s1',name:'Ama Mensah',role:'staff'},{id:'s2',name:'Kofi Boateng',role:'staff'},{id:'s3',name:'Esi Owusu',role:'staff'},{id:'s4',name:'Chy Okafor',role:'staff'}];
+var apps=[];var names=['Owner / Founder','Board of Directors','CEO & Executive Management','Departments & Teams','Recruitment','Time Off'];
+for(var i=1;i<=78;i++) apps.push({app_no:i,app_key:'a'+i,name:names[i-1]||('Application '+i),department:i<10?'Governance & Human Resources':i<18?'Projects & Services':'Intelligence & System Control',is_enabled:i!==18,disabled_reason:i===18?'Incident review':null});
+var TB={profiles:people,departments:[{id:1,name:'Tech'},{id:2,name:'Finance'}],gov_applications:apps,
+ gov_admin_roles:[{id:1,profile_id:'s2',capability:'people',department_id:2,app_no:null,ends_at:iso(60*24*30),granted_at:iso(-60),revoked_at:null},{id:2,profile_id:'s4',capability:'security',department_id:null,app_no:null,ends_at:iso(60*24*90),granted_at:iso(-120),revoked_at:null},{id:3,profile_id:'s1',capability:'audit',department_id:null,app_no:null,ends_at:iso(60*24*5),granted_at:iso(-900),revoked_at:iso(-30)}],
+ gov_security_events:[{id:3,at:iso(-5),actor:'s3',actor_tier:6,event:'grant.add',outcome:'denied',severity:'warning',target_profile:'s2',reason:'outside administrative reach'},{id:2,at:iso(-40),actor:'u1',actor_tier:0,event:'admin_role.grant',outcome:'allowed',severity:'warning',target_profile:'s2',reason:'HR for Finance'},{id:1,at:iso(-90),actor:'s4',actor_tier:3,event:'sessions.revoke',outcome:'allowed',severity:'warning',target_profile:'s1',reason:'lost phone'}]};
+var RR={gov_security_overview:{sessions:{active:5,people:4,devices:3,idle_30d:1},denied_24h:2,critical_7d:0,admin_roles:2,admin_roles_ending_7d:0,grants_ending_7d:1,sensitive_holders:3,pending_approvals:1,apps_disabled:1,my_tier:0},
+ gov_my_approvals:[{id:11,kind:'exception',title:'Exception: allow finance.view',requester:'Kofi Boateng',step:2,rule:'owner',created_at:iso(-180)}],
+ gov_sessions:[{id:'x1',profile_id:'u1',name:'Mensah Augustus',tier:0,created_at:iso(-300),last_active:iso(-1),aal:'aal2',device:'Android Chrome',ip:'102.176.1.2'},{id:'x2',profile_id:'s1',name:'Ama Mensah',tier:6,created_at:iso(-900),last_active:iso(-20),aal:'aal1',device:'iPhone Safari',ip:'102.176.1.9'}]};
+window.supabase.createClient=function(){
+ var c=orig.apply(this,arguments), orpc=c.rpc.bind(c), ofrom=c.from.bind(c); window.__RPC=window.__RPC||[];
+ c.from=function(t){ return TB[t]?qq(TB[t]):ofrom(t); };
+ c.rpc=function(n,a){ window.__RPC.push([n,a]);
+   if(RR[n]!==undefined) return Promise.resolve({data:RR[n],error:null});
+   if(/^gov_/.test(n)){ if(window.__GOVERR) return Promise.resolve({data:{ok:false,error:'That person is outside what you may administer.'},error:null}); return Promise.resolve({data:{ok:true,id:9,ended:2},error:null}); }
+   return orpc(n,a); };
+ return c;
+};
+})();

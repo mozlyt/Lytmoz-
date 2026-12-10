@@ -148,3 +148,15 @@ test("Owner app Phase 1: database guards and screens stay owner-only and append-
   const js = await read("../assets/owner.js");
   assert.doesNotMatch(js, /innerHTML\s*=\s*[^;]*\b(x|l)\.(title|detail|record_id)\b(?![^;]*esc\()/);
 });
+
+test("Sessions: sign-in ends any earlier session first, and log out reports when the server cannot be reached", async () => {
+  const api = await read("../assets/api.js");
+  assert.match(api, /function signIn\(creds\)[\s\S]*?sb\.auth\.signOut\(\{ scope: 'local' \}\)[\s\S]*?sb\.auth\.signInWithPassword\(creds\)/);
+  assert.match(api, /function signOut\(scope\)[\s\S]*?if \(r && r\.error\) throw new Error/);
+  for (const f of ["../admin.html", "../portal.html"]) {
+    const html = await read(f);
+    assert.doesNotMatch(html, /sb\.auth\.signInWithPassword\(/, `${f} signs in through LZ.signIn`);
+    assert.doesNotMatch(html, /\$\('logout'\)[^\n]*sb\.auth\.signOut\(\)\.finally/, `${f} log out checks the result`);
+    assert.match(html, /assets\/api\.js\?v=5/);
+  }
+});

@@ -325,7 +325,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=4"></script>
-<script src="assets/api.js?v=4"></script>
+<script src="assets/api.js?v=5"></script>
 <script src="assets/chat.js?v=3"></script>
 <script>
 (function () {
@@ -657,7 +657,7 @@
   $('logout-2').addEventListener('click', function () { $('logout').click(); });
   $('logout-all').addEventListener('click', function () {
     if (!confirm('Log out on every device, including this one?')) return;
-    sb.auth.signOut({ scope: 'global' }).finally(function () { location.reload(); });
+    LZ.signOut('global').then(function () { location.reload(); }, function (err) { alert(err.message); });
   });
   $('close-account').addEventListener('click', function () {
     if (!confirm('Send a request to close your Lytmoz account? We will confirm with you before anything is deleted.')) return;
@@ -1113,7 +1113,7 @@
     b.disabled = true; LZ.setMsg($('signup-msg'), 'Creating your account…');
     var email = d.email.trim().toLowerCase();
     LZ.fn({ action: 'signup', name: d.name.trim(), email: email, password: d.password, phone: d.phone.trim(), company: d.company.trim(), company_site: d.company_site })
-      .then(function () { return sb.auth.signInWithPassword({ email: email, password: d.password }).then(check); })
+      .then(function () { return LZ.signIn({ email: email, password: d.password }).then(check); })
       .then(function () {
         notify('New Lytmoz sign-up: ' + d.name.trim(), { Name: d.name.trim(), Email: email, Phone: d.phone.trim() || '-', Business: d.company.trim() || '-' });
         f.reset(); LZ.setMsg($('signup-msg'), ''); return enter();
@@ -1129,7 +1129,7 @@
   $('login-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = e.target, b = f.querySelector('button[type="submit"]'), d = Object.fromEntries(new FormData(f)); b.disabled = true;
-    sb.auth.signInWithPassword({ email: d.email.trim(), password: d.password }).then(check).then(enter)
+    LZ.signIn({ email: d.email.trim(), password: d.password }).then(check).then(enter)
       .catch(function (err) { LZ.setMsg($('login-msg'), err.message, 'err'); }).finally(function () { b.disabled = false; });
   });
 
@@ -1160,7 +1160,7 @@
       f.reset(); LZ.setMsg($('request-msg'), 'Sent. We will get back to you shortly.', 'ok');
     }).catch(function (err) { LZ.setMsg($('request-msg'), err.message, 'err'); });
   });
-  $('logout').addEventListener('click', function () { sb.auth.signOut().finally(function () { setAuth('login'); showLogin(); }); });
+  $('logout').addEventListener('click', function () { LZ.signOut().then(function () { setAuth('login'); showLogin(); }, function (err) { alert(err.message); }); });
 
   // Password reset link lands here
   sb.auth.onAuthStateChange(function (ev) {

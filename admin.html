@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/hq-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=40">
+<link rel="stylesheet" href="assets/app.css?v=41">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -82,7 +82,7 @@
 <symbol id="i-link" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M17.5 13.5v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h4"/></symbol>
 <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5M8.5 13h7M8.5 16.5h5"/></symbol>
 <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3.5 13.5 6 5.5h12l2.5 8v4a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5"/></symbol>
-<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.5l1.6 2.3 2.7-.5.9 2.6 2.6.9-.5 2.7 2.2 1.5-2.2 1.5.5 2.7-2.6.9-.9 2.6-2.7-.5L12 20.5l-1.6-2.3-2.7.5-.9-2.6-2.6-.9.5-2.7L2.5 12l2.2-1.5-.5-2.7 2.6-.9.9-2.6 2.7.5z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M10.36 4.89 L10.57 2.41 A9.70 9.70 0 0 1 13.43 2.41 L13.64 4.89 A7.30 7.30 0 0 1 15.87 5.81 L17.77 4.20 A9.70 9.70 0 0 1 19.80 6.23 L18.19 8.13 A7.30 7.30 0 0 1 19.11 10.36 L21.59 10.57 A9.70 9.70 0 0 1 21.59 13.43 L19.11 13.64 A7.30 7.30 0 0 1 18.19 15.87 L19.80 17.77 A9.70 9.70 0 0 1 17.77 19.80 L15.87 18.19 A7.30 7.30 0 0 1 13.64 19.11 L13.43 21.59 A9.70 9.70 0 0 1 10.57 21.59 L10.36 19.11 A7.30 7.30 0 0 1 8.13 18.19 L6.23 19.80 A9.70 9.70 0 0 1 4.20 17.77 L5.81 15.87 A7.30 7.30 0 0 1 4.89 13.64 L2.41 13.43 A9.70 9.70 0 0 1 2.41 10.57 L4.89 10.36 A7.30 7.30 0 0 1 5.81 8.13 L4.20 6.23 A9.70 9.70 0 0 1 6.23 4.20 L8.13 5.81 A7.30 7.30 0 0 1 10.36 4.89 Z"/><circle cx="12" cy="12" r="3.1"/></symbol>
 <symbol id="i-org" viewBox="0 0 24 24"><path d="M5 20.5V5.5a1.5 1.5 0 0 1 1.5-1.5h7A1.5 1.5 0 0 1 15 5.5v15M15 10h2.5A1.5 1.5 0 0 1 19 11.500v9M3.500 20.500h17M8.500 8h3M8.500 11.500h3M8.500 15h3"/></symbol>
 <symbol id="i-web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c2.500 2.300 3.800 5.200 3.800 8.500s-1.300 6.200-3.800 8.500c-2.500-2.300-3.800-5.200-3.800-8.500S9.500 5.800 12 3.500z"/></symbol>
 <symbol id="i-case" viewBox="0 0 24 24"><rect x="3.500" y="7.500" width="17" height="12" rx="2.200"/><path d="M9 7.500V6a1.500 1.500 0 0 1 1.500-1.500h3A1.500 1.500 0 0 1 15 6v1.500M3.500 13h17M11 13v1.500h2V13"/></symbol>
@@ -2774,10 +2774,32 @@
       ['projects', 'Work in progress', hhNum(act && act.length) + ' active tasks', late ? late + ' overdue' : 'None overdue', 'co:tasks', !!late],
       ['shield', 'Waiting for you', waiting + ' to approve', [wkReviewN ? wkReviewN + ' work' : '', cnt.payments ? cnt.payments + ' payments' : '', invReqN ? invReqN + ' invitations' : '', roomPendingN ? roomPendingN + ' posts' : ''].filter(Boolean).join(' · ') || 'All clear', cnt.payments ? 'payments' : wkReviewN ? 'co:tasks' : invReqN ? 'co:people' : roomPendingN ? 'co:orgroom' : 'co:tasks', waiting > 0],
       ['chat', 'Clients', inbox + ' new', [cnt.chat + cnt.messages ? (cnt.chat + cnt.messages) + ' messages' : '', cnt.leads ? cnt.leads + ' consultations' : '', cnt.svc ? cnt.svc + ' requests' : ''].filter(Boolean).join(' · ') || 'Inbox clear', cnt.chat ? 'chat' : cnt.leads ? 'leads' : cnt.svc ? 'svc' : 'chat', inbox > 0]
-    ].map(function (p) { return '<button type="button" class="hh-pulse' + (p[5] ? ' hot' : '') + '" data-go="' + p[4] + '">' + ICN(p[0]) + '<span><small>' + p[1] + '</small><strong>' + esc(p[2]) + '</strong><em>' + esc(p[3]) + '</em></span></button>'; }).join('');
+    ];
+    // Each pulse card opens a short list of shortcuts (quick access); [screen, icon, label, count]
+    var ow = window.LZOwner ? LZOwner.waiting() : 0;
+    var QUICK = [
+      [['co:people', 'members', 'Members & staff', 0], ['co:departments', 'flow', 'Departments', 0], ['co:teams', 'team', 'Teams', 0], ['co:positions', 'doc', 'Positions', 0], ['co:authority', 'shield', 'Roles & permissions', 0]],
+      [['co:tasks', 'case', 'Staff tasks', wkReviewN], ['projects', 'projects', 'Projects', 0], ['svc', 'services', 'Service requests', cnt.svc || 0], ['requests', 'edit', 'Change requests', cnt.requests || 0]],
+      [['owner:approvals', 'crown', 'Approval inbox', ow], ['payments', 'billing', 'Payments to confirm', cnt.payments || 0], ['co:people', 'members', 'Invitation requests', invReqN], ['co:orgroom', 'megaphone', 'Room posts', roomPendingN], ['co:reports', 'shield', 'Reported chats', repOpenN || 0]],
+      [['chat', 'chat', 'Client messages', cnt.chat || 0], ['messages', 'support', 'Support', cnt.messages || 0], ['leads', 'inbox', 'Consultations', cnt.leads || 0], ['svc', 'services', 'Service requests', cnt.svc || 0], ['email', 'inbox', 'Email', 0]]
+    ];
+    pulse = pulse.map(function (p, i) {
+      var open = hhOpenQ === String(i);
+      return '<div class="hh-pulse-w"><button type="button" class="hh-pulse' + (p[5] ? ' hot' : '') + '" data-hh-pulse="' + i + '" aria-expanded="' + open + '" aria-controls="hh-quick-' + i + '">' + '<span class="hh-pulse-top">' + ICN(p[0]) + ICN('chev', 'hh-pulse-chev') + '</span>' +
+        '<span><small>' + p[1] + '</small><strong>' + esc(p[2]) + '</strong><em>' + esc(p[3]) + '</em></span></button>' +
+        '<div class="hh-quick" id="hh-quick-' + i + '" role="menu"' + (open ? '' : ' hidden') + '>' + QUICK[i].map(function (q) { return '<button type="button" class="hh-quick-i" role="menuitem" data-go="' + q[0] + '">' + ICN(q[1]) + '<span>' + esc(q[2]) + '</span>' + (q[3] ? '<b class="bm-n">' + (q[3] > 99 ? '99+' : q[3]) + '</b>' : '') + '</button>'; }).join('') + '</div></div>';
+    }).join('');
     var prim = groups.filter(function (g) { return HOME_PRIMARY.indexOf(g.id) >= 0; }), rest = groups.filter(function (g) { return HOME_PRIMARY.indexOf(g.id) < 0; });
     body.innerHTML = '<section><h2 class="hh-h">Executive pulse</h2><div class="hh-pulses">' + pulse + '</div></section>' +
       '<p class="muted hl-key">All 53 apps by department. Dimmed apps are approved but not built yet.</p>' + homeApps(cnt);
+  }
+  var hhOpenQ = null;
+  function hhQuick(i) { // open one pulse card's shortcuts (or close all)
+    var cur = document.querySelector('[data-hh-pulse="' + i + '"]'); hhOpenQ = cur && cur.getAttribute('aria-expanded') !== 'true' ? i : null;
+    document.querySelectorAll('[data-hh-pulse]').forEach(function (b) {
+      var on = b.dataset.hhPulse === i && b.getAttribute('aria-expanded') !== 'true', m = $('hh-quick-' + b.dataset.hhPulse);
+      b.setAttribute('aria-expanded', on ? 'true' : 'false'); if (m) m.hidden = !on;
+    });
   }
   // HQ Home app launcher: big icon tiles for the 53 apps, grouped by department, coloured per department.
   function homeApps(cnt) {
@@ -2880,6 +2902,8 @@
     var t = e.target, x;
     if (!document.body.classList.contains('owner-mode')) return;
     if (t.closest('#side-mini')) { sideMini(!document.body.classList.contains('side-mini'), true); return; }
+    if ((x = t.closest('[data-hh-pulse]'))) { hhQuick(x.dataset.hhPulse); return; }
+    if (!t.closest('.hh-quick')) hhQuick(null);
     if ((x = t.closest('[data-hl-planned]'))) {
       var an = +x.dataset.hlPlanned, ap = null; DEPTS.forEach(function (d) { d.apps.forEach(function (a) { if (a[0] === an) ap = a; }); });
       var hn = x.closest('.hl-dept').querySelector('.hl-note'); if (hn && ap) { hn.textContent = 'App ' + ('0' + an).slice(-2) + ', ' + ap[1] + ', is approved and not built yet.'; hn.hidden = false; }
@@ -2889,7 +2913,7 @@
     if ((x = t.closest('[data-dm-planned]'))) { var nt = $('dm-note-' + x.dataset.dmPlanned), op = x.getAttribute('aria-expanded') !== 'true'; x.setAttribute('aria-expanded', op ? 'true' : 'false'); if (nt) nt.hidden = !op; return; }
     if ((x = t.closest('[data-app-back]'))) { showSideApps(); return; }
     if ((x = t.closest('[data-app-group]'))) { showSideGroup(x.dataset.appGroup); return; }
-    if ((x = t.closest('[data-go]')) && !t.closest('[data-panel="company"] form')) { e.preventDefault(); goTo(x.dataset.go); return; }
+    if ((x = t.closest('[data-go]')) && !t.closest('[data-panel="company"] form')) { e.preventDefault(); hhOpenQ = null; goTo(x.dataset.go); return; }
     if ((x = t.closest('[data-sg]'))) { var box = $('sg-' + x.dataset.sg), open = box.hidden; box.hidden = !open; x.setAttribute('aria-expanded', open ? 'true' : 'false'); return; }
     if ((x = t.closest('[data-dd]'))) { var g = barMenu().filter(function (b) { return b.id === x.dataset.dd; })[0], cnt = badgeCounts(), last = null, html = '';
       g.items.filter(function (i) { return !i[3]; }).forEach(function (i) { var gr = PUB_GROUP[i[0]]; if (gr && gr !== last) { html += '<p class="dd-h">' + gr + '</p>'; last = gr; } html += ddItems([[i[0], i[1], i[2], '', cnt[i[0]] || 0]]); });

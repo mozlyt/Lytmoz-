@@ -811,3 +811,12 @@ body.ai-open .ai-fab{display:none}
 .hh-pulses>.hh-pulse-w:nth-child(even) .hh-quick{left:auto;right:0}
 @media (min-width:861px){.hh-pulses>.hh-pulse-w:nth-child(even) .hh-quick{left:0;right:auto}.hh-pulses>.hh-pulse-w:last-child .hh-quick{left:auto;right:0}}
 @media (prefers-reduced-motion:reduce){.hh-pulse-chev{transition:none}}
+
+/* Executive pulse folded into one line on Home */
+.hh-pulse-sec{display:flex;flex-direction:column;gap:10px}
+.hh-pulse-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--soft);font:inherit;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
+.hh-pulse-toggle:hover,.hh-pulse-toggle:focus-visible,.hh-pulse-toggle[aria-expanded="true"]{border-color:var(--copper);color:var(--text)}
+.hh-pulse-tchev{width:16px!important;height:16px!important;color:var(--copper)!important;transform:rotate(90deg);transition:transform .2s}
+.hh-pulse-toggle[aria-expanded="true"] .hh-pulse-tchev{transform:rotate(-90deg)}
+.hh-pulses[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.hh-pulse-tchev{transition:none}}

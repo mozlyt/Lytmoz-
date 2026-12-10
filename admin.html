@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/hq-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=41">
+<link rel="stylesheet" href="assets/app.css?v=42">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2790,10 +2790,20 @@
         '<div class="hh-quick" id="hh-quick-' + i + '" role="menu"' + (open ? '' : ' hidden') + '>' + QUICK[i].map(function (q) { return '<button type="button" class="hh-quick-i" role="menuitem" data-go="' + q[0] + '">' + ICN(q[1]) + '<span>' + esc(q[2]) + '</span>' + (q[3] ? '<b class="bm-n">' + (q[3] > 99 ? '99+' : q[3]) + '</b>' : '') + '</button>'; }).join('') + '</div></div>';
     }).join('');
     var prim = groups.filter(function (g) { return HOME_PRIMARY.indexOf(g.id) >= 0; }), rest = groups.filter(function (g) { return HOME_PRIMARY.indexOf(g.id) < 0; });
-    body.innerHTML = '<section><h2 class="hh-h">Executive pulse</h2><div class="hh-pulses">' + pulse + '</div></section>' +
+    var pOpen = hhPulseOpen();
+    body.innerHTML = '<section class="hh-pulse-sec"><button type="button" class="hh-pulse-toggle" data-hh-pulse-toggle aria-expanded="' + pOpen + '" aria-controls="hh-pulses"><span>Executive pulse</span>' + ICN('chev', 'hh-pulse-tchev') + '</button>' +
+      '<div class="hh-pulses" id="hh-pulses"' + (pOpen ? '' : ' hidden') + '>' + pulse + '</div></section>' +
       '<p class="muted hl-key">All 53 apps by department. Dimmed apps are approved but not built yet.</p>' + homeApps(cnt);
   }
   var hhOpenQ = null;
+  // Executive pulse is folded into one line on Home; tapping it shows or hides the four cards (remembered on the device).
+  function hhPulseOpen() { try { return localStorage.getItem('lz-hh-pulse') === '1'; } catch (e) { return false; } }
+  function hhPulseToggle() {
+    var b = document.querySelector('[data-hh-pulse-toggle]'), box = $('hh-pulses'); if (!b || !box) return;
+    var on = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', on ? 'true' : 'false'); box.hidden = !on;
+    if (!on) hhQuick(null);
+    try { localStorage.setItem('lz-hh-pulse', on ? '1' : '0'); } catch (e) {}
+  }
   function hhQuick(i) { // open one pulse card's shortcuts (or close all)
     var cur = document.querySelector('[data-hh-pulse="' + i + '"]'); hhOpenQ = cur && cur.getAttribute('aria-expanded') !== 'true' ? i : null;
     document.querySelectorAll('[data-hh-pulse]').forEach(function (b) {
@@ -2902,6 +2912,7 @@
     var t = e.target, x;
     if (!document.body.classList.contains('owner-mode')) return;
     if (t.closest('#side-mini')) { sideMini(!document.body.classList.contains('side-mini'), true); return; }
+    if (t.closest('[data-hh-pulse-toggle]')) { hhPulseToggle(); return; }
     if ((x = t.closest('[data-hh-pulse]'))) { hhQuick(x.dataset.hhPulse); return; }
     if (!t.closest('.hh-quick')) hhQuick(null);
     if ((x = t.closest('[data-hl-planned]'))) {

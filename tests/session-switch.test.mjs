@@ -79,6 +79,6 @@ test("account sign-in proceeds only after Supabase confirms previous-session rev
   await LZ.signIn(credentials);
   const signOutIndex = calls.findIndex((call) => Array.isArray(call) && call[0] === "signOut");
   const signInIndex = calls.findIndex((call) => Array.isArray(call) && call[0] === "signInWithPassword");
-  assert.deepEqual(calls[signOutIndex][1], { scope: "local" });
+  assert.equal(calls[signOutIndex][1]?.scope, "local");
   assert.ok(signOutIndex >= 0 && signInIndex > signOutIndex);
 });

@@ -169,3 +169,20 @@ test("Side menu: 7 departments, exactly 53 apps numbered 1 to 53", async () => {
   assert.deepEqual(nums, Array.from({ length: 53 }, (_, i) => i + 1));
   for (const m of block.matchAll(/\[\d+, '[^']+', '([a-z-]+)', \[/g)) assert.match(html, new RegExp(`<symbol id="i-${m[1]}"`));
 });
+
+// Merging several app branches once duplicated the whole HQ menu line (staff saw their menu four times).
+test("admin.html has exactly one HQ menu, one panel per tab and no repeated menu buttons or scripts", async () => {
+  const source = await read("../admin.html");
+  assert.equal((source.match(/<nav class="hq-nav"/g) || []).length, 1, "one HQ menu");
+  const nav = source.match(/<nav class="hq-nav"[\s\S]*?<\/nav>/)[0];
+  const buttons = nav.match(/<button\b[\s\S]*?<\/button>/g) || [];
+  const seen = new Set(), repeated = [];
+  for (const b of buttons) { const key = b.replace(/aria-selected="[a-z]+"/, ""); if (seen.has(key)) repeated.push(key.slice(0, 80)); seen.add(key); }
+  assert.deepEqual(repeated, [], "repeated menu buttons");
+  const panels = [...source.matchAll(/<section data-panel="([a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(panels.filter((p, i) => panels.indexOf(p) !== i), [], "repeated panels");
+  const scripts = [...source.matchAll(/<script src="(assets\/[^"?]+)/g)].map((m) => m[1]);
+  assert.deepEqual(scripts.filter((s, i) => scripts.indexOf(s) !== i), [], "repeated scripts");
+  assert.equal((source.match(/var PUB = \{/g) || []).length, 1, "one top-bar list");
+  assert.equal((source.match(/\[10, 'Projects & Tasks'/g) || []).length, 1, "one App 10 row");
+});

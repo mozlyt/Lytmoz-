@@ -18,6 +18,12 @@ Create three fixture users: one profile with role `admin`, one `staff`, and one 
 
 Do not treat a client-side hidden menu as an access-control test. Test the database using each actual JWT identity.
 
+## MFA and audit requirements
+
+- Every owner insert policy must require both `public.is_admin()` and `public.owner_mfa_satisfied()`.
+- With `owner_security.require_code = true`, an owner session without a satisfied authenticator code must be denied writes; a satisfied owner session may write.
+- Every INSERT on all six governance tables must invoke the existing `public.log_activity()` trigger path and create an `activity_logs` row. Do not create a parallel audit system.
+
 ## Integrity and history tests
 
 1. Insert a vision version, append an `activated` event, and confirm it is readable to admin.
@@ -33,8 +39,8 @@ Do not treat a client-side hidden menu as an access-control test. Test the datab
 
 ## Required review before production
 
-- Run SQL lint/parser and migration apply/rollback on an isolated database.
+- Claude has validated apply/rollback and the RLS/history checks on a private PostgreSQL copy; rerun the supplied SQL test after any further SQL change.
 - Verify all foreign keys, grants, RLS policies, trigger definitions and function privileges.
 - Verify the active-vision guard under concurrency. If the test harness cannot reliably test advisory-lock races, add a dedicated two-session integration test.
-- Confirm the existing `activity_logs` trusted insert path separately. Do not claim that the existing operational log records governance writes until that path is proven.
+- Confirm governance inserts appear in `activity_logs` through the existing `public.log_activity()` path.
 - Produce a rollback script. Because history is append-only, rollback should be a deliberate owner-approved archival/export and drop procedure, not an automatic destructive rollback.

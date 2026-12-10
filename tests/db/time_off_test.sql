@@ -37,10 +37,11 @@ create or replace function pg_temp.v(area text, name text, q text, expect text) 
  exception when others then insert into r(area,name,ok,info) values (area,name,false,'error: '||sqlerrm); end; end $$;
 grant execute on function pg_temp.v(text,text,text,text) to authenticated;
 -- a Monday at least two weeks ahead, so weekday counts are fixed
-create temp table d as select (current_date + 14 + ((8 - extract(isodow from current_date + 14)::int) % 7))::date as mon; grant select on d to authenticated;
+create temp table d as select (current_date + 2 + ((8 - extract(isodow from current_date + 2)::int) % 7))::date as mon; grant select on d to authenticated;
 
 -- ---------- requesting ----------
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1');
+select pg_temp.t('request','a leave request cannot cross 31 December', $q$insert into public.leave_requests (type_id,starts_on,ends_on) select id, make_date(extract(year from current_date)::int,12,28), make_date(extract(year from current_date)::int+1,1,3) from public.leave_types where name='Annual leave'$q$, false);
 select pg_temp.v('request','staff see the four starting leave types', $q$select count(*)::text from public.leave_types where is_active$q$, '4');
 select pg_temp.t('request','staff request a week of annual leave', $q$insert into public.leave_requests (type_id,starts_on,ends_on,reason) select id, (select mon from d), (select mon from d)+6, 'Family trip' from public.leave_types where name='Annual leave'$q$, true);
 select pg_temp.v('request','a Monday-to-Sunday request counts 5 working days', $q$select days::text from public.leave_requests where profile_id='00000000-0000-0000-0000-0000000000b1'$q$, '5.0');
@@ -106,7 +107,7 @@ select pg_temp.t('cancel','time off that has started cannot be cancelled', $q$se
 
 -- ---------- who is off ----------
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b2');
-select pg_temp.v('who','staff see who is off now (name and dates)', $q$select (public.leave_who_is_off()::text like '%00000000-0000-0000-0000-0000000000b3%')::text$q$, 'true');
+select pg_temp.v('who','staff see names and dates but no profile identifiers', $q$select (public.leave_who_is_off()::text like '%S3%' and public.leave_who_is_off()::text like '%starts_on%' and public.leave_who_is_off()::text not like '%profile_id%' and public.leave_who_is_off()::text not like '%00000000-0000-0000-0000-0000000000b3%')::text$q$, 'true');
 select pg_temp.v('who','who-is-off never shows the reason', $q$select (public.leave_who_is_off()::text not like '%reason%')::text$q$, 'true');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
 select pg_temp.t('who','clients cannot see who is off', $q$select public.leave_who_is_off()$q$, false);
@@ -118,6 +119,7 @@ select pg_temp.t('types','staff cannot change an allowance', $q$update public.le
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000f1');
 select pg_temp.t('types','HR can add a leave type', $q$insert into public.leave_types (name,days_per_year) values ('Study leave',3)$q$, true);
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.v('types','owner can read leave types without an active staff row', $q$select count(*)::text from public.leave_types$q$, '4');
 select pg_temp.t('types','the owner can switch a type off', $q$update public.leave_types set is_active=false where name='Study leave'$q$, true);
 select pg_temp.t('types','the owner has no own time off to request', $q$insert into public.leave_requests (type_id,starts_on,ends_on) select id, (select mon from d)+50, (select mon from d)+50 from public.leave_types where name='Unpaid leave'$q$, false);
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1');

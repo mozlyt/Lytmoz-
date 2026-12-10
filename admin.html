@@ -2595,34 +2595,39 @@
     if ($('side-apps')) $('side-apps').hidden = false;
     if ($('side-app-detail')) $('side-app-detail').hidden = true;
   }
+  var ENTERPRISE_DEPARTMENTS = [["Governance & Human Resources","crown",[["Owner / Founder","crown","co:owner"],["Board of Directors","biz","co:board"],["CEO & Executive Management","members","co:ceo"],["Departments & Teams","org","co:departments"],["Recruitment","members",null],["Time Off","calendar",null],["Appraisals","chart",null],["Payroll","billing",null],["Fleet Management","case",null]]],["Projects & Services","projects",[["Projects & Tasks","projects",null],["Timesheets","activity",null],["Planning","calendar",null],["Appointments","calendar",null],["Field Service","pin",null],["Helpdesk","help",null],["To-do","check",null],["Approvals","shield","owner:approvals"]]],["Sales, Marketing & Web","megaphone",[["CRM — Customer Relationship Management","members",null],["Sales","chart",null],["Point of Sale (POS)","billing",null],["Subscriptions","subs","subs"],["Website Builder","web","sites"],["eCommerce","tag",null],["Blog","doc",null],["Forum","chat",null]]],["Supply Chain & Operations","biz",[["Inventory","tag",null],["Manufacturing","gear",null],["Shop Floor","case",null],["Purchase","billing",null],["Barcode","tag",null],["Maintenance","gear",null],["Quality","shield","quality"],["Kitchen Display","overview",null]]],["Finance, Legal & ESG","scales",[["Accounting","billing",null],["Invoicing","doc","payments"],["Expenses","billing",null],["Sign","edit",null],["Equity","chart",null],["ESG — Environmental, Social & Governance","brand",null]]],["Communication & Knowledge","chat",[["Discuss & Channels","chat","staffchat"],["WhatsApp","chat",null],["Live Chat","support","chat"],["Documents","doc","files"],["Knowledge","cap",null],["Contacts","members","members"],["Calendar","calendar",null]]],["Intelligence & System Control","bolt",[["AI Studio","bolt",null],["Reports & Analytics","chart","reports"],["Data Cleaning","activity",null],["Databases","biz",null],["Organization Settings","gear","settings"],["Studio","code","studio"],["General Settings","gear","settings"]]]];
   function buildShell() {
-    var bk = barKeys(), known = {};
-    NAV.side.forEach(function (g) { if (g.key) known[g.key] = 1; (g.items || []).forEach(function (i) { known[i[0]] = 1; }); });
-    var more = Object.keys(PUB).filter(function (k) { return !bk[k] && !known[k]; }).map(function (k) { return [k, PUB[k][0], PUB[k][1]]; });
-    sideGroups = NAV.side.map(function (g) { return Object.assign({}, g, { items: g.items ? g.items.slice() : null }); });
-    if (more.length) sideGroups.splice(sideGroups.length - 1, 0, { id: 'more', icon: 'menu', label: 'More', desc: 'Other tools that are not in the top bar.', items: more });
-    sideGroups = sideGroups.filter(function (g) {
-      if (g.key && inBar(g.key, bk)) return false;
-      if (!g.key) g.items = g.items.filter(function (i) { return !inBar(i[0], bk); });
-      return !!g.key || g.items.length > 0;
+    sideGroups = ENTERPRISE_DEPARTMENTS.map(function (g, index) {
+      return { id: 'enterprise-' + index, icon: g[1], label: g[0], items: g[2].map(function (i) { return [i[2] || '', i[1], i[0]]; }) };
     });
-    var apps = sideGroups.map(function (g) {
-      var count = g.items ? g.items.length : 1;
-      var keys = g.key ? [g.key] : g.items.map(function (i) { return i[0]; });
-      return '<button type="button" class="side-app" ' + (g.key ? 'data-go="' + esc(g.key) + '"' : 'data-app-group="' + esc(g.id) + '"') + ' data-app-keys="' + esc(keys.join(' ')) + '">' +
-        '<span class="side-app-icon">' + ICN(g.icon) + '<b class="side-app-n" hidden></b></span><span class="side-app-copy"><strong>' + esc(g.label) + '</strong><small>' + (g.key ? 'Open' : count + (count === 1 ? ' tool' : ' tools')) + '</small></span>' + ICN('chev', 'side-app-chevron') + '</button>';
-    }).join('');
-    $('side-nav').innerHTML =
-      '<div class="side-apps" id="side-apps"><div class="side-apps-heading"><span>WORKSPACES</span><small>Select a module to open its tools</small></div><div class="side-app-grid">' + apps + '</div></div>' +
-      '<section class="side-app-detail" id="side-app-detail" hidden><button type="button" class="side-app-back" data-app-back>' + ICN('back') + ' All modules</button><div class="side-app-detail-heading"><span class="side-app-icon">' + ICN('overview') + '</span><div><strong id="side-app-title"></strong><small id="side-app-description"></small></div></div><div class="side-app-items" id="side-app-items"></div></section>' +
-      '<button type="button" class="sg-h solo side-logout" id="side-logout">' + ICN('logout') + '<span>Log out</span></button>';
+    $('side-nav').innerHTML = '<div class="enterprise-nav" aria-label="Enterprise departments">' +
+      ENTERPRISE_DEPARTMENTS.map(function (g, index) {
+        var keys = g[2].map(function (i) { return i[2] || ''; }).filter(Boolean).join(' ');
+        return '<section class="enterprise-dept"><button type="button" class="enterprise-dept-toggle" data-enterprise-toggle="' + index + '" aria-expanded="false" aria-controls="enterprise-apps-' + index + '">' +
+          ICN(g[1]) + '<span>' + esc(g[0]) + '</span>' + ICN('chev', 'enterprise-chevron') + '</button>' +
+          '<div class="enterprise-apps" id="enterprise-apps-' + index + '" hidden>' +
+          g[2].map(function (i) {
+            var route = i[2], available = !!route;
+            return '<button type="button" class="enterprise-app' + (available ? '' : ' is-planned') + '" ' +
+              (available ? 'data-go="' + esc(route) + '"' : 'disabled aria-disabled="true"') +
+              ' data-app-keys="' + esc(route || '') + '" title="' + (available ? 'Open ' + esc(i[0]) : 'Planned app — its own workspace will be added during implementation') + '">' +
+              ICN(i[1]) + '<span class="enterprise-app-copy"><strong>' + esc(i[0]) + '</strong><small>' + (available ? 'Available' : 'Planned') + '</small></span></button>';
+          }).join('') + '</div></section>';
+      }).join('') + '</div><button type="button" class="sg-h solo side-logout" id="side-logout">' + ICN('logout') + '<span>Log out</span></button>';
     $('bar-menu').innerHTML = barMenu().filter(function (b) { return !b.hidden; }).map(function (b) {
       var vis = b.items.filter(function (i) { return !i[3]; }), keys = vis.map(function (i) { return i[0]; }).join(' ');
       if (!vis.length) return '';
       return vis.length === 1 ? '<button type="button" class="bm" data-go="' + vis[0][0] + '" data-bkeys="' + keys + '">' + ICN(b.icon) + '<span>' + esc(b.label) + '</span><span class="bm-n" hidden></span></button>'
         : '<button type="button" class="bm" data-dd="' + b.id + '" data-bkeys="' + keys + '" aria-haspopup="true" aria-expanded="false">' + ICN(b.icon) + '<span>' + esc(b.label) + '</span><span class="bm-n" hidden></span>' + ICN('chev', 'bm-down') + '</button>';
     }).join('');
-    showSideApps();
+    document.querySelectorAll('[data-enterprise-toggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var panel = $(btn.getAttribute('aria-controls'));
+        var opening = btn.getAttribute('aria-expanded') !== 'true';
+        btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        if (panel) panel.hidden = !opening;
+      });
+    });
     paintBadges();
   }
   function ddClose() {

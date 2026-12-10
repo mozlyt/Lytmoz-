@@ -349,7 +349,7 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=4"></script>
-<script src="assets/api.js?v=4"></script>
+<script src="assets/api.js?v=5"></script>
 <script src="assets/chat.js?v=3"></script>
 <script src="assets/studio.js?v=5"></script>
 <script src="assets/assistant.js?v=2"></script>
@@ -3265,7 +3265,7 @@
   });
 
   function signIn(email, password) {
-    return sb.auth.signInWithPassword({ email: email, password: password }).then(check).then(LZ.me).then(function (p) {
+    return LZ.signIn({ email: email, password: password }).then(check).then(LZ.me).then(function (p) {
       return orgRole(p).then(function (role) {
         if (!role) { sb.auth.signOut(); throw new Error('This login is for the Lytmoz team. Clients use the client portal.'); }
         if (role === 'suspended') { sb.auth.signOut(); throw new Error('Your access to Lytmoz is paused. Please speak to the owner.'); }
@@ -3309,8 +3309,8 @@
     LZ.fn(d).then(function () { return signIn(d.email.trim(), d.password); })
       .catch(function (err) { LZ.setMsg($('setup-msg'), err.message, 'err'); });
   });
-  $('logout').addEventListener('click', function () { sb.auth.signOut().finally(showLogin); });
-  $('mfa-out').addEventListener('click', function () { sb.auth.signOut().finally(function () { location.reload(); }); });
+  $('logout').addEventListener('click', function () { LZ.signOut().then(showLogin, function (err) { alert(err.message); }); });
+  $('mfa-out').addEventListener('click', function () { LZ.signOut().then(function () { location.reload(); }, function (err) { alert(err.message); }); });
 
   LZ.me().then(function (p) { if (recovering) return showNewPw(); return orgRole(p).then(function (role) { if (!role || role === 'suspended') return showLogin(); return (window.LZOwner ? LZOwner.gate() : Promise.resolve()).then(function () { showApp(p, role); }); }); }).catch(function () { recovering ? showNewPw() : showLogin(); });
 })();

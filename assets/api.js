@@ -65,6 +65,25 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addPasswordToggles); else addPasswordToggles();
 
+  // Sessions: end them on the server, never only on the phone.
+  // signOut: ends the session with Supabase. If Supabase cannot be reached, the
+  // session stays on this device, so we say so instead of pretending.
+  function signOut(scope) {
+    return sb.auth.signOut(scope ? { scope: scope } : undefined).then(function (r) {
+      if (r && r.error) throw new Error('We could not reach the server, so you are still signed in. Check your connection and tap Log out again.');
+    });
+  }
+  // signIn: if another account is still signed in on this browser, end that
+  // session on the server first, so switching accounts leaves nothing open.
+  function signIn(creds) {
+    return sb.auth.getSession().then(function (r) {
+      var s = r && r.data && r.data.session;
+      if (!s) return;
+      return sb.auth.signOut({ scope: 'local' }).catch(function () {});
+    }).then(function () { return sb.auth.signInWithPassword(creds); });
+  }
+
   window.LZ = { cfg: cfg, sb: sb, check: check, fn: fn, me: me, esc: esc, money: money, when: when, setMsg: setMsg,
+    signOut: signOut, signIn: signIn,
     stages: ['Request received', 'Assessment', 'Quotation', 'Approved', 'In progress', 'Review', 'Delivered', 'Monthly care'] };
 })();

@@ -77,9 +77,21 @@
   // session on the server first, so switching accounts leaves nothing open.
   function signIn(creds) {
     return sb.auth.getSession().then(function (r) {
-      var s = r && r.data && r.data.session;
+      if (!r || r.error) {
+        throw new Error('We could not check your current sign-in. Check your connection and try again.');
+      }
+      var s = r.data && r.data.session;
       if (!s) return;
-      return sb.auth.signOut({ scope: 'local' }).catch(function () {});
+      // Do not switch accounts unless Supabase confirms the previous session
+      // was revoked. signOut may reject on a network failure or resolve with
+      // an error; both cases must stop the new sign-in.
+      return sb.auth.signOut({ scope: 'local' }).then(function (out) {
+        if (out && out.error) {
+          throw new Error('We could not confirm that your previous session was ended on the server. A new sign-in was not started. Check your connection and try again.');
+        }
+      }, function () {
+        throw new Error('We could not confirm that your previous session was ended on the server. A new sign-in was not started. Check your connection and try again.');
+      });
     }).then(function () { return sb.auth.signInWithPassword(creds); });
   }
 

@@ -198,6 +198,7 @@ details summary{cursor:pointer;color:var(--copper);font-weight:600;font-size:13p
 .tog{flex-direction:row;align-items:center;gap:8px;font-weight:500;min-height:32px}.tog input{width:18px;height:18px;accent-color:var(--copper)}
 body.staff-mode .hq-nav .nav-i:not([data-tab="company"]):not([data-tab="ws"]),body.staff-mode .hq-nav .ws,body.staff-mode .stats{display:none}
 body:not(.staff-mode) .hq-nav .nav-i[data-tab="ws"]{display:none}
+body.staff-mode .hq-nav .nav-i.ap-staff[data-tab="ap"]{display:flex}body:not(.staff-mode) .hq-nav .nav-i.ap-staff{display:none!important}
 body.staff-mode .hq-nav .nav-i.pt-staff:not([hidden]){display:flex}body:not(.staff-mode) .hq-nav .nav-i.pt-staff,.hq-nav .nav-i.pt-staff[hidden]{display:none!important}
 body.staff-mode .hq-nav .nav-i.ts-staff[data-tab="ts"]{display:flex}body:not(.staff-mode) .hq-nav .nav-i.ts-staff{display:none!important}
 body.staff-mode .hq-nav .nav-i.pl-staff[data-tab="pl"]{display:flex}body:not(.staff-mode) .hq-nav .nav-i.pl-staff{display:none!important}

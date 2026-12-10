@@ -69,3 +69,13 @@ psql -d app12_dev -f tests/db/app12_planning_test.sql   # rolled back; PASS/FAIL
 ```
 
 Browser checks (stubbed data, no network): serve the repo on port 8765, then `python3 tests/ui/planning_ui.py`. Screenshots land in `docs/evidence/app12/`.
+
+## App 13 Appointments
+
+```sh
+createdb app13_dev --template <copy of the live structure including App 06 Time Off>
+psql -d app13_dev -v ON_ERROR_STOP=1 -f supabase/proposals/app13-appointments.sql
+psql -d app13_dev -f tests/db/app13_appointments_test.sql   # rolled back; PASS/FAIL per check
+```
+
+Browser checks (stubbed data, no network): serve the repo on port 8765, then `python3 tests/ui/appointments_ui.py`. Screenshots land in `docs/evidence/app13/`.

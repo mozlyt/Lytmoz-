@@ -21,3 +21,15 @@ The same command runs in GitHub Actions for pull requests and pushes to the work
 These are static source checks. They do **not** start PostgreSQL or Supabase, apply migrations, simulate authenticated client/staff/HQ sessions, call Paystack, or prove that browser workflows work end to end. They are a cheap first safety net, not a production-readiness test.
 
 A true local Supabase integration suite still needs a complete, ordered migration set and a local Supabase CLI/Docker environment. Do not point local tests at the live Lytmoz project, and do not add real credentials or service-role keys to this repository.
+
+## App 12 Planning (proposal, not applied to production)
+
+On a private, disposable copy of the structure only:
+
+```sh
+createdb app12_dev --template lytmoz_final
+psql -d app12_dev -v ON_ERROR_STOP=1 -f supabase/proposals/app12-planning.sql
+psql -d app12_dev -f tests/db/app12_planning_test.sql   # rolled back; PASS/FAIL per check
+```
+
+Browser checks (stubbed data, no network): serve the repo on port 8765, then `python3 tests/ui/planning_ui.py`. Screenshots land in `docs/evidence/app12/`.

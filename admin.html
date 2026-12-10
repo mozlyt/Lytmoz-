@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/hq-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=39">
+<link rel="stylesheet" href="assets/app.css?v=40">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2558,28 +2558,28 @@
   // [number, name, icon, [existing screens it covers]]; no screens yet = Planned.
   var DEPTS = [
     { id: 'ghr', icon: 'org', label: 'Governance & HR', apps: [
-      [1, 'Owner / Founder', 'crown', ['owner', 'co:owner']], [2, 'Board of Directors', 'gavel', ['co:board']], [3, 'CEO & Executive Management', 'case', ['co:ceo', 'co:exec']],
-      [4, 'Departments & Teams', 'team', ['co:departments', 'co:teams', 'co:people', 'co:positions', 'co:authority']], [5, 'Recruitment', 'user-plus', []], [6, 'Time Off', 'sun', []],
-      [7, 'Appraisals', 'star', []], [8, 'Payroll', 'cash', []], [9, 'Fleet Management', 'truck', []]] },
+      [1, 'Owner / Founder', 'crown', ['owner', 'co:owner'], 'Executive governance'], [2, 'Board of Directors', 'gavel', ['co:board'], 'Strategic oversight'], [3, 'CEO & Executive Management', 'case', ['co:ceo', 'co:exec'], 'Leadership & execution'],
+      [4, 'Departments & Teams', 'team', ['co:departments', 'co:teams', 'co:people', 'co:positions', 'co:authority'], 'Organization structure'], [5, 'Recruitment', 'user-plus', [], 'Hiring pipeline'], [6, 'Time Off', 'sun', [], 'Leave & requests'],
+      [7, 'Appraisals', 'star', [], 'Performance reviews'], [8, 'Payroll', 'cash', [], 'Salaries & pay'], [9, 'Fleet Management', 'truck', [], 'Company vehicles']] },
     { id: 'ps', icon: 'projects', label: 'Projects & Services', apps: [
-      [10, 'Projects & Tasks', 'projects', ['projects', 'co:tasks', 'svc', 'requests', 'files', 'infra']], [11, 'Timesheets', 'clock', []], [12, 'Planning', 'gantt', []],
-      [13, 'Appointments', 'cal-check', []], [14, 'Field Service', 'wrench', []], [15, 'Helpdesk', 'support', ['messages']], [16, 'To-do', 'checklist', []], [17, 'Approvals', 'check-circle', []]] },
+      [10, 'Projects & Tasks', 'projects', ['projects', 'co:tasks', 'svc', 'requests', 'files', 'infra'], 'Client projects & work'], [11, 'Timesheets', 'clock', [], 'Billable hours'], [12, 'Planning', 'gantt', [], 'Schedules & resources'],
+      [13, 'Appointments', 'cal-check', [], 'Client meetings'], [14, 'Field Service', 'wrench', [], 'On-site operations'], [15, 'Helpdesk', 'support', ['messages'], 'Support & escalation'], [16, 'To-do', 'checklist', [], 'Personal & team tasks'], [17, 'Approvals', 'check-circle', [], 'Requests & workflows']] },
     { id: 'smw', icon: 'megaphone', label: 'Sales, Marketing & Web', apps: [
-      [18, 'CRM', 'target', ['leads']], [19, 'Sales', 'trend', []], [20, 'Point of Sale', 'register', []], [21, 'Subscriptions', 'subs', ['subs']],
-      [22, 'Website Builder', 'web', ['sites', 'set:web']], [23, 'eCommerce', 'cart', []], [24, 'Blog', 'edit', []], [25, 'Forum', 'chat', []]] },
+      [18, 'CRM', 'target', ['leads'], 'Leads & relationships'], [19, 'Sales', 'trend', [], 'Quotes & orders'], [20, 'Point of Sale', 'register', [], 'Retail checkout'], [21, 'Subscriptions', 'subs', ['subs'], 'Recurring services'],
+      [22, 'Website Builder', 'web', ['sites', 'set:web'], 'Websites & apps'], [23, 'eCommerce', 'cart', [], 'Online store'], [24, 'Blog', 'edit', [], 'Content & articles'], [25, 'Forum', 'chat', [], 'Community discussion']] },
     { id: 'sco', icon: 'box', label: 'Supply Chain & Operations', apps: [
-      [26, 'Inventory', 'box', []], [27, 'Manufacturing', 'factory', []], [28, 'Shop Floor', 'monitor', []], [29, 'Purchase', 'bag', []],
-      [30, 'Barcode', 'barcode', []], [31, 'Maintenance', 'hammer', []], [32, 'Quality', 'search', ['quality:rev', 'quality:fb', 'quality:perf']], [33, 'Kitchen Display', 'utensils', []]] },
+      [26, 'Inventory', 'box', [], 'Stock & warehouses'], [27, 'Manufacturing', 'factory', [], 'Work orders'], [28, 'Shop Floor', 'monitor', [], 'Production terminal'], [29, 'Purchase', 'bag', [], 'Suppliers & buying'],
+      [30, 'Barcode', 'barcode', [], 'Scanning & tracking'], [31, 'Maintenance', 'hammer', [], 'Equipment & repairs'], [32, 'Quality', 'search', ['quality:rev', 'quality:fb', 'quality:perf'], 'Reviews & feedback'], [33, 'Kitchen Display', 'utensils', [], 'Order screens']] },
     { id: 'fle', icon: 'scales', label: 'Finance, Legal & ESG', apps: [
-      [34, 'Accounting', 'calc', ['billx:bal', 'billx:adj']], [35, 'Invoicing', 'billing', ['payments']], [36, 'Expenses', 'receipt', []], [37, 'Sign', 'signature', []],
-      [38, 'Equity', 'pie', []], [39, 'ESG', 'leaf', []]] },
+      [34, 'Accounting', 'calc', ['billx:bal', 'billx:adj'], 'Ledger & balances'], [35, 'Invoicing', 'billing', ['payments'], 'Billing & payments'], [36, 'Expenses', 'receipt', [], 'Claims & receipts'], [37, 'Sign', 'signature', [], 'Digital signatures'],
+      [38, 'Equity', 'pie', [], 'Ownership records'], [39, 'ESG', 'leaf', [], 'Sustainability']] },
     { id: 'ck', icon: 'chat', label: 'Communication & Knowledge', apps: [
-      [40, 'Discuss & Channels', 'megaphone', ['staffchat', 'co:orgroom', 'co:deptrooms', 'co:teamrooms', 'co:reports']], [41, 'WhatsApp', 'phone', []], [42, 'Live Chat', 'live', ['chat', 'email']],
-      [43, 'Documents', 'doc', []], [44, 'Knowledge', 'book', ['help']], [45, 'Contacts', 'contacts', ['members', 'orgs']], [46, 'Calendar', 'calendar', []]] },
+      [40, 'Discuss & Channels', 'megaphone', ['staffchat', 'co:orgroom', 'co:deptrooms', 'co:teamrooms', 'co:reports'], 'Team messages & rooms'], [41, 'WhatsApp', 'phone', [], 'Customer messaging'], [42, 'Live Chat', 'live', ['chat', 'email'], 'Client chat & email'],
+      [43, 'Documents', 'doc', [], 'Files & records'], [44, 'Knowledge', 'book', ['help'], 'Guides & how-tos'], [45, 'Contacts', 'contacts', ['members', 'orgs'], 'Clients & partners'], [46, 'Calendar', 'calendar', [], 'Shared schedule']] },
     { id: 'isc', icon: 'net', label: 'Intelligence & System Control', apps: [
-      [47, 'AI Studio', 'bolt', ['studio', 'set:ai']], [48, 'Reports & Analytics', 'chart', ['dash', 'reports:rev', 'reports:req', 'reports:cli', 'activity']], [49, 'Data Cleaning', 'broom', []],
-      [50, 'Databases', 'db', []], [51, 'Organization Settings', 'flow', ['set:ostruct', 'set:opos', 'set:ojoin', 'set:owork', 'set:ows', 'set:ocomm', 'set:orecords']],
-      [52, 'Studio', 'blocks', []], [53, 'General Settings', 'gear', ['settings', 'set:org', 'set:services', 'set:consult', 'set:billing', 'set:pricing', 'set:privacy']]] }
+      [47, 'AI Studio', 'bolt', ['studio', 'set:ai'], 'AI prototypes & services'], [48, 'Reports & Analytics', 'chart', ['dash', 'reports:rev', 'reports:req', 'reports:cli', 'activity'], 'Figures & insights'], [49, 'Data Cleaning', 'broom', [], 'Duplicates & quality'],
+      [50, 'Databases', 'db', [], 'Data & storage'], [51, 'Organization Settings', 'flow', ['set:ostruct', 'set:opos', 'set:ojoin', 'set:owork', 'set:ows', 'set:ocomm', 'set:orecords'], 'Policies & rules'],
+      [52, 'Studio', 'blocks', [], 'Custom app builder'], [53, 'General Settings', 'gear', ['settings', 'set:org', 'set:services', 'set:consult', 'set:billing', 'set:pricing', 'set:privacy'], 'Preferences & public setup']] }
   ];
   var PUB = { home: ['overview', 'HQ Home'], dash: ['chart', 'Business overview'], projects: ['projects', 'Clients & projects'], svc: ['services', 'Service requests'], requests: ['edit', 'Change requests'], sites: ['sites', 'Websites & apps'], files: ['files', 'Client files'],
     reports: ['chart', 'Reports'], payments: ['billing', 'Payments'], chat: ['chat', 'Client messages'], 'billx:bal': ['wallet', 'Outstanding balances'], 'billx:adj': ['edit', 'Refunds & adjustments'], 'quality:rev': ['shield', 'Delivery reviews'], 'quality:fb': ['chat', 'Client feedback'], 'quality:perf': ['projects', 'Project performance'], messages: ['support', 'Support'], email: ['inbox', 'Email'], leads: ['inbox', 'Consultations'], members: ['members', 'Client members'], orgs: ['biz', 'Businesses'],
@@ -2782,9 +2782,9 @@
   // HQ Home app launcher: big icon tiles for the 53 apps, grouped by department, coloured per department.
   function homeApps(cnt) {
     return DEPTS.map(function (d) {
-      return '<section class="hl-dept hl-' + d.id + '"><h2 class="hh-h">' + esc(d.label) + '</h2><div class="hl-grid">' + d.apps.map(function (a) {
+      return '<section class="hl-dept"><h2 class="hh-h">' + esc(d.label) + '</h2><div class="hl-grid">' + d.apps.map(function (a) {
         var keys = a[3], n = keys.reduce(function (t, k) { return t + (cnt[k] || 0); }, 0);
-        var tile = '<span class="hl-ic">' + ICN(a[2]) + (n ? '<b class="side-app-n">' + (n > 99 ? '99+' : n) + '</b>' : '') + '</span><span class="hl-name">' + esc(a[1]) + '</span>';
+        var tile = '<span class="hl-ic">' + ICN(a[2]) + (n ? '<b class="side-app-n">' + (n > 99 ? '99+' : n) + '</b>' : '') + '</span><span class="hl-t"><span class="hl-name">' + esc(a[1]) + '</span><small class="hl-desc">' + esc(a[4] || '') + '</small></span>';
         return keys.length ? '<button type="button" class="hl-app" data-go="' + esc(keys[0]) + '">' + tile + '</button>'
           : '<button type="button" class="hl-app planned" data-hl-planned="' + a[0] + '" aria-describedby="hl-note-' + d.id + '">' + tile + '</button>';
       }).join('') + '</div><p class="hl-note muted" id="hl-note-' + d.id + '" role="status" hidden></p></section>';

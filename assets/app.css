@@ -760,33 +760,36 @@ body.ai-open .ai-fab{display:none}
 }
 @media (prefers-reduced-motion:reduce){.side-mini-btn .ic{transition:none}}
 
-/* HQ Home app launcher: big icon tiles, 4 a row on phones */
+/* HQ Home app launcher, in the Lytmoz dark and copper.
+   Phones: big icon tiles, 4 a row. Desktop: department rows of compact cards (icon, name, short description). */
 .hl-key{margin:0;font-size:12.5px}
 .hl-dept{display:flex;flex-direction:column}
-.hl-dept .hh-h{margin-bottom:10px}
-.hl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:18px 10px}
-.hl-app{display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 2px;border:0;background:transparent;color:var(--text);font:inherit;cursor:pointer;min-width:0;-webkit-tap-highlight-color:transparent}
-.hl-ic{position:relative;display:flex;align-items:center;justify-content:center;width:72px;height:72px;border-radius:20px;background:var(--hl-bg);border:1px solid var(--hl-line);transition:transform .14s,border-color .14s}
-.hl-ic .ic{width:38px;height:38px;color:var(--hl-fg);stroke-width:1.8}
-.hl-app:hover .hl-ic,.hl-app:focus-visible .hl-ic{transform:translateY(-2px);border-color:var(--hl-fg)}
-.hl-app:active .hl-ic{transform:scale(.96)}
-.hl-name{font-size:13px;font-weight:600;line-height:1.25;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;max-width:100%}
-.hl-app.planned .hl-ic{opacity:.4;filter:saturate(.5)}
-.hl-app.planned .hl-name{color:var(--muted);font-weight:500}
-.hl-ic .side-app-n{top:-6px;right:-6px}
+.hl-dept .hh-h{display:flex;align-items:center;gap:12px;margin-bottom:12px;font-size:12.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--copper)}
+.hl-dept .hh-h::after{content:"";flex:1;height:1px;background:var(--line)}
+.hl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.hl-app{position:relative;display:flex;align-items:center;gap:12px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,#1B1815,#141210);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:border-color .14s,transform .14s;-webkit-tap-highlight-color:transparent}
+.hl-app:hover,.hl-app:focus-visible{border-color:var(--copper);transform:translateY(-1px)}
+.hl-ic{position:relative;flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:#2A1F16;border:1px solid #4A3626}
+.hl-ic .ic{width:24px;height:24px;color:var(--copper2);stroke-width:1.8}
+.hl-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hl-name{font-size:13.5px;font-weight:700;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.hl-desc{font-size:11.5px;line-height:1.3;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hl-app.planned{background:transparent}
+.hl-app.planned .hl-ic{background:#1A1714;border-color:var(--line)}
+.hl-app.planned .hl-ic .ic{color:var(--muted)}
+.hl-app.planned .hl-name{color:var(--soft);font-weight:600}
+.hl-ic .side-app-n{top:-7px;right:-8px}
 .hl-note{margin:10px 0 0;font-size:12.5px}
-.hl-ghr{--hl-bg:#2E2218;--hl-line:#4A3626;--hl-fg:#E8A87C}
-.hl-ps{--hl-bg:#14302B;--hl-line:#1F4A42;--hl-fg:#4FD1B5}
-.hl-smw{--hl-bg:#2A2140;--hl-line:#3E3260;--hl-fg:#BBA0F7}
-.hl-sco{--hl-bg:#33290F;--hl-line:#4D3E18;--hl-fg:#F2C14E}
-.hl-fle{--hl-bg:#1B2E1D;--hl-line:#2A462D;--hl-fg:#7FD487}
-.hl-ck{--hl-bg:#142A3D;--hl-line:#1F405C;--hl-fg:#6CB8F5}
-.hl-isc{--hl-bg:#3A1C2B;--hl-line:#5A2C42;--hl-fg:#F28DBB}
-@media (max-width:560px){
+@media (max-width:640px){
  .hl-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 4px}
+ .hl-app{flex-direction:column;gap:8px;padding:4px 2px;border:0;background:transparent;text-align:center}
+ .hl-app:hover,.hl-app:focus-visible{transform:none}
  .hl-ic{width:64px;height:64px;border-radius:18px}
  .hl-ic .ic{width:34px;height:34px}
- .hl-name{font-size:12px}
+ .hl-app.planned .hl-ic{opacity:.55}
+ .hl-t{align-items:center;max-width:100%}
+ .hl-name{font-size:12px;font-weight:600;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+ .hl-desc{display:none}
 }
 @media (max-width:360px){.hl-ic{width:56px;height:56px}.hl-ic .ic{width:30px;height:30px}}
-@media (prefers-reduced-motion:reduce){.hl-ic{transition:none}}
+@media (prefers-reduced-motion:reduce){.hl-app,.hl-ic{transition:none}}

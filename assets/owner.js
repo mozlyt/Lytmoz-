@@ -11,6 +11,7 @@
     post: ['Room post', 'megaphone'], report: ['Reported chat', 'shield'], prototype: ['AI prototype', 'sites']
   };
   var PAGES = [['dash', 'overview', 'Dashboard'], ['approvals', 'shield', 'Approvals'], ['leadership', 'crown', 'Leadership'], ['continuity', 'key', 'Continuity'], ['report', 'chart', 'Monthly report']];
+  var EXT = {}; // pages added by other files (the Phase 2 screens): id -> { load(), render() }
 
   function days(t) { var d = Math.floor((Date.now() - new Date(t).getTime()) / 864e5); return d <= 0 ? 'today' : d === 1 ? '1 day' : d + ' days'; }
   function money(map) { var k = Object.keys(map || {}); return k.length ? k.map(function (c) { return LZ.money(map[c], c); }).join(' · ') : 'None'; }
@@ -44,12 +45,12 @@
     var box = $('owner-view'); if (!box) return;
     $('owner-tabs').innerHTML = PAGES.map(function (p) { return '<button type="button" class="own-tab" data-go="owner:' + p[0] + '" aria-current="' + (O.page === p[0] ? 'page' : 'false') + '">' + ICN(p[1]) + '<span>' + p[2] + (p[0] === 'approvals' && O.waiting ? ' <b class="own-n">' + O.waiting + '</b>' : '') + '</span></button>'; }).join('');
     box.innerHTML = '<p class="muted">Loading…</p>';
-    var job = O.page === 'dash' ? Promise.all([loadHealth(), loadInbox()]) : O.page === 'approvals' ? loadInbox() : O.page === 'continuity' ? Promise.all([loadSecurity(), loadLog()]) : O.page === 'report' ? loadReport() : Promise.resolve();
+    var job = O.page === 'dash' ? Promise.all([loadHealth(), loadInbox()]) : O.page === 'approvals' ? loadInbox() : O.page === 'continuity' ? Promise.all([loadSecurity(), loadLog()]) : O.page === 'report' ? loadReport() : EXT[O.page] ? EXT[O.page].load() : Promise.resolve();
     job.then(paint).catch(function (err) { box.innerHTML = '<p class="msg err">' + esc(err.message) + '</p>'; });
   }
   function paint() {
     var box = $('owner-view'); if (!box) return;
-    box.innerHTML = O.page === 'dash' ? dash() : O.page === 'approvals' ? approvals() : O.page === 'leadership' ? leadership() : O.page === 'report' ? report() : continuity();
+    box.innerHTML = O.page === 'dash' ? dash() : O.page === 'approvals' ? approvals() : O.page === 'leadership' ? leadership() : O.page === 'report' ? report() : EXT[O.page] ? EXT[O.page].render() : continuity();
     if (O.page === 'continuity' && O.enrol && $('own-qr')) $('own-qr').src = O.enrol.qr;
   }
 
@@ -295,5 +296,11 @@
   function start() {
     return sb.auth.getUser().then(function (r) { O.uid = r.data.user && r.data.user.id; return loadInbox(); }).catch(function () {});
   }
-  window.LZOwner = { start: start, open: open, gate: gate, waiting: function () { return O.waiting || 0; } };
+  // Lets another file add an Owner page: the tab goes before "Monthly report".
+  function addPage(id, icon, label, page) {
+    if (EXT[id]) return; EXT[id] = page;
+    var at = PAGES.map(function (p) { return p[0]; }).indexOf('report');
+    PAGES.splice(at < 0 ? PAGES.length : at, 0, [id, icon, label]);
+  }
+  window.LZOwner = { start: start, open: open, gate: gate, waiting: function () { return O.waiting || 0; }, addPage: addPage, repaint: paint, me: function () { return O.uid; } };
 })();

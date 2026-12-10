@@ -759,3 +759,34 @@ body.ai-open .ai-fab{display:none}
  body.side-mini .side-nav .dm-n{position:absolute;top:3px;right:2px;min-width:18px;height:18px;line-height:18px;padding:0 5px;font-size:10.5px}
 }
 @media (prefers-reduced-motion:reduce){.side-mini-btn .ic{transition:none}}
+
+/* HQ Home app launcher: big icon tiles, 4 a row on phones */
+.hl-key{margin:0;font-size:12.5px}
+.hl-dept{display:flex;flex-direction:column}
+.hl-dept .hh-h{margin-bottom:10px}
+.hl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:18px 10px}
+.hl-app{display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 2px;border:0;background:transparent;color:var(--text);font:inherit;cursor:pointer;min-width:0;-webkit-tap-highlight-color:transparent}
+.hl-ic{position:relative;display:flex;align-items:center;justify-content:center;width:72px;height:72px;border-radius:20px;background:var(--hl-bg);border:1px solid var(--hl-line);transition:transform .14s,border-color .14s}
+.hl-ic .ic{width:38px;height:38px;color:var(--hl-fg);stroke-width:1.8}
+.hl-app:hover .hl-ic,.hl-app:focus-visible .hl-ic{transform:translateY(-2px);border-color:var(--hl-fg)}
+.hl-app:active .hl-ic{transform:scale(.96)}
+.hl-name{font-size:13px;font-weight:600;line-height:1.25;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;max-width:100%}
+.hl-app.planned .hl-ic{opacity:.4;filter:saturate(.5)}
+.hl-app.planned .hl-name{color:var(--muted);font-weight:500}
+.hl-ic .side-app-n{top:-6px;right:-6px}
+.hl-note{margin:10px 0 0;font-size:12.5px}
+.hl-ghr{--hl-bg:#2E2218;--hl-line:#4A3626;--hl-fg:#E8A87C}
+.hl-ps{--hl-bg:#14302B;--hl-line:#1F4A42;--hl-fg:#4FD1B5}
+.hl-smw{--hl-bg:#2A2140;--hl-line:#3E3260;--hl-fg:#BBA0F7}
+.hl-sco{--hl-bg:#33290F;--hl-line:#4D3E18;--hl-fg:#F2C14E}
+.hl-fle{--hl-bg:#1B2E1D;--hl-line:#2A462D;--hl-fg:#7FD487}
+.hl-ck{--hl-bg:#142A3D;--hl-line:#1F405C;--hl-fg:#6CB8F5}
+.hl-isc{--hl-bg:#3A1C2B;--hl-line:#5A2C42;--hl-fg:#F28DBB}
+@media (max-width:560px){
+ .hl-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 4px}
+ .hl-ic{width:64px;height:64px;border-radius:18px}
+ .hl-ic .ic{width:34px;height:34px}
+ .hl-name{font-size:12px}
+}
+@media (max-width:360px){.hl-ic{width:56px;height:56px}.hl-ic .ic{width:30px;height:30px}}
+@media (prefers-reduced-motion:reduce){.hl-ic{transition:none}}

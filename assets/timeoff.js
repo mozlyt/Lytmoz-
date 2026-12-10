@@ -6,7 +6,7 @@
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc;
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
-  var T = { el: null, tab: null, ctx: null, types: [], mine: [], bal: [], todo: [], off: [], all: [], names: {}, err: null, busy: false, note: null };
+  var T = { el: null, tab: null, ctx: null, types: [], holidays: [], mine: [], bal: [], todo: [], off: [], all: [], names: {}, err: null, busy: false, note: null };
   var STATUS = { requested: ['Waiting', 'amber'], approved: ['Approved', 'green'], declined: ['Declined', 'red'], cancelled: ['Cancelled', ''] };
 
   function day(d) { return new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
@@ -21,6 +21,7 @@
     if (/row-level security/i.test(m)) return 'Not allowed. Only active staff can request time off for themselves.';
     if (/leave_dates/.test(m)) return 'The end date must be on or after the start date (and within a year).';
     if (/leave_half_day/.test(m)) return 'A half day must start and end on the same day.';
+    if (/cannot cross calendar years/i.test(m)) return 'Please submit separate time-off requests for each calendar year.';
     if (/leave_types_name_key|duplicate key/i.test(m)) return 'A leave type with that name already exists.';
     if (/leave_context|PGRST202|Could not find the function/i.test(m)) return 'Time Off needs its database update before it can be used.';
     return m;
@@ -30,7 +31,7 @@
     if (c.staff) list.push(['mine', 'calendar', 'My time off']);
     if (c.owner || c.manage || c.to_decide > 0) list.push(['decide', 'check-circle', 'To approve' + (c.to_decide ? ' · ' + c.to_decide : '')]);
     list.push(['off', 'members', "Who's off"]);
-    if (c.manage) { list.push(['all', 'activity', 'All requests']); list.push(['types', 'gear', 'Leave types']); }
+    if (c.manage) { list.push(['all', 'activity', 'All requests']); list.push(['types', 'gear', 'Leave types']); list.push(['holidays', 'calendar', 'Public holidays']); }
     return list;
   }
 
@@ -40,12 +41,14 @@
     return sb.rpc('leave_context').then(check).then(function (c) {
       T.ctx = c || {}; var t = tabs(); if (!T.tab || !t.some(function (x) { return x[0] === T.tab; })) T.tab = t[0][0];
       var jobs = [sb.from('leave_types').select('*').order('name').then(check), sb.rpc('org_people').then(check, function () { return []; })];
+      if (T.tab === 'holidays') jobs.push(sb.from('leave_public_holidays').select('*').order('holiday_date').then(check));
       if (T.tab === 'mine') jobs.push(sb.rpc('leave_my_balance').then(check), sb.from('leave_requests').select('*').eq('profile_id', LZOwnerMe()).order('starts_on', { ascending: false }).then(check));
       if (T.tab === 'decide') jobs.push(sb.from('leave_requests').select('*').eq('status', 'requested').order('starts_on').then(check));
       if (T.tab === 'off') jobs.push(sb.rpc('leave_who_is_off').then(check));
       if (T.tab === 'all') jobs.push(sb.from('leave_requests').select('*').order('created_at', { ascending: false }).limit(200).then(check));
       return Promise.all(jobs).then(function (r) {
         T.types = r[0] || []; T.names = {}; (r[1] || []).forEach(function (p) { T.names[p.id] = p.name; });
+        if (T.tab === 'holidays') T.holidays = r[2] || [];
         if (T.tab === 'mine') { T.bal = r[2] || []; T.mine = r[3] || []; }
         if (T.tab === 'decide') T.todo = (r[2] || []).filter(function (x) { return x.profile_id !== LZOwnerMe(); });
         if (T.tab === 'off') T.off = r[2] || [];
@@ -71,7 +74,7 @@
       '<label style="flex:1;min-width:140px">To<input type="date" name="to" required min="' + today() + '"></label></div>' +
       '<label class="tog" style="align-self:flex-start"><input type="checkbox" name="half"><span>Half day (one day only)</span></label>' +
       '<label>Note for your manager (optional)<textarea name="reason" rows="2" maxlength="1000"></textarea></label>' +
-      '<p class="muted" style="margin:0;font-size:13px">Weekends are not counted. Your manager, department head or HR decides.</p>' +
+      '<p class="muted" style="margin:0;font-size:13px">Weekends and confirmed Ghana public holidays are not counted. Your manager, department head or HR decides.</p>' +
       '<div class="row"><button class="btn small" type="submit">' + ICN('send') + ' Send request</button></div><p class="msg" id="to-msg" role="status" style="margin:0"></p></form>';
     h += '<section class="card stack" style="gap:6px"><h3 class="set-sec" style="margin:0">' + ICN('activity') + ' My requests</h3>' +
       (T.mine.length ? T.mine.map(function (r) {
@@ -121,11 +124,28 @@
       '<label class="tog"><input type="checkbox" name="paid" checked><span>Paid</span></label><button class="btn small" type="submit">' + ICN('plus') + ' Add</button></div><p class="msg" id="to-type-msg" role="status" style="margin:0"></p></form>';
   }
 
+  function holidays() {
+    var rows = T.holidays.length ? T.holidays.map(function (h) {
+      return '<form class="row" data-to-holiday="' + esc(h.holiday_date) + '" style="gap:8px;flex-wrap:wrap;align-items:flex-end;border-top:1px solid var(--line);padding-top:8px">' +
+        '<label style="flex:1 1 130px">Date<input type="date" name="date" value="' + esc(h.holiday_date) + '" required></label>' +
+        '<label style="flex:2 1 160px">Holiday name<input name="name" maxlength="100" value="' + esc(h.name) + '" required></label>' +
+        '<label style="flex:2 1 220px">Official source URL<input type="url" name="source" value="' + esc(h.source_url) + '" required></label>' +
+        '<label class="tog"><input type="checkbox" name="confirmed"' + (h.is_confirmed ? ' checked' : '') + '><span>Confirmed</span></label>' +
+        '<button class="btn small ghost" type="submit">Save</button><p class="msg" id="to-h-' + esc(h.holiday_date) + '" role="status" style="margin:0;flex-basis:100%"></p></form>';
+    }).join('') : '<p class="muted" style="margin:0">No holiday dates have been entered yet.</p>';
+    return '<section class="card stack" style="gap:8px"><h3 class="set-sec" style="margin:0">' + ICN('calendar') + ' Ghana public holidays</h3>' +
+      '<p class="muted" style="margin:0;font-size:13px">Only confirmed dates are excluded from leave deductions. Use the Ministry of the Interior announcement as the source. Add movable-feast and substitute dates when officially confirmed; commemorative days are not public holidays.</p>' + rows + '</section>' +
+      '<form class="card stack" id="to-holiday-new" style="gap:8px"><strong>Add a public holiday</strong><div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">' +
+      '<label style="flex:1 1 130px">Date<input type="date" name="date" required></label><label style="flex:2 1 160px">Holiday name<input name="name" maxlength="100" required></label>' +
+      '<label style="flex:2 1 220px">Official source URL<input type="url" name="source" required placeholder="https://mint.gov.gh/..."></label><label class="tog"><input type="checkbox" name="confirmed" checked><span>Confirmed</span></label>' +
+      '<button class="btn small" type="submit">' + ICN('plus') + ' Add</button></div><p class="msg" id="to-holiday-msg" role="status" style="margin:0"></p></form>';
+  }
+
   function paint() {
     var el = T.el; if (!el) return;
     var t = T.ctx ? tabs() : [];
     var body = T.err ? '<p class="msg err">' + esc(T.err) + '</p>' : (T.busy && !T.ctx) ? '<p class="muted">Loading…</p>' :
-      T.tab === 'mine' ? mine() : T.tab === 'decide' ? decide() : T.tab === 'off' ? off() : T.tab === 'all' ? all() : T.tab === 'types' ? types() : '';
+      T.tab === 'mine' ? mine() : T.tab === 'decide' ? decide() : T.tab === 'off' ? off() : T.tab === 'all' ? all() : T.tab === 'types' ? types() : T.tab === 'holidays' ? holidays() : '';
     el.innerHTML = (t.length > 1 ? '<div class="own-tabs" role="tablist">' + t.map(function (x) { return '<button type="button" class="own-tab" data-to-tab="' + x[0] + '" aria-current="' + (T.tab === x[0] ? 'page' : 'false') + '">' + ICN(x[1]) + '<span>' + esc(x[2]) + '</span></button>'; }).join('') + '</div>' : '') +
       (T.note ? '<p class="msg ok" role="status">' + esc(T.note) + '</p>' : '') + '<div class="stack" style="gap:14px">' + (T.busy && T.ctx ? '<p class="muted">Loading…</p>' : body) + '</div>';
   }
@@ -159,6 +179,14 @@
       if ((id = f.dataset.toType)) {
         return void sb.from('leave_types').update({ name: f.name.value.trim(), days_per_year: f.days.value === '' ? null : Number(f.days.value), paid: f.paid.checked, is_active: f.active.checked }).eq('id', +id)
           .then(check).then(function () { return done('Saved.'); }).catch(function (er) { fail('to-t-' + id, f, er); });
+      }
+      if ((id = f.dataset.toHoliday)) {
+        return void sb.from('leave_public_holidays').update({ holiday_date: f.date.value, name: f.name.value.trim(), source_url: f.source.value.trim(), is_confirmed: f.confirmed.checked }).eq('holiday_date', id)
+          .then(check).then(function () { return done('Public holiday saved.'); }).catch(function (er) { fail('to-h-' + id, f, er); });
+      }
+      if (f.id === 'to-holiday-new') {
+        return void sb.from('leave_public_holidays').insert({ holiday_date: f.date.value, name: f.name.value.trim(), country_code: 'GH', source_url: f.source.value.trim(), is_confirmed: f.confirmed.checked })
+          .then(check).then(function () { return done('Public holiday added.'); }).catch(function (er) { fail('to-holiday-msg', f, er); });
       }
       if (f.id === 'to-type-new') {
         return void sb.from('leave_types').insert({ name: f.name.value.trim(), days_per_year: f.days.value === '' ? null : Number(f.days.value), paid: f.paid.checked })

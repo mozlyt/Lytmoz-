@@ -353,8 +353,9 @@
 <script src="assets/chat.js?v=3"></script>
 <script src="assets/studio.js?v=5"></script>
 <script src="assets/assistant.js?v=2"></script>
-<script src="assets/owner.js?v=3"></script>
+<script src="assets/owner.js?v=4"></script>
 <script src="assets/owner-gov.js?v=1"></script>
+<script src="assets/owner-ctl.js?v=1"></script>
 <script>
 (function () {
   var sb = LZ.sb, check = LZ.check, esc = LZ.esc, money = LZ.money, when = LZ.when;
@@ -2794,6 +2795,7 @@
     body.innerHTML = '<section class="hh-pulse-sec"><button type="button" class="hh-pulse-toggle" data-hh-pulse-toggle aria-expanded="' + pOpen + '" aria-controls="hh-pulses"><span>Executive pulse</span>' + ICN('chev', 'hh-pulse-tchev') + '</button>' +
       '<div class="hh-pulses" id="hh-pulses"' + (pOpen ? '' : ' hidden') + '>' + pulse + '</div></section>' +
       '<p class="muted hl-key">All 53 apps by department. Dimmed apps are approved but not built yet.</p>' + homeApps(cnt);
+    if (window.LZSuccession) LZSuccession.home(body); // the named successor sees their emergency-access card
   }
   var hhOpenQ = null;
   // Executive pulse is folded into one line on Home; tapping it shows or hides the four cards (remembered on the device).

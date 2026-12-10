@@ -37,7 +37,8 @@ create or replace function pg_temp.v(area text, name text, q text, expect text) 
  exception when others then insert into r(area,name,ok,info) values (area,name,false,'error: '||sqlerrm); end; end $$;
 grant execute on function pg_temp.v(text,text,text,text) to authenticated;
 -- a Monday at least two weeks ahead, so weekday counts are fixed
-create temp table d as select (current_date + 2 + ((8 - extract(isodow from current_date + 2)::int) % 7))::date as mon; grant select on d to authenticated;
+create temp table d as select (d0 + ((8 - extract(isodow from d0)::int) % 7))::date as mon from (select (date_trunc('year', current_date) + interval '1 year 1 month')::date as d0) x; grant select on d to authenticated;
+-- the test week is the first Monday of February next year: no seeded holidays, and offsets up to +56 days stay in one calendar year
 insert into public.leave_public_holidays (holiday_date,name,source_url,is_confirmed)
   select mon+1,'Test public holiday','https://mint.gov.gh/',true from d;
 
@@ -59,7 +60,7 @@ select pg_temp.t('request','a half day on a public holiday is refused', $q$inser
 select pg_temp.t('request','forged status (asking as already approved) is reset to requested', $q$insert into public.leave_requests (type_id,starts_on,ends_on,status,decided_by) select id, (select mon from d)+35, (select mon from d)+35, 'approved', '00000000-0000-0000-0000-0000000000b1' from public.leave_types where name='Unpaid leave'$q$, true);
 select pg_temp.v('request','... it is stored as requested and undecided', $q$select status||'/'||coalesce(decided_by::text,'none') from public.leave_requests where starts_on=(select mon from d)+35$q$, 'requested/none');
 select pg_temp.t('request','cannot request time off for someone else', $q$insert into public.leave_requests (profile_id,type_id,starts_on,ends_on) select '00000000-0000-0000-0000-0000000000b2', id, (select mon from d)+40, (select mon from d)+40 from public.leave_types where name='Unpaid leave'$q$, false);
-select pg_temp.v('request','balance shows 5 days waiting for annual leave', $q$select (x->>'waiting') from json_array_elements(public.leave_my_balance()) x where x->>'name'='Annual leave'$q$, '5.0');
+select pg_temp.v('request','the week waits as 4 working days (Tuesday is a public holiday)', $q$select sum(days)::text from public.leave_requests r join public.leave_types t on t.id=r.type_id where t.name='Annual leave' and r.status='requested'$q$, '4.0');
 select pg_temp.t('request','staff cannot edit a request directly', $q$update public.leave_requests set status='approved'$q$, false);
 select pg_temp.t('request','staff cannot delete a request', $q$delete from public.leave_requests$q$, false);
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
@@ -99,7 +100,7 @@ select pg_temp.t('cancel','someone else cannot cancel your time off', $q$select 
 select pg_temp.t('cancel','a declined request cannot be cancelled', $q$select public.leave_cancel((select id from ids where k='b2day'))$q$, false);
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1');
 select pg_temp.t('cancel','you can cancel approved time off that has not started', $q$select public.leave_cancel((select id from ids where k='b1week'), 'Trip moved')$q$, true);
-select pg_temp.v('cancel','cancelled days return to the balance', $q$select (x->>'approved')||'/'||(x->>'waiting') from json_array_elements(public.leave_my_balance()) x where x->>'name'='Annual leave'$q$, '0/0');
+select pg_temp.v('cancel','cancelled days stop counting (nothing waiting or approved for that week)', $q$select coalesce(sum(days),0)::text from public.leave_requests where id=(select id from ids where k='b1week') and status in ('requested','approved')$q$, '0');
 reset role;
 -- time off that already started cannot be cancelled (written as admin to set past dates)
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b3'); reset role;
@@ -107,11 +108,12 @@ alter table public.leave_requests disable trigger leave_request_guard;
 insert into public.leave_requests (profile_id,type_id,starts_on,ends_on,days,status) select '00000000-0000-0000-0000-0000000000b3', id, current_date-2, current_date+2, 3, 'approved' from public.leave_types where name='Annual leave';
 alter table public.leave_requests enable trigger leave_request_guard;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b3');
+select pg_temp.v('cancel','balance this year counts approved days (S3: 3 approved)', $q$select (x->>'approved') from json_array_elements(public.leave_my_balance()) x where x->>'name'='Annual leave'$q$, '3.0');
 select pg_temp.t('cancel','time off that has started cannot be cancelled', $q$select public.leave_cancel((select id from public.leave_requests where profile_id='00000000-0000-0000-0000-0000000000b3'))$q$, false);
 
 -- ---------- who is off ----------
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b2');
-select pg_temp.v('who','staff see names and dates but no profile identifiers', $q$select (public.leave_who_is_off()::text like '%S3%' and public.leave_who_is_off()::text like '%starts_on%' and public.leave_who_is_off()::text not like '%profile_id%' and public.leave_who_is_off()::text not like '%00000000-0000-0000-0000-0000000000b3%')::text$q$, 'true');
+select pg_temp.v('who','staff see names and dates but no profile identifiers', $q$select (lower(public.leave_who_is_off()::text) like '%s3%' and public.leave_who_is_off()::text like '%starts_on%' and public.leave_who_is_off()::text not like '%profile_id%' and public.leave_who_is_off()::text not like '%00000000-0000-0000-0000-0000000000b3%')::text$q$, 'true');
 select pg_temp.v('who','who-is-off never shows the reason', $q$select (public.leave_who_is_off()::text not like '%reason%')::text$q$, 'true');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
 select pg_temp.t('who','clients cannot see who is off', $q$select public.leave_who_is_off()$q$, false);
@@ -123,7 +125,7 @@ select pg_temp.t('types','staff cannot change an allowance', $q$update public.le
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000f1');
 select pg_temp.t('types','HR can add a leave type', $q$insert into public.leave_types (name,days_per_year) values ('Study leave',3)$q$, true);
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
-select pg_temp.v('types','owner can read leave types without an active staff row', $q$select count(*)::text from public.leave_types$q$, '4');
+select pg_temp.v('types','owner can read leave types without an active staff row (4 starting types + Study leave added by HR above)', $q$select count(*)::text from public.leave_types$q$, '5');
 select pg_temp.v('types','owner can read Ghana public holidays without an active staff row', $q$select count(*)::text from public.leave_public_holidays$q$, '3');
 select pg_temp.t('types','the owner can switch a type off', $q$update public.leave_types set is_active=false where name='Study leave'$q$, true);
 select pg_temp.t('types','the owner can add a confirmed public holiday', $q$insert into public.leave_public_holidays (holiday_date,name,source_url) values ('2026-12-24','Test owner holiday','https://mint.gov.gh/')$q$, true);

@@ -52,6 +52,13 @@ test("account sign-in stops when the current session cannot be checked", async (
   assert.equal(calls.some((call) => Array.isArray(call) && call[0] === "signOut"), false);
 });
 
+test("account sign-in stops when checking the current session rejects", async () => {
+  const { LZ, calls } = loadAuth({ session: { access_token: "placeholder" }, getSessionReject: true });
+  await assert.rejects(LZ.signIn(credentials), /network unavailable/i);
+  assert.equal(hasSignInCall(calls), false);
+  assert.equal(calls.some((call) => Array.isArray(call) && call[0] === "signOut"), false);
+});
+
 test("account sign-in stops when Supabase returns a session-revocation error", async () => {
   const { LZ, calls } = loadAuth({
     session: { access_token: "placeholder" },

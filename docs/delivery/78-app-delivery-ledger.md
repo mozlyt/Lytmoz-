@@ -2,7 +2,7 @@
 
 **Owner-approved scope:** 78 catalogue entries (53 original applications + 25 additions).  
 **Delivery order:** Build → outstanding repairs → integration → general audit and corrections.  
-**Last updated:** 10 December 2026.  
+**Last updated:** 10 December 2026 (owner reconfirmed build authorization).  
 **Source of truth:** [Master Delivery Programme, Issue #37](https://github.com/mozlyt/Lytmoz-/issues/37) and [approved catalogue/gap analysis](../enterprise-app-catalog-gap-analysis.md).
 
 ## Counting rules
@@ -110,8 +110,10 @@ These are evidence statuses, not a claim that all other apps are absent. They ha
 
 ## Known current build candidate
 
-- **App 06 — Time Off:** [Draft PR #38](https://github.com/mozlyt/Lytmoz-/pull/38), branch `app06/time-off`. PR description reports a proposed additive SQL migration, 45/45 database tests on a private disposable copy, 33/33 browser checks on owner/staff desktop and phone views, and 38/38 `npm test`. These are author-reported results pending independent review. The migration has not been applied to production and the PR is not merged.
-- Owner decisions requested in PR #38: confirm starting leave allowances (Annual 15, Sick 10, Compassionate 5, Unpaid no limit) and whether public holidays are excluded from working-day calculations. Do not infer these decisions.
+- **App 06 — Time Off:** [Draft PR #38](https://github.com/mozlyt/Lytmoz-/pull/38), branch `app06/time-off`. Latest PR description reports GitHub Actions run `48581098982` passed `npm test` with **39 passed, 0 failed**. This is source-level test evidence only. The database regression suite (`tests/db/time_off_test.sql`) has **not** been run against a disposable database; SQL/RLS/trigger behaviour remains unverified. No independent acceptance, merge, or release. No production migration or data change.
+- **Confirmed owner decisions:** Ghana's official national public-holiday calendar applies to all employees initially; public holidays are excluded from leave deductions. 2026 Christmas Day (25 Dec) and officially observed Boxing Day (28 Dec) are included from the Ministry of the Interior schedule. 2027 official dates are not yet published; estimated Eid/substitute dates must not be entered as confirmed.
+- **Still proposed / not confirmed:** starting allowances (Annual 15, Sick 10, Compassionate 5, Unpaid unlimited). The current cross-year rule requires separate requests per calendar year and is awaiting owner confirmation.
+- **Current phase control:** owner has reconfirmed authorization to build the approved 78-app scope in catalogue order. Keep Phase B repairs, cross-app integration, and general audit paused until the build gate is complete. Existing repair PR #35 is draft and must not be treated as an active Phase A build.
 
 ## Required evidence per application
 
@@ -136,7 +138,8 @@ For each app, append or link:
 
 ## Next actions
 
-1. Independently review PR #38 (Time Off), including migration, RLS, test coverage and user-visible workflow.
+1. Complete independent review of PR #38 (Time Off), including migration, RLS, test coverage and user-visible workflow; run the DB suite only on a disposable database.
 2. Audit the authoritative HQ launcher/registry against all 53 original entries and verify the seven-department order.
-3. Build a source-backed inventory of existing functionality; replace the provisional statuses above only when evidence supports it.
-4. Select the next app by approved catalogue order and dependencies, then open an isolated build sprint.
+3. Build a source-backed inventory of existing functionality; replace provisional statuses only when evidence supports it.
+4. Continue Phase A in approved catalogue order, opening an isolated feature branch/PR for each app and recording test/browser evidence.
+5. Keep the Position & Authority repair (PR #35 / Issue #34), other repairs, integrations and general audit queued for their later phases.

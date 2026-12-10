@@ -1,5 +1,5 @@
 -- PROPOSAL ONLY — App 01 Phase 2: monthly owner report.
--- One read-only function. Builds on owner-governance-phase2-proposal.sql (+ additions).
+-- One read-only function. Builds on owner-governance-phase2-proposal.sql (PR #17).
 -- Creates no tables and changes no data. Apply only with the owner's separate production approval.
 
 create or replace function public.owner_monthly_report(month_ date default current_date)

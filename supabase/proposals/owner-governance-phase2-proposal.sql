@@ -168,32 +168,48 @@ alter table public.owner_decision_events enable row level security;
 create policy owner_vision_versions_select on public.owner_vision_versions
 for select to authenticated using ((select public.is_admin()));
 create policy owner_vision_versions_insert on public.owner_vision_versions
-for insert to authenticated with check ((select public.is_admin()) and created_by = (select auth.uid()));
+for insert to authenticated with check ((select public.is_admin()) and created_by = (select auth.uid()) and (select public.owner_mfa_satisfied()));
 
 create policy owner_vision_events_select on public.owner_vision_events
 for select to authenticated using ((select public.is_admin()));
 create policy owner_vision_events_insert on public.owner_vision_events
-for insert to authenticated with check ((select public.is_admin()) and actor_id = (select auth.uid()));
+for insert to authenticated with check ((select public.is_admin()) and actor_id = (select auth.uid()) and (select public.owner_mfa_satisfied()));
 
 create policy owner_objectives_select on public.owner_objectives
 for select to authenticated using ((select public.is_admin()));
 create policy owner_objectives_insert on public.owner_objectives
-for insert to authenticated with check ((select public.is_admin()) and created_by = (select auth.uid()));
+for insert to authenticated with check ((select public.is_admin()) and created_by = (select auth.uid()) and (select public.owner_mfa_satisfied()));
 
 create policy owner_objective_events_select on public.owner_objective_events
 for select to authenticated using ((select public.is_admin()));
 create policy owner_objective_events_insert on public.owner_objective_events
-for insert to authenticated with check ((select public.is_admin()) and actor_id = (select auth.uid()));
+for insert to authenticated with check ((select public.is_admin()) and actor_id = (select auth.uid()) and (select public.owner_mfa_satisfied()));
 
 create policy owner_decisions_select on public.owner_decisions
 for select to authenticated using ((select public.is_admin()));
 create policy owner_decisions_insert on public.owner_decisions
-for insert to authenticated with check ((select public.is_admin()) and created_by = (select auth.uid()));
+for insert to authenticated with check ((select public.is_admin()) and created_by = (select auth.uid()) and (select public.owner_mfa_satisfied()));
 
 create policy owner_decision_events_select on public.owner_decision_events
 for select to authenticated using ((select public.is_admin()));
 create policy owner_decision_events_insert on public.owner_decision_events
-for insert to authenticated with check ((select public.is_admin()) and actor_id = (select auth.uid()));
+for insert to authenticated with check ((select public.is_admin()) and actor_id = (select auth.uid()) and (select public.owner_mfa_satisfied()));
+
+
+-- Record each governance insert through the existing trusted, append-only activity log.
+-- This is the same SECURITY DEFINER audit path already used by other Lytmoz tables.
+create trigger log_owner_vision_versions after insert on public.owner_vision_versions
+for each row execute function public.log_activity();
+create trigger log_owner_vision_events after insert on public.owner_vision_events
+for each row execute function public.log_activity();
+create trigger log_owner_objectives after insert on public.owner_objectives
+for each row execute function public.log_activity();
+create trigger log_owner_objective_events after insert on public.owner_objective_events
+for each row execute function public.log_activity();
+create trigger log_owner_decisions after insert on public.owner_decisions
+for each row execute function public.log_activity();
+create trigger log_owner_decision_events after insert on public.owner_decision_events
+for each row execute function public.log_activity();
 
 -- Explicit minimum grants. RLS remains the authorization boundary.
 grant select, insert on
@@ -207,6 +223,6 @@ commit;
 -- Notes:
 -- 1. No UPDATE/DELETE grants or RLS policies are provided.
 -- 2. Staff and client users fail public.is_admin() and receive no rows or write access.
--- 3. The trusted activity_logs insert path is not assumed or modified by this proposal.
+-- 3. Insert policies require public.owner_mfa_satisfied() and every insert is logged by public.log_activity().
 -- 4. Vision activation history is event-sourced; to replace an active version,
 --    append 'superseded' for the old version, then 'activated' for the new version.

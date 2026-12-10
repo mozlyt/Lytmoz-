@@ -73,8 +73,8 @@
       if (r && r.error) throw new Error('We could not reach the server, so you are still signed in. Check your connection and tap Log out again.');
     });
   }
-  // signIn: if another account is still signed in on this browser, end that
-  // session on the server first, so switching accounts leaves nothing open.
+  // signIn: if another account is still signed in on this browser, require
+  // Supabase to confirm the previous session's revocation before switching.
   function signIn(creds) {
     return sb.auth.getSession().then(function (r) {
       if (!r || r.error) {

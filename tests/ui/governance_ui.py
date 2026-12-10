@@ -1,0 +1,62 @@
+import asyncio, json
+from playwright.async_api import async_playwright
+BASE=open('tests/ui/owner-stub.js').read()+"\n"+open('tests/ui/governance-stub.js').read()
+R=[]
+def ok(n,c,i=''): R.append((n,bool(c),i))
+GO="(k)=>{var b=document.createElement('button');b.dataset.go=k;b.hidden=true;document.body.appendChild(b);b.click();b.remove();}"
+SUB="(k)=>{document.querySelector('[data-gov-sub=\"'+k+'\"]').click()}"
+TXT="()=>(document.getElementById('owner-view')||{}).innerText||''"
+async def main():
+  async with async_playwright() as p:
+    b=await p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])
+    for name,vp,dsf in (("phone",{"width":412,"height":915},2),("desktop",{"width":1366,"height":900},1)):
+      ctx=await b.new_context(viewport=vp,device_scale_factor=dsf); pg=await ctx.new_page(); errs=[]; ev=pg.evaluate
+      pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: asyncio.ensure_future(d.accept("test reason")))
+      await pg.route("**/*.supabase.co/**", lambda r: r.fulfill(body="{}", content_type="application/json"))
+      await pg.route("**/supabase.js", lambda r, *a: r.fulfill(body=BASE, content_type="application/javascript"))
+      await pg.goto("http://localhost:8765/admin.html"); await pg.wait_for_timeout(2500)
+      await ev(GO,"owner:governance"); await pg.wait_for_timeout(1200)
+      t=await ev(TXT)
+      ok(name+": Governance tab appears in the owner app", await ev("!!document.querySelector('[data-go=\"owner:governance\"]')"))
+      ok(name+": overview shows database figures and the approval queue", 'Refused actions (24 h)' in t and 'Exception: allow finance.view' in t, t[:100].replace('\n',' | '))
+      await pg.screenshot(path=f"docs/evidence/governance/gov-{name}-overview.png", full_page=False)
+      await pg.click("form[data-gov-decide='11'] button[value=approve]"); await pg.wait_for_timeout(600)
+      c=await ev("__RPC.filter(c=>c[0]==='gov_decide').map(c=>c[1])")
+      ok(name+": Approve sends gov_decide(approve=true)", c and c[-1]['aid']==11 and c[-1]['approve']==True, json.dumps(c[-1:]))
+      await ev(SUB,"admins"); await pg.wait_for_timeout(700); t=await ev(TXT)
+      ok(name+": administrators list shows live roles and history", 'Kofi Boateng' in t and 'Finance' in t and 'History (1)' in t)
+      await pg.select_option("#gov-admin-form [name=who]","s3"); await pg.select_option("#gov-admin-form [name=cap]","department"); await pg.select_option("#gov-admin-form [name=dept]","1")
+      await pg.fill("#gov-admin-form [name=ends]","2027-01-31"); await pg.fill("#gov-admin-form [name=why]","Tech admin")
+      await pg.click("#gov-admin-form button"); await pg.wait_for_timeout(700)
+      c=await ev("__RPC.filter(c=>c[0]==='gov_grant_admin').map(c=>c[1])")
+      ok(name+": Give capability sends gov_grant_admin with scope and end date", c and c[-1]['target']=='s3' and c[-1]['cap']=='department' and c[-1]['dept']==1 and c[-1]['why']=='Tech admin', json.dumps(c[-1:]))
+      await pg.screenshot(path=f"docs/evidence/governance/gov-{name}-admins.png", full_page=False)
+      await ev("window.__GOVERR=true"); await pg.click("[data-gov-revoke='1']"); await pg.wait_for_timeout(700)
+      ok(name+": a database refusal is shown, not hidden", 'outside what you may administer' in await ev(TXT))
+      await ev("window.__GOVERR=false")
+      await ev(SUB,"apps"); await pg.wait_for_timeout(700); t=await ev(TXT)
+      ok(name+": applications list holds all 78 with status", await ev("document.querySelectorAll('[data-gov-app]').length")==78 and 'Incident review' in t)
+      await pg.fill("#gov-app-q","Time"); await pg.wait_for_timeout(300)
+      ok(name+": application search filters", await ev("document.querySelectorAll('[data-gov-app]').length")==1)
+      await pg.click("[data-gov-app='6']"); await pg.wait_for_timeout(600)
+      c=await ev("__RPC.filter(c=>c[0]==='gov_set_app').map(c=>c[1])")
+      ok(name+": Switch off asks a reason and sends gov_set_app", c and c[-1]['app']==6 and c[-1]['enabled']==False and c[-1]['why']=='test reason', json.dumps(c[-1:]))
+      await pg.screenshot(path=f"docs/evidence/governance/gov-{name}-apps.png", full_page=False)
+      await ev(SUB,"sessions"); await pg.wait_for_timeout(700); t=await ev(TXT)
+      ok(name+": sessions list shows devices; the owner has no sign-out button", 'iPhone Safari' in t and await ev("document.querySelectorAll('[data-gov-signout]').length")==1)
+      await pg.click("[data-gov-signout='s1']"); await pg.wait_for_timeout(600)
+      c=await ev("__RPC.filter(c=>c[0]==='gov_revoke_sessions').map(c=>c[1])")
+      ok(name+": Sign out everywhere sends gov_revoke_sessions with a reason", c and c[-1]['target']=='s1' and c[-1]['why']=='test reason', json.dumps(c[-1:]))
+      await pg.screenshot(path=f"docs/evidence/governance/gov-{name}-sessions.png", full_page=False)
+      await ev(SUB,"log"); await pg.wait_for_timeout(700); t=await ev(TXT)
+      ok(name+": security log shows refused attempts", 'denied' in t and 'outside administrative reach' in t)
+      await pg.screenshot(path=f"docs/evidence/governance/gov-{name}-log.png", full_page=False)
+      ok(name+": page fits the screen width", await ev("document.documentElement.scrollWidth<=window.innerWidth+1"), await ev("document.documentElement.scrollWidth"))
+      await ev(GO,"owner:vision"); await pg.wait_for_timeout(800)
+      await pg.wait_for_timeout(600); vt=await ev(TXT); ok(name+": existing owner page (Vision) still opens without an error", len(vt)>20 and not await ev("!!document.querySelector('#owner-view .msg.err')"), vt[:60].replace('\n',' | '))
+      ok(name+": no page errors", not errs, errs[:2]); await ctx.close()
+    await b.close()
+try: asyncio.run(main())
+finally:
+  for n,c,i in R: print("PASS" if c else "FAIL", n, "|", str(i)[:110])
+  print("%d of %d passed"%(sum(1 for r in R if r[1]),len(R)))

@@ -1,16 +1,16 @@
-// App 01 · Owner / Founder (Phase 1): Dashboard, Approvals, Leadership, Continuity.
+// App 01 · Owner / Founder: Dashboard, Approvals, Leadership, Continuity (Phase 1) and the Monthly report (Phase 2).
 // Reads owner_health() and owner_inbox(); every approval uses the same database action HQ already uses.
 // Continuity sets up authenticator sign-in (a second device is the backup) and shows the owner's own activity log.
 (function () {
   var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc;
   var $ = function (id) { return document.getElementById(id); };
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
-  var O = { page: 'dash', inbox: null, health: null, sec: null, factors: null, log: null, enrol: null, open: null, uid: null };
+  var O = { page: 'dash', inbox: null, health: null, sec: null, factors: null, log: null, enrol: null, open: null, uid: null, rep: null, repMonth: null, repErr: null };
   var KIND = {
     payment: ['Payment to confirm', 'billing'], work: ['Work to review', 'case'], invitation: ['Invitation request', 'members'],
     post: ['Room post', 'megaphone'], report: ['Reported chat', 'shield'], prototype: ['AI prototype', 'sites']
   };
-  var PAGES = [['dash', 'overview', 'Dashboard'], ['approvals', 'shield', 'Approvals'], ['leadership', 'crown', 'Leadership'], ['continuity', 'key', 'Continuity']];
+  var PAGES = [['dash', 'overview', 'Dashboard'], ['approvals', 'shield', 'Approvals'], ['leadership', 'crown', 'Leadership'], ['continuity', 'key', 'Continuity'], ['report', 'chart', 'Monthly report']];
 
   function days(t) { var d = Math.floor((Date.now() - new Date(t).getTime()) / 864e5); return d <= 0 ? 'today' : d === 1 ? '1 day' : d + ' days'; }
   function money(map) { var k = Object.keys(map || {}); return k.length ? k.map(function (c) { return LZ.money(map[c], c); }).join(' · ') : 'None'; }
@@ -25,6 +25,15 @@
       O.sec = r[0] || {}; O.factors = ((r[1].data || {}).all || []).filter(function (f) { return f.factor_type === 'totp'; });
     });
   }
+  // Monthly report: one database call (owner_monthly_report). The screen shows its figures as returned and never works them out itself.
+  function thisMonth() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function loadReport() {
+    O.repMonth = O.repMonth || thisMonth(); O.rep = null; O.repErr = null;
+    return sb.rpc('owner_monthly_report', { month_: O.repMonth + '-01' }).then(function (r) {
+      if (r.error) { O.repErr = /owner_monthly_report|PGRST202|does not exist|Could not find/i.test(r.error.message || '') ? 'missing' : (r.error.message || 'Something went wrong'); return; }
+      O.rep = r.data || null;
+    });
+  }
   function loadLog() {
     return sb.from('activity_logs').select('id, action, table_name, record_id, details, created_at').eq('actor', O.uid).order('id', { ascending: false }).limit(50).then(check).then(function (r) { O.log = r || []; });
   }
@@ -35,12 +44,12 @@
     var box = $('owner-view'); if (!box) return;
     $('owner-tabs').innerHTML = PAGES.map(function (p) { return '<button type="button" class="own-tab" data-go="owner:' + p[0] + '" aria-current="' + (O.page === p[0] ? 'page' : 'false') + '">' + ICN(p[1]) + '<span>' + p[2] + (p[0] === 'approvals' && O.waiting ? ' <b class="own-n">' + O.waiting + '</b>' : '') + '</span></button>'; }).join('');
     box.innerHTML = '<p class="muted">Loading…</p>';
-    var job = O.page === 'dash' ? Promise.all([loadHealth(), loadInbox()]) : O.page === 'approvals' ? loadInbox() : O.page === 'continuity' ? Promise.all([loadSecurity(), loadLog()]) : Promise.resolve();
+    var job = O.page === 'dash' ? Promise.all([loadHealth(), loadInbox()]) : O.page === 'approvals' ? loadInbox() : O.page === 'continuity' ? Promise.all([loadSecurity(), loadLog()]) : O.page === 'report' ? loadReport() : Promise.resolve();
     job.then(paint).catch(function (err) { box.innerHTML = '<p class="msg err">' + esc(err.message) + '</p>'; });
   }
   function paint() {
     var box = $('owner-view'); if (!box) return;
-    box.innerHTML = O.page === 'dash' ? dash() : O.page === 'approvals' ? approvals() : O.page === 'leadership' ? leadership() : continuity();
+    box.innerHTML = O.page === 'dash' ? dash() : O.page === 'approvals' ? approvals() : O.page === 'leadership' ? leadership() : O.page === 'report' ? report() : continuity();
     if (O.page === 'continuity' && O.enrol && $('own-qr')) $('own-qr').src = O.enrol.qr;
   }
 
@@ -142,6 +151,66 @@
     return h;
   }
 
+  // ---------- Monthly report ----------
+  var STATUS = { not_started: 'Not started', on_track: 'On track', at_risk: 'At risk', blocked: 'Blocked', completed: 'Completed', cancelled: 'Cancelled' };
+  function val(v) { return v === null || v === undefined ? 'Not set' : String(v); }
+  function monthName(ym) { var p = String(ym || '').split('-'); return p.length < 2 ? ym : new Date(+p[0], +p[1] - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); }
+  function repRows(rows) { return rows.map(function (r) { return '<div class="own-item"><span class="own-item-t">' + esc(r[0]) + '</span><b>' + esc(val(r[1])) + '</b></div>'; }).join(''); }
+  function repList(list, label, dateKey) {
+    if (!list || !list.length) return '';
+    return '<div class="stack" style="gap:4px"><small class="muted">' + esc(label) + '</small>' + list.map(function (x) { return '<div class="own-item"><span class="own-item-t">' + esc(x.title) + '</span><small class="muted">' + esc(val(x[dateKey])) + '</small></div>'; }).join('') + '</div>';
+  }
+  // Builds the report body; used on screen and, unchanged, in the downloaded file.
+  function reportBody(d) {
+    var v = d.vision || {}, o = d.objectives || {}, dc = d.decisions || {}, h = d.operations_now, a = v.active;
+    var bs = o.by_status || {}, keys = Object.keys(bs);
+    var out = '';
+    if (h) {
+      var p = h.people || {}, w = h.work || {}, m = h.money || {}, c = h.clients || {}, r = h.risk || {};
+      out += '<section class="card stack" style="gap:8px"><h3 class="set-sec" style="margin:0">' + ICN('overview') + ' Health</h3>' + repRows([
+        ['Active staff', p.staff], ['Departments', p.departments], ['Vacant positions', p.vacant_positions],
+        ['Active tasks', w.active], ['Overdue tasks', w.overdue], ['Waiting review', w.waiting_review],
+        ['Paid this month', money(m.paid_this_month)], ['Unpaid invoices', money(m.unpaid)], ['Overdue invoices', m.overdue_invoices],
+        ['New client requests', c.new_requests], ['Open change requests', c.open_changes], ['Payments to confirm', c.payments_to_confirm],
+        ['Escalated tasks', r.escalated_tasks], ['Reported chats', r.reported_chats], ['Failed services', r.failed_services]]) + '</section>';
+    }
+    out += '<section class="card stack" style="gap:8px"><h3 class="set-sec" style="margin:0">' + ICN('crown') + ' Vision</h3>' + repRows([
+      ['Active vision', a ? a.title : 'None active'], ['Active since', a ? LZ.when(a.activated_at) : null], ['Changes this month', v.changes_this_month]]) + '</section>';
+    out += '<section class="card stack" style="gap:8px"><h3 class="set-sec" style="margin:0">' + ICN('projects') + ' Objectives</h3>' + repRows(
+      [['Objectives', o.total]].concat(keys.map(function (k) { return ['· ' + (STATUS[k] || k.replace(/_/g, ' ')), bs[k]]; }))
+        .concat([['Without an accountable person', o.without_accountable_person], ['Progress updates this month', o.updates_this_month]])) +
+      repList(o.overdue, 'Overdue (target date passed)', 'target_date') + '</section>';
+    out += '<section class="card stack" style="gap:8px"><h3 class="set-sec" style="margin:0">' + ICN('scales') + ' Decisions</h3>' + repRows([
+      ['Decisions made this month', dc.recorded_this_month], ['Reversed or replaced this month', dc.reversed_or_superseded_this_month], ['Follow-ups due this month', dc.follow_ups_due_this_month]]) +
+      repList(dc.reviews_due, 'Reviews due', 'review_on') + '</section>';
+    return out;
+  }
+  function report() {
+    var max = thisMonth(), picker = '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><label style="flex:1 1 180px">Month<input type="month" id="own-rep-month" value="' + esc(O.repMonth || max) + '" max="' + max + '"></label>' +
+      (O.rep ? '<button type="button" class="btn small" data-own-rep-dl>Download</button>' : '') + '</div>';
+    if (O.repErr === 'missing') return picker + '<div class="card stack" style="gap:6px"><strong>The monthly report is not switched on yet</strong><p class="muted" style="margin:0">It starts working once the Phase 2 records (vision, objectives and decisions) are added to the database, after your approval.</p></div>';
+    if (O.repErr) return picker + '<p class="msg err">' + esc(O.repErr) + '</p>';
+    var d = O.rep; if (!d) return picker + '<p class="muted">No report came back for this month.</p>';
+    var o = d.objectives || {}, dc = d.decisions || {}, nothing = !(d.vision || {}).active && !o.total && !dc.recorded_this_month;
+    return picker + '<p class="muted" style="margin:0;font-size:13px">' + esc(monthName(O.repMonth)) + ' · prepared ' + esc(LZ.when(d.generated_at)) + '.' + (d.operations_now ? ' Health figures are live, as on the dashboard.' : ' Health figures are live only, so past months show vision, objectives and decisions.') + '</p>' +
+      (nothing ? '<div class="card stack" style="gap:6px"><strong>Nothing recorded yet for this month</strong><p class="muted" style="margin:0">Your vision, objectives and decisions appear here once you record them.</p></div>' : '') +
+      reportBody(d);
+  }
+  function downloadReport() {
+    var d = O.rep; if (!d) return;
+    var css = 'body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#1a1a1a}h1{font-size:22px}h3{font-size:16px;margin:0 0 6px}.card{border:1px solid #ddd;border-radius:12px;padding:12px 16px;margin:12px 0}.own-item{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid #eee}.own-item:first-of-type{border-top:0}.muted,small{color:#666}svg{display:none}';
+    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Lytmoz owner report ' + esc(O.repMonth) + '</title><style>' + css + '</style></head><body><h1>Lytmoz · Monthly owner report</h1><p class="muted">' + esc(monthName(O.repMonth)) + ' · prepared ' + esc(new Date(d.generated_at).toLocaleString()) + '</p>' + reportBody(d) +
+      '<p class="muted" style="font-size:12px">Figures exactly as recorded in Lytmoz HQ. Print this page to save it as a PDF.</p></body></html>';
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = 'lytmoz-owner-report-' + O.repMonth + '.html';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  document.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'own-rep-month' && /^\d{4}-\d{2}$/.test(e.target.value)) {
+      O.repMonth = e.target.value; var box = $('owner-view'); if (box) box.insertAdjacentHTML('beforeend', '<p class="muted" id="own-rep-wait">Loading…</p>');
+      loadReport().then(paint).catch(function (err) { O.repErr = err.message; paint(); });
+    }
+  });
+
   // ---------- events ----------
   document.addEventListener('click', function (e) {
     var t = e.target, x;
@@ -154,6 +223,7 @@
       return void act(kind, id, a).then(function () { O.open = null; hqRefresh(); return loadInbox(); }).then(paint).catch(function (err) { x.disabled = false; msg('own-m-' + kind + '-' + id, err.message, 'err'); });
     }
     if (t.closest('[data-own-cancel]')) { O.open = null; return paint(); }
+    if (t.closest('[data-own-rep-dl]')) return downloadReport();
     if ((x = t.closest('[data-own-enrol]'))) {
       x.disabled = true; var name = x.dataset.ownEnrol;
       return void sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: name + ' ' + new Date().toISOString().slice(0, 10) }).then(check)

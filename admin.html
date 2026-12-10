@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/hq-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=37">
+<link rel="stylesheet" href="assets/app.css?v=38">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -124,7 +124,7 @@
 
 <div class="wrap hq">
 <aside id="side" class="side" aria-label="Admin HQ">
-<a class="side-brand" href="/"><img src="assets/favicon.svg" width="38" height="38" alt=""><span><strong>Lytmoz</strong><small>Admin HQ</small></span></a>
+<div class="side-top"><a class="side-brand" href="/"><img src="assets/favicon.svg" width="38" height="38" alt=""><span><strong>Lytmoz</strong><small>Admin HQ</small></span></a><button type="button" id="side-mini" class="side-mini-btn" aria-label="Collapse the menu" aria-pressed="false" title="Collapse the menu"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button></div>
 <nav id="side-nav" class="side-nav" aria-label="Main menu"></nav>
 <div class="side-card"><svg class="ic" aria-hidden="true"><use href="#i-crown"/></svg><strong>Lytmoz Enterprise</strong><span>Build · Manage · Scale</span></div>
 </aside>
@@ -2670,7 +2670,7 @@
         return row(a[3][0], a[1], a[2], 'dm-a', a[3].join(' ')) +
           (a[3].length > 1 ? '<div class="dm-subs">' + a[3].slice(1).map(function (k) { return row(k, screenName(k), screenIcon(k), 'dm-s'); }).join('') + '</div>' : '');
       }).join('');
-      return '<button type="button" class="dm-d" data-dm-dept="' + d.id + '" aria-expanded="' + on + '" aria-controls="dm-' + d.id + '" data-app-keys="' + esc(keys.join(' ')) + '">' + ICN(d.icon) + '<span>' + esc(d.label) + '</span><b class="side-app-n dm-n" hidden></b>' + ICN('chev', 'dm-chev') + '</button>' +
+      return '<button type="button" class="dm-d" title="' + esc(d.label) + '" data-dm-dept="' + d.id + '" aria-expanded="' + on + '" aria-controls="dm-' + d.id + '" data-app-keys="' + esc(keys.join(' ')) + '">' + ICN(d.icon) + '<span>' + esc(d.label) + '</span><b class="side-app-n dm-n" hidden></b>' + ICN('chev', 'dm-chev') + '</button>' +
         '<div class="dm-apps" id="dm-' + d.id + '"' + (on ? '' : ' hidden') + '>' + apps + '</div>';
     }).join('');
     if (more.length) {
@@ -2680,6 +2680,12 @@
     }
     return html;
   }
+  function sideMini(on, save) {
+    document.body.classList.toggle('side-mini', on);
+    var b = $('side-mini'); if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', on ? 'Expand the menu' : 'Collapse the menu'); b.title = on ? 'Expand the menu' : 'Collapse the menu'; }
+    if (save) { try { localStorage.setItem('lz-side-mini', on ? '1' : '0'); } catch (e) {} }
+  }
+  try { if (localStorage.getItem('lz-side-mini') === '1') sideMini(true); } catch (e) {}
   function dmToggle(id, force) {
     var b = document.querySelector('[data-dm-dept="' + id + '"]'), box = $('dm-' + id); if (!b || !box) return;
     var on = force === undefined ? b.getAttribute('aria-expanded') !== 'true' : force;
@@ -2863,7 +2869,8 @@
   document.addEventListener('click', function (e) {
     var t = e.target, x;
     if (!document.body.classList.contains('owner-mode')) return;
-    if ((x = t.closest('[data-dm-dept]'))) { dmToggle(x.dataset.dmDept); return; }
+    if (t.closest('#side-mini')) { sideMini(!document.body.classList.contains('side-mini'), true); return; }
+    if ((x = t.closest('[data-dm-dept]'))) { if (document.body.classList.contains('side-mini') && window.matchMedia('(min-width:1101px)').matches) { sideMini(false, true); dmToggle(x.dataset.dmDept, true); return; } dmToggle(x.dataset.dmDept); return; }
     if ((x = t.closest('[data-dm-planned]'))) { var nt = $('dm-note-' + x.dataset.dmPlanned), op = x.getAttribute('aria-expanded') !== 'true'; x.setAttribute('aria-expanded', op ? 'true' : 'false'); if (nt) nt.hidden = !op; return; }
     if ((x = t.closest('[data-app-back]'))) { showSideApps(); return; }
     if ((x = t.closest('[data-app-group]'))) { showSideGroup(x.dataset.appGroup); return; }

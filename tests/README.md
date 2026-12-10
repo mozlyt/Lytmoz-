@@ -44,3 +44,14 @@ psql -d gov_dev -f tests/db/governance_engine_test.sql   # rolled back; prints P
 
 Browser checks for the owner Governance panel (stubbed data, no network): serve the repo on port 8765, then `python3 tests/ui/governance_ui.py`.
 Screenshots land in `docs/evidence/governance/`.
+## App 10 Projects & Tasks (proposal, not applied to production)
+
+On a private, disposable copy of the structure only:
+
+```sh
+createdb app10_dev --template lytmoz_final
+psql -d app10_dev -v ON_ERROR_STOP=1 -f supabase/proposals/app10-projects-tasks.sql
+psql -d app10_dev -f tests/db/app10_projects_tasks_test.sql   # rolled back; PASS/FAIL per check
+```
+
+Browser checks (stubbed data, no network): serve the repo on port 8765, then `python3 tests/ui/projects_ui.py`. Screenshots land in `docs/evidence/app10/`.

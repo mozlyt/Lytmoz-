@@ -134,3 +134,17 @@ test("Ask AI escapes text before formatting and the server checks chat access an
   assert.match(ts, />= 8\) return json\(req, \{ error: "Too many messages/);
   assert.match(ts, /Never ask for, store or repeat passwords/);
 });
+
+test("Owner app Phase 1: database guards and screens stay owner-only and append-only", async () => {
+  const sql = await read("../supabase/owner_app_phase1.sql");
+  for (const fn of ["owner_inbox", "owner_health"]) assert.match(sql, new RegExp(`function public\\.${fn}\\(\\)[\\s\\S]*?if not public\\.is_admin\\(\\) then raise exception`));
+  assert.match(sql, /revoke insert, update, delete, truncate on public\.activity_logs from anon, authenticated, service_role;/);
+  assert.match(sql, /before update or delete on public\.activity_logs/);
+  assert.match(sql, /if require_ and n < 2 then raise exception/);
+  for (const fn of ["integration_set", "integration_set_ref", "integration_remove", "ai_build_delete"]) assert.match(sql, new RegExp(`function public\\.${fn}\\([\\s\\S]*?perform public\\.owner_step_up\\(\\);`));
+  const html = await read("../admin.html");
+  assert.match(html, /LZOwner\.gate\(\) : Promise\.resolve\(\)\)\.then\(function \(\) \{ showApp\(p, role\); \}\)/);
+  assert.match(html, /if \(k !== 'owner'\) total \+= cnt\[k\];/);
+  const js = await read("../assets/owner.js");
+  assert.doesNotMatch(js, /innerHTML\s*=\s*[^;]*\b(x|l)\.(title|detail|record_id)\b(?![^;]*esc\()/);
+});

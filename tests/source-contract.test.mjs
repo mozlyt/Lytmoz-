@@ -160,3 +160,12 @@ test("Sessions: sign-in ends any earlier session first, and log out reports when
     assert.match(html, /assets\/api\.js\?v=6/);
   }
 });
+
+test("Side menu: 7 departments, exactly 53 apps numbered 1 to 53", async () => {
+  const html = await read("../admin.html");
+  const block = html.slice(html.indexOf("var DEPTS = ["), html.indexOf("var PUB = {"));
+  assert.equal((block.match(/\{ id: '[a-z]+', icon: '[a-z-]+', label: '/g) || []).length, 7);
+  const nums = [...block.matchAll(/\[(\d+), '([^']+)', '([a-z-]+)', \[/g)].map((m) => +m[1]);
+  assert.deepEqual(nums, Array.from({ length: 53 }, (_, i) => i + 1));
+  for (const m of block.matchAll(/\[\d+, '[^']+', '([a-z-]+)', \[/g)) assert.match(html, new RegExp(`<symbol id="i-${m[1]}"`));
+});

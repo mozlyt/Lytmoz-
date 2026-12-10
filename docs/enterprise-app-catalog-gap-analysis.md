@@ -1,14 +1,14 @@
 # Lytmoz HQ — Enterprise App Catalog Gap Analysis
 
-Status: Proposed scope baseline for the next build stage  
+Status: Approved direction for staged implementation; module details remain subject to per-module acceptance criteria  
 Architecture: Lytmoz Integrated Enterprise Management Architecture (LIEMA) — working name  
-Portfolio names: MOZLYT and **Agu Community Farm** (the previous farm name is retired)
+Portfolio names: MOZLYT and **Agu Community Farm**
 
 ## Purpose
 
-Preserve the approved 53-app catalog exactly and add the missing capabilities below before implementation is considered scope-complete. The goal is a coordinated enterprise suite, not 53 (or more) disconnected shortcuts.
+Preserve the approved 53-app catalog exactly and add the missing capabilities below as distinct app-level workflows. The goal is a coordinated enterprise suite, not disconnected shortcuts or duplicate launchers.
 
-The additions below are proposed app-level modules. Some may share screens, services, or data with existing apps; they should only appear as separate launcher entries when they provide a distinct user workflow.
+The additions below are the approved direction for planning and staged implementation. Related capabilities may share screens, services or data with existing apps; they should only appear as separate launcher entries when they provide a distinct user workflow.
 
 ## Existing approved catalog — preserve all 53 names
 
@@ -24,7 +24,7 @@ The additions below are proposed app-level modules. Some may share screens, serv
 
 ### 01 Governance & Human Resources (+3)
 - Employees & Contracts — employee records, employment terms, role history and documents.
-- Attendance & Shifts — clock-in/out, attendance exceptions, shift rosters and working hours.
+- Attendance & Shifts — clock-in/out, attendance exceptions, shift rosters and working hours; coordinate with Time Off and Timesheets without duplicating their workflows.
 - Learning & Skills — onboarding, internal training, skill records and competency development.
 
 ### 02 Projects & Services (+1)
@@ -32,7 +32,7 @@ The additions below are proposed app-level modules. Some may share screens, serv
 
 ### 03 Sales, Marketing & Web (+6)
 - Email Marketing — permission-aware campaigns, templates, lists and delivery reporting.
-- Social Media — connected social accounts, publishing calendar, approvals and post performance.
+- Social Media — connected social accounts, publishing calendar, approvals and post performance; distinguish enterprise social-account governance from MOZLYT Studio's own publishing workflow.
 - Marketing Automation — trigger-based customer journeys, segmentation and campaign workflows.
 - Events — event pages, registrations, attendance and follow-up.
 - Surveys & Feedback — customer/staff surveys, satisfaction feedback and structured responses.
@@ -54,12 +54,21 @@ The additions below are proposed app-level modules. Some may share screens, serv
 
 ### 07 Intelligence & System Control (+7)
 - Workflow Automation — configurable triggers, conditions, approvals, scheduled jobs and cross-app workflows.
-- Integrations & API — connection registry, API credentials handling, webhooks, sync status and integration health.
+- Integration Registry & Oversight — enterprise directory of specialist-app integrations, ownership, authorised connection status, health summaries, failures and important access changes. This is an HQ oversight surface, not a second credential vault or universal connector manager.
 - Security & Access Control — roles, permissions, access reviews, session/device controls and least-privilege administration.
 - Audit & Compliance — searchable audit events, retention controls, evidence trails and compliance registers.
 - Backup & Recovery — backup status, restore procedures, recovery objectives and restore testing records.
 - System Monitoring — service health, error visibility, performance indicators and incident tracking.
 - Data Import & Export — controlled bulk imports/exports, mapping, validation, error reports and data portability.
+
+## Integration ownership model
+
+- MOZLYT AI Studio owns and manages its own integrations for AI engines/providers, creative services, media storage and social publishing accounts.
+- Other specialist applications own the integrations required for their own operational workflows.
+- Lytmoz HQ provides an enterprise-level registry and oversight view: which specialist application owns a connection, its authorised status, health, last reported sync/health time, visible failures and relevant governance events.
+- HQ must not require MOZLYT Studio to be online for other businesses' integrations to operate.
+- HQ must not copy or expose specialist-app secrets. Credentials remain in the owning application or its approved secret-management boundary.
+- Cross-application status is exchanged through documented, permission-scoped interfaces. A status summary does not grant access to the underlying app or its private data.
 
 ## Catalog size
 
@@ -67,7 +76,7 @@ The additions below are proposed app-level modules. Some may share screens, serv
 - Proposed additional applications: 25
 - Proposed complete catalog: 78
 
-The 78 count is a catalog count, not a claim that all 78 modules are already implemented.
+The 78 count is a catalog count, not a claim that all 78 modules are already implemented. Each proposed addition must pass a workflow-overlap check before becoming a separate launcher entry.
 
 ## Cross-app foundations required for a coherent suite
 
@@ -99,16 +108,16 @@ These are platform capabilities and should not become duplicate business apps:
 ## Delivery order
 
 1. Stabilise and verify the approved seven-department navigation and existing 53 app entries.
-2. Complete the platform foundations: organisation/business registry, people and permissions, shared tasks, approvals, evidence, notifications and audit history.
+2. Complete platform foundations: organisation/business registry, people and permissions, shared tasks, approvals, evidence, notifications and audit history.
 3. Complete the owner/governance layer and reporting.
-4. Deliver the missing operational modules in department order, beginning with the dependencies that unlock multiple workflows.
+4. Deliver missing operational modules in department order, beginning with dependencies that unlock multiple workflows.
 5. Integrate MOZLYT Marketplace, MOZLYT AI Studio and Agu Community Farm through documented, permission-scoped interfaces.
 6. Complete end-to-end desktop and mobile testing, access-control testing, failure/recovery testing and operational handover.
 
 ## Scope and release controls
 
-- This document records a proposed complete scope; it does not assert that any proposed app has been built.
 - Preserve all existing 53 names and their approved department placement unless the owner explicitly approves a catalog change.
 - Do not create duplicate launcher entries for capabilities already fully covered by an existing app.
 - Do not make production database changes, merge code, deploy, connect paid services or incur spend without the relevant explicit approval.
 - Each module must have a defined owner, user roles, core workflows, data model, integrations, acceptance criteria and tests before it is marked complete.
+- Build and validate in isolated branches/PRs. Keep production and existing authentication/session flows protected.

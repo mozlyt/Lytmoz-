@@ -123,6 +123,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000f1');
 select pg_temp.t('types','HR can add a leave type', $q$insert into public.leave_types (name,days_per_year) values ('Study leave',3)$q$, true);
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
 select pg_temp.v('types','owner can read leave types without an active staff row', $q$select count(*)::text from public.leave_types$q$, '4');
+select pg_temp.v('types','owner can read Ghana public holidays without an active staff row', $q$select count(*)::text from public.leave_public_holidays$q$, '3');
 select pg_temp.t('types','the owner can switch a type off', $q$update public.leave_types set is_active=false where name='Study leave'$q$, true);
 select pg_temp.t('types','the owner can add a confirmed public holiday', $q$insert into public.leave_public_holidays (holiday_date,name,source_url) values ('2026-12-24','Test owner holiday','https://mint.gov.gh/')$q$, true);
 select pg_temp.t('types','the owner has no own time off to request', $q$insert into public.leave_requests (type_id,starts_on,ends_on) select id, (select mon from d)+50, (select mon from d)+50 from public.leave_types where name='Unpaid leave'$q$, false);

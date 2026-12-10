@@ -200,6 +200,7 @@ body.staff-mode .hq-nav .nav-i:not([data-tab="company"]):not([data-tab="ws"]),bo
 body:not(.staff-mode) .hq-nav .nav-i[data-tab="ws"]{display:none}
 body.staff-mode .hq-nav .nav-i.pt-staff:not([hidden]){display:flex}body:not(.staff-mode) .hq-nav .nav-i.pt-staff,.hq-nav .nav-i.pt-staff[hidden]{display:none!important}
 body.staff-mode .hq-nav .nav-i.ts-staff[data-tab="ts"]{display:flex}body:not(.staff-mode) .hq-nav .nav-i.ts-staff{display:none!important}
+body.staff-mode .hq-nav .nav-i.pl-staff[data-tab="pl"]{display:flex}body:not(.staff-mode) .hq-nav .nav-i.pl-staff{display:none!important}
 body.staff-mode:not(.is-head) .hq-nav .nav-i[data-tab="company"]:not([data-co-tab="chart"]){display:none}
 
 /* Organization overview, as in the Stage 1 plan */

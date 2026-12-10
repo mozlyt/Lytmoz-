@@ -46,6 +46,7 @@ Browser checks for the owner Governance panel (stubbed data, no network): serve 
 Screenshots land in `docs/evidence/governance/`.
 ## App 10 Projects & Tasks (proposal, not applied to production)
 ## App 11 Timesheets (proposal, not applied to production)
+## App 12 Planning (proposal, not applied to production)
 
 On a private, disposable copy of the structure only:
 
@@ -62,3 +63,9 @@ psql -d app11_dev -f tests/db/app11_timesheets_test.sql   # rolled back; PASS/FA
 ```
 
 Browser checks (stubbed data, no network): serve the repo on port 8765, then `python3 tests/ui/timesheets_ui.py`. Screenshots land in `docs/evidence/app11/`.
+createdb app12_dev --template lytmoz_final
+psql -d app12_dev -v ON_ERROR_STOP=1 -f supabase/proposals/app12-planning.sql
+psql -d app12_dev -f tests/db/app12_planning_test.sql   # rolled back; PASS/FAIL per check
+```
+
+Browser checks (stubbed data, no network): serve the repo on port 8765, then `python3 tests/ui/planning_ui.py`. Screenshots land in `docs/evidence/app12/`.

@@ -198,6 +198,7 @@ details summary{cursor:pointer;color:var(--copper);font-weight:600;font-size:13p
 .tog{flex-direction:row;align-items:center;gap:8px;font-weight:500;min-height:32px}.tog input{width:18px;height:18px;accent-color:var(--copper)}
 body.staff-mode .hq-nav .nav-i:not([data-tab="company"]):not([data-tab="ws"]),body.staff-mode .hq-nav .ws,body.staff-mode .stats{display:none}
 body:not(.staff-mode) .hq-nav .nav-i[data-tab="ws"]{display:none}
+body.staff-mode .hq-nav .nav-i.pt-staff:not([hidden]){display:flex}body:not(.staff-mode) .hq-nav .nav-i.pt-staff,.hq-nav .nav-i.pt-staff[hidden]{display:none!important}
 body.staff-mode:not(.is-head) .hq-nav .nav-i[data-tab="company"]:not([data-co-tab="chart"]){display:none}
 
 /* Organization overview, as in the Stage 1 plan */

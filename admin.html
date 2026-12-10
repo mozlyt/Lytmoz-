@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/hq-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=38">
+<link rel="stylesheet" href="assets/app.css?v=39">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2777,8 +2777,18 @@
     ].map(function (p) { return '<button type="button" class="hh-pulse' + (p[5] ? ' hot' : '') + '" data-go="' + p[4] + '">' + ICN(p[0]) + '<span><small>' + p[1] + '</small><strong>' + esc(p[2]) + '</strong><em>' + esc(p[3]) + '</em></span></button>'; }).join('');
     var prim = groups.filter(function (g) { return HOME_PRIMARY.indexOf(g.id) >= 0; }), rest = groups.filter(function (g) { return HOME_PRIMARY.indexOf(g.id) < 0; });
     body.innerHTML = '<section><h2 class="hh-h">Executive pulse</h2><div class="hh-pulses">' + pulse + '</div></section>' +
-      '<section><h2 class="hh-h">Command &amp; execution</h2><div class="hh-grid">' + prim.map(function (g) { return hhCard(g, true); }).join('') + '</div></section>' +
-      '<section><h2 class="hh-h">Intelligence, operations &amp; governance</h2><div class="hh-grid">' + rest.map(function (g) { return hhCard(g); }).join('') + '</div></section>';
+      '<p class="muted hl-key">All 53 apps by department. Dimmed apps are approved but not built yet.</p>' + homeApps(cnt);
+  }
+  // HQ Home app launcher: big icon tiles for the 53 apps, grouped by department, coloured per department.
+  function homeApps(cnt) {
+    return DEPTS.map(function (d) {
+      return '<section class="hl-dept hl-' + d.id + '"><h2 class="hh-h">' + esc(d.label) + '</h2><div class="hl-grid">' + d.apps.map(function (a) {
+        var keys = a[3], n = keys.reduce(function (t, k) { return t + (cnt[k] || 0); }, 0);
+        var tile = '<span class="hl-ic">' + ICN(a[2]) + (n ? '<b class="side-app-n">' + (n > 99 ? '99+' : n) + '</b>' : '') + '</span><span class="hl-name">' + esc(a[1]) + '</span>';
+        return keys.length ? '<button type="button" class="hl-app" data-go="' + esc(keys[0]) + '">' + tile + '</button>'
+          : '<button type="button" class="hl-app planned" data-hl-planned="' + a[0] + '" aria-describedby="hl-note-' + d.id + '">' + tile + '</button>';
+      }).join('') + '</div><p class="hl-note muted" id="hl-note-' + d.id + '" role="status" hidden></p></section>';
+    }).join('');
   }
   function homeSearch(q) {
     var box = $('hh-results'); q = q.trim().toLowerCase();
@@ -2870,6 +2880,11 @@
     var t = e.target, x;
     if (!document.body.classList.contains('owner-mode')) return;
     if (t.closest('#side-mini')) { sideMini(!document.body.classList.contains('side-mini'), true); return; }
+    if ((x = t.closest('[data-hl-planned]'))) {
+      var an = +x.dataset.hlPlanned, ap = null; DEPTS.forEach(function (d) { d.apps.forEach(function (a) { if (a[0] === an) ap = a; }); });
+      var hn = x.closest('.hl-dept').querySelector('.hl-note'); if (hn && ap) { hn.textContent = 'App ' + ('0' + an).slice(-2) + ', ' + ap[1] + ', is approved and not built yet.'; hn.hidden = false; }
+      return;
+    }
     if ((x = t.closest('[data-dm-dept]'))) { if (document.body.classList.contains('side-mini') && window.matchMedia('(min-width:1101px)').matches) { sideMini(false, true); dmToggle(x.dataset.dmDept, true); return; } dmToggle(x.dataset.dmDept); return; }
     if ((x = t.closest('[data-dm-planned]'))) { var nt = $('dm-note-' + x.dataset.dmPlanned), op = x.getAttribute('aria-expanded') !== 'true'; x.setAttribute('aria-expanded', op ? 'true' : 'false'); if (nt) nt.hidden = !op; return; }
     if ((x = t.closest('[data-app-back]'))) { showSideApps(); return; }

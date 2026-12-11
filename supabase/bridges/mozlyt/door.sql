@@ -171,13 +171,15 @@ begin
 end $$;
 
 create or replace function public.lytmoz_support_reply(p_key text, p_actor jsonb, p_user uuid, p_body text)
- returns void language plpgsql volatile security definer set search_path to 'public' as $$
+ returns jsonb language plpgsql volatile security definer set search_path to 'public' as $$
 begin
   perform public.lytmoz_open(p_key);
   if length(trim(coalesce(p_body, ''))) = 0 then raise exception 'Write a reply first.'; end if;
   if not exists (select 1 from public.support_messages where user_id = p_user) then raise exception 'That conversation was not found.'; end if;
   insert into public.support_messages (user_id, from_admin, body) values (p_user, true, left(trim(p_body), 1000));
   perform public.lytmoz_log(p_actor, 'support.reply', 'support/' || p_user, jsonb_build_object('chars', char_length(trim(p_body))));
+  return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'from_admin', from_admin, 'body', body, 'ref', ref, 'created_at', created_at) order by created_at)
+    from public.support_messages where user_id = p_user), '[]'::jsonb);
 end $$;
 
 -- ---------- counts for HQ badges ----------

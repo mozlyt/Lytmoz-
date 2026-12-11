@@ -96,7 +96,7 @@ r = await call("reception", "mozlyt", "support", "list");
 ok("reception lists chats; a waiting chat says so", r.status === 200 && r.body.data[0].waiting === true && r.body.data[0].name === "Kwame Buyer", JSON.stringify(r).slice(0, 200));
 const who = r.body.data[0].user_id;
 r = await call("reception", "mozlyt", "support", "reply", { p_body: "  It leaves today.  " }, who);
-ok("replying", r.status === 200 && sql("mozlyt_e2e", "select body from public.support_messages where from_admin") === "It leaves today.");
+ok("replying; the conversation comes back with the reply in it", r.status === 200 && sql("mozlyt_e2e", "select body from public.support_messages where from_admin") === "It leaves today." && r.body.data.at(-1).body === "It leaves today." && r.body.data.at(-1).from_admin === true, JSON.stringify(r).slice(0, 200));
 r = await call("reception", "mozlyt", "support", "list");
 ok("once answered, the chat is no longer waiting (its card will close)", r.body.data[0].waiting === false);
 r = await call("reception", "mozlyt", "support", "reply", { p_body: "   " }, who);

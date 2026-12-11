@@ -113,3 +113,13 @@ psql -d app16_dev -f tests/db/app16_todo_test.sql   # rolled back; PASS/FAIL per
 
 Browser checks (stubbed data, no network): serve the repo on port 8765, then `python3 tests/ui/todo_ui.py`. Screenshots land in `docs/evidence/app16/`.
 Keep release copies free of sample people: a sample client added to a copy can collide with test fixtures (it made one Helpdesk and one Projects check fail on such a copy; both pass on a clean copy).
+
+## App 17 Approvals
+
+```sh
+createdb app17_dev --template <copy of the live structure including Apps 06 to 16 and the governance engine>
+psql -d app17_dev -v ON_ERROR_STOP=1 -f supabase/proposals/app17-approvals.sql
+psql -d app17_dev -f tests/db/app17_approvals_test.sql   # rolled back; PASS/FAIL per check
+```
+
+Browser checks (stubbed data, no network): serve the repo on port 8765, then `python3 tests/ui/approvals_ui.py`. Screenshots land in `docs/evidence/app17/`.

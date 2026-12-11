@@ -3,12 +3,15 @@
 var orig=window.supabase.createClient, staff=window.__ROLE==='staff', ME=staff?'s1':'u1';
 function pad(n){return ('0'+n).slice(-2)} function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
 function at(dayOffset,h,m){var d=new Date();d.setHours(h,m||0,0,0);d.setDate(d.getDate()+dayOffset);return d.toISOString()}
+// the kickoff stays later today than the call: 15:00, or an hour after the call when the checks run late
+var STARTED=new Date(Math.max(new Date().setHours(0,0,0,0), Date.now()-30*60000)).toISOString();
+var KICK=new Date(Math.min(Math.max(new Date().setHours(15,0,0,0), new Date(STARTED).getTime()+60*60000), new Date().setHours(22,30,0,0))).toISOString();
 function qq(data){var single=false;var p=new Proxy(function(){},{get:function(t,k){ if(k==='then') return function(res,rej){return Promise.resolve({data:single?(data[0]||null):data,error:null}).then(res,rej)}; if(k==='single'||k==='maybeSingle') return function(){single=true;return p}; return function(){return p}; }, apply:function(){return p}}); return p;}
 var staffL=[{id:'u1',name:'Mensah Augustus'},{id:'s1',name:'Ama Mensah'},{id:'s2',name:'Kofi Boateng'}];
 var clients=[{id:'c1',name:'Acme Bakery',projects:[{id:1,name:'Bakery website'}]},{id:'c2',name:'Gold Coast Tours',projects:[]}];
 var nm=function(id){var x=staffL.concat(clients).filter(function(p){return p.id===id})[0];return x?x.name:null};
-var S=[{id:1,title:'Website kickoff',client_id:'c1',project_id:1,starts_at:at(0,15),ends_at:at(0,16),location_kind:'office',location:'Lytmoz office',agenda:'Scope and timeline',organizer:'s1',attendees:['s2'],status:'scheduled',history:[{at:at(-1,9),kind:'created',actor_name:'Ama Mensah'}]},
- {id:2,title:'Discovery call',client_id:null,guest_name:'Kofi Mensah',guest_contact:'024 000 0000',starts_at:at(0,8),ends_at:at(0,8,30),location_kind:'phone',organizer:'s2',attendees:[],status:'confirmed',history:[]}];
+var S=[{id:1,title:'Website kickoff',client_id:'c1',project_id:1,starts_at:KICK,ends_at:new Date(new Date(KICK).getTime()+60*60000).toISOString(),location_kind:'office',location:'Lytmoz office',agenda:'Scope and timeline',organizer:'s1',attendees:['s2'],status:'scheduled',history:[{at:at(-1,9),kind:'created',actor_name:'Ama Mensah'}]},
+ {id:2,title:'Discovery call',client_id:null,guest_name:'Kofi Mensah',guest_contact:'024 000 0000',starts_at:STARTED,ends_at:new Date(new Date(STARTED).getTime()+30*60000).toISOString(),location_kind:'phone',organizer:'s2',attendees:[],status:'confirmed',history:[]}];
 var nid=10; function ok(v){return Promise.resolve({data:v,error:null})} function err(m){return Promise.resolve({data:null,error:{message:m}})}
 function vis(a){return !staff||a.organizer===ME||a.attendees.indexOf(ME)>=0}
 function full(a){return {id:a.id,title:a.title,client_id:a.client_id,client_name:nm(a.client_id),guest_name:a.guest_name||null,guest_contact:a.guest_contact||null,project_id:a.project_id||null,project_name:a.project_id?'Bakery website':null,

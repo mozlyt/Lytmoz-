@@ -2580,32 +2580,43 @@
       { id: 'b-setup', icon: 'gear', label: 'Public Setup', desc: 'Website, business profile, services, client experience and policies.', items: [['set:web', 'web', 'Website editing'], ['set:org', 'pin', 'Business details'], ['set:services', 'case', 'Services & Expertise'], ['set:billing', 'wallet', 'Billing & Pricing'], ['set:consult', 'chat', 'Consultation & Intake'], ['set:privacy', 'shield', 'Privacy & Policy'], ['activity', 'activity', 'Activity log'], ['menu', 'menu', 'Edit top menu']] }
     ]
   };
-  // The 53 applications of Lytmoz Admin HQ, by department (owner's approved structure, 10 Dec 2026).
-  // [number, name, icon, [existing screens it covers]]; no screens yet = Planned.
+  // The 79 applications of Lytmoz Admin HQ, by department: the owner's 53 (10 Dec 2026), additions 54-78 (issue #37)
+  // and 79 Partners & Franchises (11 Dec 2026). [number, name, icon, [existing screens it covers], subtitle, note?];
+  // no screens yet = Planned (owner menu only; staff see only working apps).
   var DEPTS = [
     { id: 'ghr', icon: 'org', label: 'Governance & HR', apps: [
       [1, 'Owner / Founder', 'crown', ['owner', 'co:owner'], 'Executive governance'], [2, 'Board of Directors', 'gavel', ['co:board'], 'Strategic oversight'], [3, 'CEO & Executive Management', 'case', ['co:ceo', 'co:exec'], 'Leadership & execution'],
       [4, 'Departments & Teams', 'team', ['co:departments', 'co:teams', 'co:people', 'co:positions', 'co:authority'], 'Organization structure'], [5, 'Recruitment', 'user-plus', [], 'Hiring pipeline'], [6, 'Time Off', 'sun', ['timeoff'], 'Leave & requests'],
-      [7, 'Appraisals', 'star', [], 'Performance reviews'], [8, 'Payroll', 'cash', [], 'Salaries & pay'], [9, 'Fleet Management', 'truck', [], 'Company vehicles']] },
+      [7, 'Appraisals', 'star', [], 'Performance reviews'], [8, 'Payroll', 'cash', [], 'Salaries & pay'], [9, 'Fleet Management', 'truck', [], 'Company vehicles'],
+      [54, 'Employees & Contracts', 'case', [], 'Staff records & terms'], [55, 'Attendance & Shifts', 'clock', [], 'Shifts & check-ins'], [56, 'Learning & Skills', 'cap', [], 'Training & certificates']] },
     { id: 'ps', icon: 'projects', label: 'Projects & Services', apps: [
       [10, 'Projects & Tasks', 'projects', ['pt', 'projects', 'co:tasks', 'svc', 'requests', 'files', 'infra'], 'Client projects & work'], [11, 'Timesheets', 'clock', ['ts'], 'Billable hours'], [12, 'Planning', 'gantt', ['pl'], 'Schedules & resources'],
-      [13, 'Appointments', 'cal-check', ['ap'], 'Client meetings'], [14, 'Field Service', 'wrench', ['fs'], 'Site jobs'], [15, 'Helpdesk', 'support', ['hd', 'messages'], 'Support tickets'], [16, 'To-do', 'checklist', ['td'], 'My day & to-dos'], [17, 'Approvals', 'check-circle', ['av'], 'Requests & decisions']] },
+      [13, 'Appointments', 'cal-check', ['ap'], 'Bookings & meetings'], [14, 'Field Service', 'wrench', ['fs'], 'Site jobs'], [15, 'Helpdesk', 'support', ['hd', 'messages'], 'Support tickets'], [16, 'To-do', 'checklist', ['td'], 'My day & to-dos'], [17, 'Approvals', 'check-circle', ['av'], 'Requests & decisions'],
+      [57, 'Service Contracts & SLAs', 'signature', [], 'Service agreements']] },
     { id: 'smw', icon: 'megaphone', label: 'Sales, Marketing & Web', apps: [
       [18, 'CRM', 'target', ['leads'], 'Leads & relationships'], [19, 'Sales', 'trend', [], 'Quotes & orders'], [20, 'Point of Sale', 'register', [], 'Retail checkout'], [21, 'Subscriptions', 'subs', ['subs'], 'Recurring services'],
-      [22, 'Website Builder', 'web', ['wb', 'sites', 'set:web'], 'Create & connect websites'], [23, 'eCommerce', 'cart', [], 'Online store'], [24, 'Blog', 'edit', [], 'Content & articles'], [25, 'Forum', 'chat', [], 'Community discussion']] },
+      [22, 'Website Builder', 'web', ['wb', 'sites', 'set:web'], 'Create & connect websites'], [23, 'eCommerce', 'cart', [], 'Online store'], [24, 'Blog', 'edit', [], 'Content & articles'], [25, 'Forum', 'chat', [], 'Community discussion'],
+      [58, 'Email Marketing', 'inbox', [], 'Email campaigns'], [59, 'Social Media', 'megaphone', [], 'Posts & channels'], [60, 'Marketing Automation', 'flow', [], 'Follow-ups & journeys'], [61, 'Events', 'calendar', [], 'Events & attendees'],
+      [62, 'Surveys & Feedback', 'star', [], 'Surveys & ratings'], [63, 'Loyalty & Gift Cards', 'tag', [], 'Rewards & cards'], [79, 'Partners & Franchises', 'biz', [], 'Franchises, marketers & distributors']] },
     { id: 'sco', icon: 'box', label: 'Supply Chain & Operations', apps: [
       [26, 'Inventory', 'box', [], 'Stock & warehouses'], [27, 'Manufacturing', 'factory', [], 'Work orders'], [28, 'Shop Floor', 'monitor', [], 'Production terminal'], [29, 'Purchase', 'bag', [], 'Suppliers & buying'],
-      [30, 'Barcode', 'barcode', [], 'Scanning & tracking'], [31, 'Maintenance', 'hammer', [], 'Equipment & repairs'], [32, 'Quality', 'search', ['quality:rev', 'quality:fb', 'quality:perf'], 'Reviews & feedback'], [33, 'Kitchen Display', 'utensils', [], 'Order screens']] },
+      [30, 'Barcode', 'barcode', [], 'Scanning & tracking'], [31, 'Maintenance', 'hammer', [], 'Equipment & repairs'], [32, 'Quality', 'search', ['quality:rev', 'quality:fb', 'quality:perf'], 'Reviews & feedback'], [33, 'Kitchen Display', 'utensils', [], 'Order screens'],
+      [64, 'Product Lifecycle (PLM)', 'blocks', [], 'Product versions'], [65, 'Repairs & Returns', 'wrench', [], 'Returns & repairs'], [66, 'Shipping & Delivery', 'truck', [], 'Deliveries & riders']] },
     { id: 'fle', icon: 'scales', label: 'Finance, Legal & ESG', apps: [
       [34, 'Accounting', 'calc', ['billx:bal', 'billx:adj'], 'Ledger & balances'], [35, 'Invoicing', 'billing', ['payments'], 'Billing & payments'], [36, 'Expenses', 'receipt', [], 'Claims & receipts'], [37, 'Sign', 'signature', [], 'Digital signatures'],
-      [38, 'Equity', 'pie', [], 'Ownership records'], [39, 'ESG', 'leaf', [], 'Sustainability']] },
+      [38, 'Equity', 'pie', [], 'Ownership records'], [39, 'ESG', 'leaf', [], 'Sustainability'],
+      [67, 'Budgets & Forecasting', 'chart', [], 'Budgets & forecasts'], [68, 'Fixed Assets', 'box', [], 'Assets & depreciation']] },
     { id: 'ck', icon: 'chat', label: 'Communication & Knowledge', apps: [
       [40, 'Discuss & Channels', 'megaphone', ['staffchat', 'co:orgroom', 'co:deptrooms', 'co:teamrooms', 'co:reports'], 'Team messages & rooms'], [41, 'WhatsApp', 'phone', [], 'Customer messaging'], [42, 'Live Chat', 'live', ['chat', 'email'], 'Client chat & email'],
-      [43, 'Documents', 'doc', [], 'Files & records'], [44, 'Knowledge', 'book', ['help'], 'Guides & how-tos'], [45, 'Contacts', 'contacts', ['members', 'orgs'], 'Clients & partners'], [46, 'Calendar', 'calendar', [], 'Shared schedule']] },
+      [43, 'Documents', 'doc', [], 'Files & records'], [44, 'Knowledge', 'book', ['help'], 'Guides & how-tos'], [45, 'Contacts', 'contacts', ['members', 'orgs'], 'Clients & partners'], [46, 'Calendar', 'calendar', [], 'Shared schedule'],
+      [69, 'Email & Inbox', 'inbox', [], 'Company email'], [70, 'Meetings & Video', 'live', [], 'Video meetings'], [71, 'Notifications Center', 'bell', [], 'Alerts in one place']] },
     { id: 'isc', icon: 'net', label: 'Intelligence & System Control', apps: [
-      [47, 'AI Studio', 'bolt', ['studio', 'set:ai'], 'AI prototypes & services'], [48, 'Reports & Analytics', 'chart', ['dash', 'reports:rev', 'reports:req', 'reports:cli', 'activity'], 'Figures & insights'], [49, 'Data Cleaning', 'broom', [], 'Duplicates & quality'],
+      [47, 'AI Studio', 'bolt', ['studio', 'set:ai'], 'Studio tools for staff'], [48, 'Reports & Analytics', 'chart', ['dash', 'reports:rev', 'reports:req', 'reports:cli', 'activity'], 'Figures & insights'], [49, 'Data Cleaning', 'broom', [], 'Duplicates & quality'],
       [50, 'Databases', 'db', [], 'Data & storage'], [51, 'Organization Settings', 'flow', ['set:ostruct', 'set:opos', 'set:ojoin', 'set:owork', 'set:ows', 'set:ocomm', 'set:orecords'], 'Policies & rules'],
-      [52, 'Studio', 'blocks', [], 'Custom app builder'], [53, 'General Settings', 'gear', ['settings', 'set:org', 'set:services', 'set:consult', 'set:billing', 'set:pricing', 'set:privacy'], 'Preferences & public setup']] }
+      [52, 'Studio', 'blocks', [], 'Reads connected systems'], [53, 'General Settings', 'gear', ['settings', 'set:org', 'set:services', 'set:consult', 'set:billing', 'set:pricing', 'set:privacy'], 'Preferences & public setup'],
+      [72, 'Workflow Automation', 'flow', [], 'Rules & routing'], [73, 'Integration Registry & Oversight', 'link', [], 'Connected businesses', 'The foundation is being built now: the MOZLYT connection, tested on private copies.'],
+      [74, 'Security & Access Control', 'shield', [], 'Access & sessions', 'Its foundation is live: Owner / Founder, Governance tab.'], [75, 'Audit & Compliance', 'activity', [], 'Logs & checks', 'Its foundation is live: Owner / Founder, Governance tab.'],
+      [76, 'Backup & Recovery', 'db', [], 'Backups & restore'], [77, 'System Monitoring', 'monitor', [], 'Uptime & health'], [78, 'Data Import & Export', 'up', [], 'Move data in & out']] }
   ];
   var PUB = { home: ['overview', 'HQ Home'], wb: ['web', 'Website Builder'], ap: ['cal-check', 'Appointments'], fs: ['wrench', 'Site jobs'], hd: ['support', 'Helpdesk'], td: ['checklist', 'To-do'], av: ['check-circle', 'Approvals'], pt: ['projects', 'Projects board'], ts: ['clock', 'Timesheets'], pl: ['gantt', 'Planning'], dash: ['chart', 'Business overview'], projects: ['projects', 'Clients & projects'], svc: ['services', 'Service requests'], requests: ['edit', 'Change requests'], sites: ['sites', 'Websites & apps'], files: ['files', 'Client files'],
     reports: ['chart', 'Reports'], payments: ['billing', 'Payments'], chat: ['chat', 'Client messages'], 'billx:bal': ['wallet', 'Outstanding balances'], 'billx:adj': ['edit', 'Refunds & adjustments'], 'quality:rev': ['shield', 'Delivery reviews'], 'quality:fb': ['chat', 'Client feedback'], 'quality:perf': ['projects', 'Project performance'], messages: ['support', 'Support'], email: ['inbox', 'Email'], leads: ['inbox', 'Consultations'], members: ['members', 'Client members'], orgs: ['biz', 'Businesses'],
@@ -2692,7 +2703,7 @@
       var apps = d.apps.map(function (a) {
         var num = ('0' + a[0]).slice(-2);
         if (!a[3].length) return '<button type="button" class="dm-a planned" data-dm-planned="' + a[0] + '" aria-expanded="false">' + ICN(a[2]) + '<span>' + esc(a[1]) + '</span><small>Planned</small></button>' +
-          '<p class="dm-note" id="dm-note-' + a[0] + '" hidden>App ' + num + ' is in the approved plan and not built yet.</p>';
+          '<p class="dm-note" id="dm-note-' + a[0] + '" hidden>App ' + num + ' is in the approved plan and not built yet.' + (a[5] ? ' ' + esc(a[5]) : '') + '</p>';
         return row(a[3][0], a[1], a[2], 'dm-a', a[3].join(' ')) +
           (a[3].length > 1 ? '<div class="dm-subs">' + a[3].slice(1).map(function (k) { return row(k, screenName(k), screenIcon(k), 'dm-s'); }).join('') + '</div>' : '');
       }).join('');
@@ -2819,7 +2830,7 @@
     var pOpen = hhPulseOpen();
     body.innerHTML = '<section class="hh-pulse-sec"><button type="button" class="hh-pulse-toggle" data-hh-pulse-toggle aria-expanded="' + pOpen + '" aria-controls="hh-pulses"><span>Executive pulse</span>' + ICN('chev', 'hh-pulse-tchev') + '</button>' +
       '<div class="hh-pulses" id="hh-pulses"' + (pOpen ? '' : ' hidden') + '>' + pulse + '</div></section>' +
-      '<p class="muted hl-key">All 53 apps by department. Dimmed apps are approved but not built yet.</p>' + homeApps(cnt);
+      '<p class="muted hl-key">All 79 apps by department. Dimmed apps are planned: approved, not built yet.</p>' + homeApps(cnt);
     if (window.LZSuccession) LZSuccession.home(body); // the named successor sees their emergency-access card
   }
   var hhOpenQ = null;
@@ -2838,7 +2849,7 @@
       b.setAttribute('aria-expanded', on ? 'true' : 'false'); if (m) m.hidden = !on;
     });
   }
-  // HQ Home app launcher: big icon tiles for the 53 apps, grouped by department, coloured per department.
+  // HQ Home app launcher: big icon tiles for all 79 apps, grouped by department, coloured per department.
   function homeApps(cnt) {
     return DEPTS.map(function (d) {
       return '<section class="hl-dept"><h2 class="hh-h">' + esc(d.label) + '</h2><div class="hl-grid">' + d.apps.map(function (a) {
@@ -2954,7 +2965,7 @@
     if (!t.closest('.hh-quick')) hhQuick(null);
     if ((x = t.closest('[data-hl-planned]'))) {
       var an = +x.dataset.hlPlanned, ap = null; DEPTS.forEach(function (d) { d.apps.forEach(function (a) { if (a[0] === an) ap = a; }); });
-      var hn = x.closest('.hl-dept').querySelector('.hl-note'); if (hn && ap) { hn.textContent = 'App ' + ('0' + an).slice(-2) + ', ' + ap[1] + ', is approved and not built yet.'; hn.hidden = false; }
+      var hn = x.closest('.hl-dept').querySelector('.hl-note'); if (hn && ap) { hn.textContent = 'App ' + ('0' + an).slice(-2) + ', ' + ap[1] + ', is approved and not built yet.' + (ap[5] ? ' ' + ap[5] : ''); hn.hidden = false; }
       return;
     }
     if ((x = t.closest('[data-dm-dept]'))) { if (document.body.classList.contains('side-mini') && window.matchMedia('(min-width:1101px)').matches) { sideMini(false, true); dmToggle(x.dataset.dmDept, true); return; } dmToggle(x.dataset.dmDept); return; }

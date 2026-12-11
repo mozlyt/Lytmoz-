@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 // App 06 Time Off: how HQ reaches it. The rules themselves are tested in tests/db/time_off_test.sql.
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("App 06 Time Off is a live app in the 53-app menu, not Planned", async () => {
+test("App 06 Time Off is a live app in the HQ app menu, not Planned", async () => {
   const html = await read("../admin.html");
   assert.match(html, /\[6, 'Time Off', 'sun', \['timeoff'\]/);
   assert.match(html, /<section data-panel="timeoff"/);

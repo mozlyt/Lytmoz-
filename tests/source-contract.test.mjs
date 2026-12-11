@@ -161,13 +161,22 @@ test("Sessions: sign-in ends any earlier session first, and log out reports when
   }
 });
 
-test("Side menu: 7 departments, exactly 53 apps numbered 1 to 53", async () => {
+test("Side menu: 7 departments, exactly 79 apps numbered 1 to 79, each in its registry department", async () => {
   const html = await read("../admin.html");
   const block = html.slice(html.indexOf("var DEPTS = ["), html.indexOf("var PUB = {"));
   assert.equal((block.match(/\{ id: '[a-z]+', icon: '[a-z-]+', label: '/g) || []).length, 7);
   const nums = [...block.matchAll(/\[(\d+), '([^']+)', '([a-z-]+)', \[/g)].map((m) => +m[1]);
-  assert.deepEqual(nums, Array.from({ length: 53 }, (_, i) => i + 1));
+  assert.deepEqual([...nums].sort((a, b) => a - b), Array.from({ length: 79 }, (_, i) => i + 1));
   for (const m of block.matchAll(/\[\d+, '[^']+', '([a-z-]+)', \[/g)) assert.match(html, new RegExp(`<symbol id="i-${m[1]}"`));
+  // apps 54-78 sit in the department the governance registry gives them; 79 in Sales, Marketing & Web
+  const sql = await read("../supabase/proposals/governance-engine.sql");
+  const ids = { "Governance & Human Resources": "ghr", "Projects & Services": "ps", "Sales, Marketing & Web": "smw", "Supply Chain & Operations": "sco", "Finance, Legal & ESG": "fle", "Communication & Knowledge": "ck", "Intelligence & System Control": "isc" };
+  const depts = block.split(/\{ id: '/).slice(1).map((d) => ({ id: d.slice(0, d.indexOf("'")), nums: [...d.matchAll(/\[(\d+), '/g)].map((m) => +m[1]) }));
+  for (const m of sql.matchAll(/\((\d+),'[a-z_]+','[^']+','([^']+)'\)/g)) {
+    const n = +m[1]; if (n < 54) continue;
+    assert.ok(depts.find((d) => d.id === ids[m[2]]).nums.includes(n), `app ${n} in ${m[2]}`);
+  }
+  assert.ok(depts.find((d) => d.id === "smw").nums.includes(79));
 });
 
 // Merging several app branches once duplicated the whole HQ menu line (staff saw their menu four times).

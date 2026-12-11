@@ -1,0 +1,16 @@
+{
+  "name": "Green Valley Farm (test)",
+  "parts": [
+    { "key": "produce_orders", "label": "Produce orders", "kind": "orders",
+      "list": { "fn": "farm_orders", "args": { "p_stage": { "type": "choice", "choices": ["placed", "packed", "collected", "cancelled"], "optional": true } } },
+      "item": { "id": "order_no", "title": "buyer", "status": "stage", "at": "placed_at", "amount": "total", "open": { "field": "stage", "in": ["placed", "packed"] },
+                "show": [["produce", "Produce"], ["kilos", "Kilos"], ["phone", "Phone"]] },
+      "actions": [ { "key": "step", "label": "Move the order", "fn": "farm_order_step",
+                     "args": { "p_order": { "type": "int", "from": "order_no" }, "p_step": { "type": "choice", "choices": ["packed", "collected", "cancelled"] } } } ] },
+    { "key": "pickups", "label": "Pickups", "kind": "deliveries",
+      "list": { "fn": "farm_pickups" },
+      "item": { "id": "code", "title": "code", "status": "state", "at": "booked_at", "open": { "field": "state", "not_in": ["delivered"] }, "show": [["rider", "Rider"], ["order_no", "Order"]] },
+      "actions": [ { "key": "move", "label": "Update the pickup", "fn": "farm_pickup_move",
+                     "args": { "p_code": { "type": "text", "from": "code", "max": 40 }, "p_state": { "type": "choice", "choices": ["on_the_way", "delivered"] }, "p_rider": { "type": "text", "max": 80, "optional": true } } } ] }
+  ]
+}

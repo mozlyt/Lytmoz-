@@ -73,7 +73,7 @@
       '<label>Person<select name="who" required><option value="">Choose…</option>' + staff.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('') + '</select></label>' +
       '<label>Capability<select name="cap" required>' + CAPS.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + '</option>'; }).join('') + '</select></label>' +
       '<label>Limited to department (optional; required for Department administrator)<select name="dept"><option value="">Whole organization</option>' + G.depts.map(function (d) { return '<option value="' + d.id + '">' + esc(d.name) + '</option>'; }).join('') + '</select></label>' +
-      '<label>Application number (required for Application)<input name="app" type="number" min="1" max="78"></label>' +
+      '<label>Application number (required for Application)<input name="app" type="number" min="1" max="79"></label>' +
       '<label>Ends on (at most a year)<input name="ends" type="date" required></label>' +
       '<label>Reason<input name="why" required maxlength="300"></label><button class="btn">Give capability</button>' +
       '<small class="muted">Administrators act only on people below them, only inside their scope, and only until the end date. Needs your authenticator code.</small></form>';
@@ -88,7 +88,7 @@
   }
   function apps() {
     var q = G.appQ.toLowerCase(), list = G.apps.filter(function (a) { return !q || (a.name + ' ' + a.department + ' ' + a.app_no).toLowerCase().indexOf(q) >= 0; });
-    return '<input id="gov-app-q" type="search" placeholder="Search 78 applications" value="' + esc(G.appQ) + '">' +
+    return '<input id="gov-app-q" type="search" placeholder="Search 79 applications" value="' + esc(G.appQ) + '">' +
       '<div class="table"><table><thead><tr><th>#</th><th>Application</th><th>Department</th><th>Status</th><th></th></tr></thead><tbody>' +
       list.map(function (a) {
         return '<tr><td>' + a.app_no + '</td><td>' + esc(a.name) + '</td><td>' + esc(a.department) + '</td><td>' + (a.is_enabled ? pill('On', 'ok') : pill('Off', 'warn') + (a.disabled_reason ? ' <small class="muted">' + esc(a.disabled_reason) + '</small>' : '')) + '</td><td>' +

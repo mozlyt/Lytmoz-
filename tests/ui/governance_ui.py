@@ -35,7 +35,7 @@ async def main():
       ok(name+": a database refusal is shown, not hidden", 'outside what you may administer' in await ev(TXT))
       await ev("window.__GOVERR=false")
       await ev(SUB,"apps"); await pg.wait_for_timeout(700); t=await ev(TXT)
-      ok(name+": applications list holds all 78 with status", await ev("document.querySelectorAll('[data-gov-app]').length")==78 and 'Incident review' in t)
+      ok(name+": applications list holds all 79 with status", await ev("document.querySelectorAll('[data-gov-app]').length")==79 and 'Incident review' in t)
       await pg.fill("#gov-app-q","Time"); await pg.wait_for_timeout(300)
       ok(name+": application search filters", await ev("document.querySelectorAll('[data-gov-app]').length")==1)
       await pg.click("[data-gov-app='6']"); await pg.wait_for_timeout(600)

@@ -289,8 +289,8 @@ select pg_temp.j('APR','requester withdraws it', $q$select public.gov_cancel_app
 select pg_temp.v('APR','requester sees own requests only', $q$select (count(*) filter (where requested_by <> '00000000-0000-0000-0000-0000000000b2'))::text from public.gov_approvals$q$, '0');
 reset role;
 
--- ---------- APP enforcement across the 78 applications ----------
-select pg_temp.v('APP','registry holds 78 applications in 7 departments', $q$select count(*)||'/'||count(distinct department) from public.gov_applications$q$, '78/7');
+-- ---------- APP enforcement across the 79 applications ----------
+select pg_temp.v('APP','registry holds 79 applications in 7 departments', $q$select count(*)||'/'||count(distinct department) from public.gov_applications$q$, '79/7');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b3');
 select pg_temp.v('APP','CRM app accepts its own permission', $q$select public.gov_check(18::smallint,'crm.view')::text$q$, 'true');
 select pg_temp.v('APP','another app cannot authorize with a CRM permission (no cross-app bypass)', $q$select public.gov_check(34::smallint,'crm.view')::text$q$, 'false');

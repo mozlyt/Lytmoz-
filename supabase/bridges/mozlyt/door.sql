@@ -151,7 +151,8 @@ begin
       'email', (select u.email from auth.users u where u.id = m.user_id),
       'last', (select body from public.support_messages x where x.user_id = m.user_id order by created_at desc limit 1),
       'last_at', max(m.created_at),
-      'unread', count(*) filter (where not m.from_admin and not m.seen)) t
+      'unread', count(*) filter (where not m.from_admin and not m.seen),
+      'waiting', (select not x.from_admin from public.support_messages x where x.user_id = m.user_id order by x.created_at desc, x.id desc limit 1)) t
     from public.support_messages m group by m.user_id) q), '[]'::jsonb);
 end $$;
 

@@ -1,6 +1,7 @@
-// biz-bridge: carries a worker's action from Lytmoz HQ to a connected business's own door (MOZLYT first).
-// HQ decides who may do it (bz_ticket, as the worker); the door key comes from the Vault (bz_secret, service role)
-// and never reaches the browser; every action that changes something is recorded (bz_record) with who did it.
+// biz-bridge: carries a worker's action from Lytmoz HQ to a connected business's own door, as that business's
+// accepted description says. HQ decides who may do it (bz_ticket, as the worker); the door key comes from the
+// Vault (bz_secret, service role) and never reaches the browser; lists keep the Work Router's cards in step
+// (wr_sync); every action that changes something is recorded (bz_record) with who did it.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { handle } from "./routes.ts";
 
@@ -29,9 +30,9 @@ Deno.serve(async (req) => {
   const admin = createClient(URL_, SERVICE, { auth: { persistSession: false } });
   const out = await handle({
     ticket: async (business, part, action) => { const { data, error } = await asUser.rpc("bz_ticket", { business_: business, part_: part, action_: action }); if (error || !data) throw new Error(error?.message || "Not allowed"); return data; },
-    parts: async () => { const { data } = await asUser.rpc("bz_who"); return (data && data.parts) || []; },
     secret: async (business) => { const { data } = await admin.rpc("bz_secret", { business_: business }); return (data as string) || null; },
-    record: async (business, part, action, target, person, ok, detail) => { await admin.rpc("bz_record", { business_: business, part_: part, action_: action, target_: target, person_: person, ok_: ok, detail_: detail }); },
+    record: async (business, part, action, target, person, ok, detail, sourceId) => { await admin.rpc("bz_record", { business_: business, part_: part, action_: action, target_: target, person_: person, ok_: ok, detail_: detail, source_id_: sourceId }); },
+    sync: async (business, part, items, complete) => { await admin.rpc("wr_sync", { business_: business, part_: part, items_: items, complete_: complete }); },
     fetch: (url, init) => fetch(url, init),
   }, body || {});
   return json(req, out.body, out.status);

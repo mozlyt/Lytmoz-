@@ -1,0 +1,47 @@
+{
+  "name": "MOZLYT",
+  "about": "Written from the MOZLYT door (supabase/bridges/mozlyt/door.sql) the way Studio will draft it: each part, the kind of work it is, how to list it and what may be done.",
+  "summary": { "fn": "lytmoz_summary" },
+  "parts": [
+    {
+      "key": "orders", "label": "Customer orders", "kind": "orders", "target_minutes": 240,
+      "list": { "fn": "lytmoz_orders", "args": { "p_status": { "type": "choice", "choices": ["new", "confirmed", "paid", "delivered", "cancelled"], "optional": true, "label": "Status" } } },
+      "item": { "id": "id", "title": "customer_name", "status": "status", "at": "created_at", "amount": "total",
+                "open": { "field": "status", "in": ["new", "confirmed", "paid"] },
+                "show": [["customer_phone", "Phone"], ["address", "Address"], ["delivery_method", "Delivery"], ["seller", "Seller"], ["franchise", "Franchise"], ["payment_ref", "Payment reference"], ["notes", "Notes"]] },
+      "summary": ["orders_new", "orders_open"],
+      "actions": [
+        { "key": "set", "label": "Update the order", "fn": "lytmoz_order_set", "changes": true,
+          "args": { "p_id": { "type": "int", "from": "id" },
+                    "p_status": { "type": "choice", "choices": ["confirmed", "paid", "delivered", "cancelled"], "label": "Move to" },
+                    "p_note": { "type": "text", "max": 500, "optional": true, "label": "Note (a reason is needed to cancel)" } } }
+      ]
+    },
+    {
+      "key": "stock_orders", "label": "Franchise stock orders", "kind": "business_orders", "target_minutes": 1440,
+      "list": { "fn": "lytmoz_stock_orders", "args": { "p_status": { "type": "choice", "choices": ["pending", "confirmed", "rejected"], "optional": true, "label": "Status" } } },
+      "item": { "id": "id", "title": "franchise", "status": "status", "at": "created_at", "amount": "amount",
+                "open": { "field": "status", "in": ["pending"] },
+                "show": [["reference", "Reference"], ["country", "Country"], ["lines", "Lines"], ["pieces", "Pieces"], ["note", "Note"]] },
+      "summary": ["stock_orders_pending"],
+      "actions": [
+        { "key": "decide", "label": "Confirm or reject", "fn": "lytmoz_stock_order_decide", "changes": true,
+          "args": { "p_id": { "type": "int", "from": "id" },
+                    "p_confirm": { "type": "bool", "label": "Confirm (credits the franchise's capital)" },
+                    "p_note": { "type": "text", "max": 500, "optional": true, "label": "Note (a reason is needed to reject)" } } }
+      ]
+    },
+    {
+      "key": "support", "label": "Customer chats", "kind": "conversations", "target_minutes": 240,
+      "list": { "fn": "lytmoz_support_threads" },
+      "item": { "id": "user_id", "title": "name", "at": "last_at", "open": { "field": "waiting", "in": ["true"] },
+                "show": [["last", "Last message"], ["phone", "Phone"], ["email", "Email"], ["unread", "Unread"]] },
+      "summary": ["chats_unread"],
+      "actions": [
+        { "key": "open", "label": "Open the conversation", "fn": "lytmoz_support_thread", "changes": true, "args": { "p_user": { "type": "uuid", "from": "user_id" } } },
+        { "key": "reply", "label": "Reply", "fn": "lytmoz_support_reply", "changes": true,
+          "args": { "p_user": { "type": "uuid", "from": "user_id" }, "p_body": { "type": "text", "max": 1000, "label": "Reply" } } }
+      ]
+    }
+  ]
+}

@@ -123,3 +123,8 @@ psql -d app17_dev -f tests/db/app17_approvals_test.sql   # rolled back; PASS/FAI
 ```
 
 Browser checks (stubbed data, no network): serve the repo on port 8765, then `python3 tests/ui/approvals_ui.py`. Screenshots land in `docs/evidence/app17/`.
+
+## App 22 Website Builder
+- Database: `psql -d <private copy> -f tests/db/app22_website_builder_test.sql` (97 checks: creating, planning, prototypes and checks, approval and publishing, connecting existing sites, the existing Websites & apps list, access, history).
+- Connection checker logic: `node --experimental-strip-types tests/edge/platform_scan_test.mjs` (39 checks with simulated websites; no internet).
+- Browser: serve the repo on :8765, then `python3 tests/ui/websites_ui.py` (69 checks, phone and desktop, owner, staff, viewer, the public site page).

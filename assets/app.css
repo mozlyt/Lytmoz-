@@ -825,3 +825,4 @@ body.ai-open .ai-fab{display:none}
 .hh-pulses[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.hh-pulse-tchev{transition:none}}
 body.staff-mode .hq-nav .nav-i.sl-staff[data-tab="sl"]:not([hidden]){display:flex}body:not(.staff-mode) .hq-nav .nav-i.sl-staff,.hq-nav .nav-i.sl-staff[hidden]{display:none!important}
+body.staff-mode .hq-nav .nav-i.ec-staff[data-tab="ec"]:not([hidden]){display:flex}body:not(.staff-mode) .hq-nav .nav-i.ec-staff,.hq-nav .nav-i.ec-staff[hidden]{display:none!important}

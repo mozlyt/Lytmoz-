@@ -24,7 +24,7 @@ async def main():
          str(await ev("document.querySelectorAll('#side-nav .dm-a').length")))
       live=await ev("[...document.querySelectorAll('#side-nav .dm-a:not(.planned)')].filter(b=>!b.closest('#dm-more')).length")
       planned=await ev("document.querySelectorAll('#side-nav .dm-a.planned').length")
-      ok(who+"working apps open; the rest say Planned", live+planned==79 and planned>=50, f"{live} working, {planned} planned")
+      ok(who+"working apps open; the rest say Planned", live+planned==79 and planned>=40, f"{live} working, {planned} planned")
       for n,dept in ((54,'ghr'),(57,'ps'),(79,'smw'),(66,'sco'),(68,'fle'),(71,'ck'),(74,'isc'),(78,'isc')):
         ok(who+f"app {n} is under its department", await ev(f"!!document.querySelector('#dm-{dept} [data-dm-planned=\"{n}\"]')"))
       ok(who+"existing apps still open their screens", await ev("!!document.querySelector('#dm-ps .dm-a[data-go=\"hd\"]') && !!document.querySelector('#dm-ghr .dm-a[data-go=\"timeoff\"]') && !!document.querySelector('#dm-smw .dm-a[data-go=\"wb\"]')"))

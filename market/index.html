@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Market · Lytmoz</title>
+<link rel="icon" href="/assets/favicon.svg?v=3" type="image/svg+xml">
+<style>
+  :root{--ink:#0E2A47;--green:#1F9D6B;--green-d:#157650;--gold:#F2B134;--paper:#F6F8F5;--white:#fff;--line:#DCE4DE;--mute:#5B6B7A}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html,body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+  a{color:var(--green-d)}
+  button,input,textarea{font:inherit}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 14px}
+  header.top{background:var(--ink);color:#fff;padding:18px 0 14px}
+  header.top h1{margin:0;font-size:24px;line-height:1.2}
+  header.top p{margin:4px 0 0;color:#c9d6e3;font-size:14.5px}
+  .bar{display:flex;gap:8px;margin-top:12px}
+  .bar input{flex:1;min-width:0;border:0;border-radius:12px;padding:12px 14px;font-size:15.5px}
+  .bar a{display:flex;align-items:center;gap:6px;background:var(--green);color:#fff;text-decoration:none;border-radius:12px;padding:0 14px;font-weight:700;font-size:14px;white-space:nowrap}
+  .chips{position:sticky;top:0;z-index:5;background:rgba(246,248,245,.95);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+  .chips .wrap{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;scrollbar-width:none}
+  .chips .wrap::-webkit-scrollbar{display:none}
+  .chip{white-space:nowrap;padding:8px 15px;border-radius:99px;border:1px solid var(--line);background:var(--white);font-size:13.5px;font-weight:600;color:var(--ink);cursor:pointer}
+  .chip[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+  main{padding:14px 0 40px}
+  h2.sec{font-size:17px;margin:18px 0 10px}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  @media(min-width:640px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
+  @media(min-width:960px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .card{background:var(--white);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;text-align:left;padding:0;cursor:pointer;color:inherit;transition:transform .18s,box-shadow .18s}
+  .card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(14,42,71,.10)}
+  .ph{aspect-ratio:1/1;background:#eef3ef;display:grid;place-items:center;color:#9fb0a6;font-size:28px;font-weight:700}
+  .ph img{width:100%;height:100%;object-fit:cover;display:block}
+  .cb{padding:9px 10px 11px;display:grid;gap:4px}
+  .cb strong{font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .price{font-weight:800;color:var(--green-d);font-size:15px}
+  .price.ask{color:var(--mute);font-weight:600;font-size:13px}
+  .tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+  .more{display:block;margin:18px auto 0;border:1.5px solid var(--green);background:#fff;color:var(--green-d);border-radius:12px;padding:11px 22px;font-weight:700;cursor:pointer}
+  .empty,.gone{max-width:520px;margin:12vh auto;padding:0 20px;line-height:1.6;text-align:center}
+  .sheet{position:fixed;inset:0;background:rgba(14,42,71,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+  @media(min-width:640px){.sheet{align-items:center;padding:20px}}
+  .box{position:relative;background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0}
+  @media(min-width:640px){.box{border-radius:18px}}
+  .box .ph{aspect-ratio:4/3}
+  .box .ph img{object-fit:contain;background:#fff}
+  .bd{padding:16px;display:grid;gap:10px}
+  .bd h3{margin:0;font-size:20px;line-height:1.3}
+  .bd p{margin:0;color:var(--mute);white-space:pre-wrap;line-height:1.55}
+  .btn{display:block;text-align:center;border:0;border-radius:12px;background:var(--green);color:#fff;font-weight:700;padding:13px;font-size:15px;cursor:pointer;text-decoration:none;width:100%}
+  .btn.alt{background:#fff;color:var(--green-d);border:1.5px solid var(--green)}
+  .x{position:absolute;top:10px;right:10px;border:0;background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(14,42,71,.18);border-radius:99px;width:40px;height:40px;font-size:22px;cursor:pointer;z-index:2}
+  label{display:grid;gap:4px;font-size:13.5px;font-weight:600}
+  label input,label textarea{border:1px solid var(--line);border-radius:10px;padding:11px;font-size:15px;font-weight:400}
+  .msg{margin:0;padding:10px 12px;border-radius:10px;font-size:14px}
+  .msg.ok{background:#e6f5ee;color:var(--green-d)} .msg.err{background:#fdecec;color:#a12626}
+  footer{text-align:center;color:var(--mute);font-size:12.5px;padding:0 0 30px}
+</style>
+</head>
+<body>
+<div id="app"><p class="gone">Opening the market…</p></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/config.js?v=4"></script>
+<script>
+// A Lytmoz marketplace (App 23): listings from the shops and businesses it is connected to, arranged in HQ.
+// Read through market_public; questions go to mk_enquire. Buying happens at the shop that sells the item.
+(function () {
+  var cfg = window.LYTMOZ, app = document.getElementById('app');
+  var slug = (new URLSearchParams(location.search).get('m') || '').toLowerCase();
+  var M = null, cat = null, q = '', shown = 60, PAGE = 60, sb = null;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function safe(u) { return /^https:\/\//.test(String(u || '')) ? String(u) : ''; }
+  function price(i) { return i.price == null ? '<span class="price ask">Ask for price</span>' : '<span class="price">' + esc(i.currency) + ' ' + Number(i.price).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + '</span>'; }
+  function initial(n) { return esc(String(n || '?').trim().charAt(0).toUpperCase()); }
+  function photo(i, cls) { var u = safe(i.photo); return '<div class="ph' + (cls || '') + '">' + (u ? '<img loading="lazy" alt="" src="' + esc(u) + '" onerror="this.remove()">' : '') + (u ? '' : initial(i.name)) + '</div>'; }
+  function gone() { app.innerHTML = '<div class="gone"><h1 style="font-size:24px">This market is not open</h1><p>It may have moved or be closed for now. <a href="https://lytmoz.com">Lytmoz</a> builds marketplaces and websites for businesses.</p></div>'; document.title = 'Not available · Lytmoz'; }
+  function list() {
+    var t = q.toLowerCase();
+    return M.items.filter(function (i) { return (cat === null || i.category_id === cat) && (!t || (i.name + ' ' + (i.description || '')).toLowerCase().indexOf(t) >= 0); });
+  }
+  function cards(items) { return '<div class="grid">' + items.map(function (i) {
+    return '<button type="button" class="card" data-item="' + i.id + '">' + photo(i) + '<span class="cb"><span class="tag">' + (i.kind === 'service' ? 'Service' : 'Product') + '</span><strong>' + esc(i.name) + '</strong>' + price(i) + '</span></button>'; }).join('') + '</div>'; }
+  function body() {
+    var items = list(), page = items.slice(0, shown), out = '';
+    if (!items.length) return '<p class="empty">' + (q ? 'Nothing matches “' + esc(q) + '”.' : 'Nothing here yet.') + '</p>';
+    var p = page.filter(function (i) { return i.kind === 'product'; }), s = page.filter(function (i) { return i.kind === 'service'; });
+    if (M.layout !== 'mixed' && p.length && s.length) {
+      var first = M.layout === 'services_first' ? [['Services', s], ['Products', p]] : [['Products', p], ['Services', s]];
+      out = first.map(function (g) { return '<h2 class="sec">' + g[0] + '</h2>' + cards(g[1]); }).join('');
+    } else out = cards(page);
+    return out + (items.length > shown ? '<button type="button" class="more" data-more>Show more (' + (items.length - shown) + ' left)</button>' : '');
+  }
+  function paintBody() { document.getElementById('list').innerHTML = body(); }
+  function render() {
+    document.title = M.name + ' · Market';
+    var wa = M.contact ? 'https://wa.me/' + M.contact.replace(/[^0-9]/g, '') : '';
+    app.innerHTML = '<header class="top"><div class="wrap"><h1>' + esc(M.name) + '</h1>' + (M.tagline ? '<p>' + esc(M.tagline) + '</p>' : '') +
+      '<div class="bar"><input id="q" type="search" placeholder="Search the market" aria-label="Search the market" autocomplete="off">' + (wa ? '<a href="' + esc(wa) + '" target="_blank" rel="noopener">Chat</a>' : '') + '</div></div></header>' +
+      (M.categories.length ? '<nav class="chips" aria-label="Categories"><div class="wrap"><button type="button" class="chip" data-cat="" aria-pressed="true">All</button>' +
+        M.categories.map(function (c) { return '<button type="button" class="chip" data-cat="' + c.id + '" aria-pressed="false">' + esc(c.name) + '</button>'; }).join('') + '</div></nav>' : '') +
+      '<main class="wrap" id="list"></main><footer>Market by <a href="https://lytmoz.com">Lytmoz</a></footer>';
+    paintBody();
+    document.getElementById('q').addEventListener('input', function (e) { q = e.target.value.trim(); shown = PAGE; paintBody(); });
+  }
+  function sheet(i) {
+    var buy = safe(i.buy_url), el = document.createElement('div');
+    el.className = 'sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', i.name);
+    el.innerHTML = '<div class="box"><button type="button" class="x" data-close aria-label="Close">×</button>' + photo(i) +
+      '<div class="bd"><span class="tag">' + (i.kind === 'service' ? 'Service' : 'Product') + '</span><h3>' + esc(i.name) + '</h3>' + price(i) + (i.description ? '<p>' + esc(i.description) + '</p>' : '') +
+      (buy ? '<a class="btn" href="' + esc(buy) + '" target="_blank" rel="noopener">' + (i.kind === 'service' ? 'Book at the shop' : 'Buy at the shop') + '</a>' : '') +
+      '<button type="button" class="btn alt" data-ask>Ask a question</button>' +
+      '<form id="ask" hidden class="bd" style="padding:0"><label>Your name<input name="n" maxlength="120" autocomplete="name" required></label>' +
+      '<label>Phone or WhatsApp<input name="w" maxlength="40" inputmode="tel" autocomplete="tel" required></label>' +
+      '<label>Your question<textarea name="m" rows="3" maxlength="2000" required></textarea></label><p id="ask-msg" class="msg" hidden></p><button class="btn" type="submit">Send</button></form></div></div>';
+    document.body.appendChild(el); document.body.style.overflow = 'hidden';
+    function close() { el.remove(); document.body.style.overflow = ''; }
+    el.addEventListener('click', function (e) {
+      if (e.target === el || e.target.closest('[data-close]')) close();
+      if (e.target.closest('[data-ask]')) { var f = el.querySelector('#ask'); f.hidden = false; e.target.closest('[data-ask]').hidden = true; f.n.focus(); }
+    });
+    document.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', k); } });
+    el.querySelector('#ask').addEventListener('submit', function (e) {
+      e.preventDefault(); var f = e.target, m = el.querySelector('#ask-msg'), b = f.querySelector('button');
+      b.disabled = true;
+      sb.rpc('mk_enquire', { slug_: slug, item_id: i.id, name_: f.n.value.trim(), whatsapp_: f.w.value.trim(), message_: f.m.value.trim() }).then(function (r) {
+        b.disabled = false; m.hidden = false;
+        if (r.error) { m.className = 'msg err'; m.textContent = r.error.message.replace(/^.*?:\s*/, '') || 'Could not send. Try again.'; return; }
+        m.className = 'msg ok'; m.textContent = 'Sent. We will reply on ' + f.w.value.trim() + '.'; f.querySelectorAll('input,textarea').forEach(function (x) { x.disabled = true; }); b.hidden = true;
+      }, function () { b.disabled = false; m.hidden = false; m.className = 'msg err'; m.textContent = 'Could not send. Check your connection and try again.'; });
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target : null; if (!t) return; var x;
+    if ((x = t.closest('[data-cat]'))) { cat = x.dataset.cat ? +x.dataset.cat : null; shown = PAGE; document.querySelectorAll('[data-cat]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === x)); }); paintBody(); window.scrollTo({ top: 0 }); }
+    else if ((x = t.closest('[data-more]'))) { shown += PAGE; paintBody(); }
+    else if ((x = t.closest('[data-item]'))) { var i = M.items.filter(function (y) { return y.id === +x.dataset.item; })[0]; if (i) sheet(i); }
+  });
+  if (!/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(slug) || !cfg || !window.supabase) return gone();
+  sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: false } });
+  sb.rpc('market_public', { slug_: slug }).then(function (r) { if (r.error || !r.data) return gone(); M = r.data; render(); }, gone);
+})();
+</script>
+</body>
+</html>

@@ -9,7 +9,7 @@
 begin;
 set local client_min_messages = warning;
 -- a1 owner | o1 order desk (orders.manage) | f1 finance (orders.franchise) | r1 receptionist (support.reply via position)
--- d1 dispatcher (deliveries.manage) | m1 manager (work.assign + orders.manage) | o2 second order desk, on leave today | x1 no jobs | c1 client
+-- d1 dispatcher (deliveries.manage) | m1 manager (connections.assign + orders.manage) | o2 second order desk, on leave today | x1 no jobs | c1 client
 insert into auth.users (id,email) values ('00000000-0000-0000-0000-0000000000a1','owner@example.com'),('00000000-0000-0000-0000-000000000d01','o1@example.com'),
  ('00000000-0000-0000-0000-000000000d02','f1@example.com'),('00000000-0000-0000-0000-000000000d03','r1@example.com'),('00000000-0000-0000-0000-000000000d04','x1@example.com'),
  ('00000000-0000-0000-0000-000000000d05','d1@example.com'),('00000000-0000-0000-0000-000000000d06','m1@example.com'),('00000000-0000-0000-0000-000000000d07','o2@example.com'),
@@ -25,7 +25,7 @@ insert into public.authority_settings (id) values (1) on conflict do nothing;
 insert into public.org_permissions (key, description) values ('support.reply','Reply to clients') on conflict do nothing;
 insert into public.permission_grants (permission,profile_id,reason) values ('orders.manage','00000000-0000-0000-0000-000000000d01','order desk'),
  ('orders.franchise','00000000-0000-0000-0000-000000000d02','finance'),('deliveries.manage','00000000-0000-0000-0000-000000000d05','dispatch'),
- ('work.assign','00000000-0000-0000-0000-000000000d06','manager'),('orders.manage','00000000-0000-0000-0000-000000000d06','manager'),
+ ('connections.assign','00000000-0000-0000-0000-000000000d06','manager'),('orders.manage','00000000-0000-0000-0000-000000000d06','manager'),
  ('orders.manage','00000000-0000-0000-0000-000000000d07','order desk');
 set local session_replication_role = replica;
 insert into public.positions (id,title,level,is_active) overriding system value values (9890,'Receptionist',5,true);

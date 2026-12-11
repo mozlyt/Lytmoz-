@@ -13,7 +13,7 @@
 --    escalation (managers, then the owner), cover for people on approved leave, notes, and an append-only record.
 -- Permissions: orders.manage, orders.franchise, deliveries.manage, inventory.manage, purchase.manage,
 -- production.manage, partners.manage, content.manage (new); support.reply, appointments.manage,
--- fieldservice.manage (existing); work.assign (new: assign and take escalations across connected work).
+-- fieldservice.manage, finance.approve (existing); connections.assign (new: assign connected work, take escalations and cover).
 -- Additive except the registry range check (1..78 → 1..79). Tested only on a disposable private copy.
 
 begin;
@@ -24,17 +24,17 @@ alter table public.gov_applications add constraint gov_applications_app_no_check
 insert into public.gov_applications (app_no, app_key, name, department)
 values (79, 'partners_franchises', 'Partners & Franchises', 'Sales, Marketing & Web') on conflict (app_no) do nothing;
 
-insert into public.org_permissions (key, description) values
-  ('orders.manage', 'Handle customer orders from connected businesses'),
-  ('orders.franchise', 'Confirm or reject orders between businesses (franchise stock orders; money moves)'),
-  ('deliveries.manage', 'Dispatch and track deliveries in connected businesses'),
-  ('inventory.manage', 'Manage stock in connected businesses'),
-  ('purchase.manage', 'Handle buying from suppliers and farmers in connected businesses'),
-  ('production.manage', 'Handle processing and quality work in connected businesses'),
-  ('partners.manage', 'Manage franchises, marketers, distributors and farmers who sell'),
-  ('content.manage', 'Handle posts, videos and campaigns for connected businesses'),
-  ('work.assign', 'Assign connected work to people and take escalations'),
-  ('finance.approve', 'Confirm payments')
+insert into public.org_permissions (key, description, app_no) values
+  ('orders.manage', 'Handle customer orders from connected businesses', 19),
+  ('orders.franchise', 'Confirm or reject orders between businesses (franchise stock orders; money moves)', 19),
+  ('deliveries.manage', 'Dispatch and track deliveries in connected businesses', 66),
+  ('inventory.manage', 'Manage stock in connected businesses', 26),
+  ('purchase.manage', 'Handle buying from suppliers and farmers in connected businesses', 29),
+  ('production.manage', 'Handle processing and quality work in connected businesses', 27),
+  ('partners.manage', 'Manage franchises, marketers, distributors and farmers who sell', 79),
+  ('content.manage', 'Handle posts, videos and campaigns for connected businesses', 59),
+  ('connections.assign', 'Manage connected work: assign it to people, take escalations and cover', 73),
+  ('finance.approve', 'Confirm payments', null)
 on conflict (key) do nothing;
 
 -- ---------- 2. Kinds of work ----------
@@ -188,7 +188,7 @@ $$;
 
 create or replace function public.wr_manager()
  returns boolean language sql stable security definer set search_path to '' as $$
-  select public.is_admin() or (public.ap_active_staff((select auth.uid())) and public.has_permission('work.assign'));
+  select public.is_admin() or (public.ap_active_staff((select auth.uid())) and public.has_permission('connections.assign'));
 $$;
 
 -- what the current person may work, with the HQ app each part lands in
@@ -602,7 +602,7 @@ begin
   return public.wr_card_json(c);
 end $$;
 
--- level 1: managers (work.assign); level 2: the owner
+-- level 1: managers (connections.assign); level 2: the owner
 create or replace function public.wr_escalate(card_ bigint, why_ text)
  returns json language plpgsql volatile security definer set search_path to '' as $$
 declare c public.wr_cards; why text := nullif(btrim(coalesce(why_, '')), '');

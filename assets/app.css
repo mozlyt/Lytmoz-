@@ -824,3 +824,4 @@ body.ai-open .ai-fab{display:none}
 .hh-pulse-toggle[aria-expanded="true"] .hh-pulse-tchev{transform:rotate(-90deg)}
 .hh-pulses[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.hh-pulse-tchev{transition:none}}
+body.staff-mode .hq-nav .nav-i.sl-staff[data-tab="sl"]:not([hidden]){display:flex}body:not(.staff-mode) .hq-nav .nav-i.sl-staff,.hq-nav .nav-i.sl-staff[hidden]{display:none!important}

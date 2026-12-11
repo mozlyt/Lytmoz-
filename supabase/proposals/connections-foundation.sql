@@ -196,7 +196,7 @@ create or replace function public.bz_who()
  returns json language sql stable security definer set search_path to '' as $$
   select json_build_object('owner', public.is_admin(), 'manager', public.wr_manager(),
     'parts', coalesce((select json_agg(json_build_object('business', b.key, 'name', b.name, 'part', p.part, 'label', p.label,
-        'kind', k.kind, 'app_no', k.app_no, 'app_name', a.name,
+        'kind', k.kind, 'app_no', k.app_no, 'app_name', a.name, 'id_field', p.item_map->>'id', 'show', coalesce(p.item_map->'show', '[]'::jsonb),
         'actions', (select coalesce(json_agg(json_build_object('key', x->>'key', 'label', x->>'label', 'args', x->'args', 'changes', coalesce((x->>'changes')::boolean, true))), '[]'::json)
                       from jsonb_array_elements(p.actions) x))
         order by k.app_no, b.name, p.part)

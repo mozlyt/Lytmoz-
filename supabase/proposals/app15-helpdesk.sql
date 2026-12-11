@@ -75,11 +75,11 @@ create or replace function public.hd_manager()
  returns boolean language sql stable security definer set search_path to '' as $$
   select public.is_admin() or (public.has_permission('helpdesk.manage') and public.ap_active_staff((select auth.uid())));
 $$;
--- someone who can be given tickets: the owner, or active staff with support.reply (from any source has_permission reads)
+-- someone who can be given tickets: the owner, or active staff who hold support.reply by any route the governance engine allows
 create or replace function public.hd_can_take(p uuid)
  returns boolean language sql stable security definer set search_path to '' as $$
   select exists (select 1 from public.profiles x where x.id = p and x.role = 'admin')
-      or (public.ap_active_staff(p) and exists (select 1 from public.permission_grants g where g.profile_id = p and g.permission = 'support.reply'));
+      or (public.ap_active_staff(p) and public.gov_effective(p, 'support.reply'));
 $$;
 create or replace function public.hd_sla_hours(priority_ text)
  returns int language sql immutable set search_path to '' as $$

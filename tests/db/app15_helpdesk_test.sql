@@ -22,6 +22,15 @@ insert into public.permission_grants (permission,profile_id,reason) values
  ('support.view','00000000-0000-0000-0000-000000000ec2','viewer'),
  ('support.view','00000000-0000-0000-0000-000000000ec3','manager'),('support.reply','00000000-0000-0000-0000-000000000ec3','manager'),('helpdesk.manage','00000000-0000-0000-0000-000000000ec3','manager'),
  ('support.view','00000000-0000-0000-0000-000000000ec9','suspended'),('support.reply','00000000-0000-0000-0000-000000000ec9','suspended');
+-- h5 holds support.reply only through a position (no direct grant)
+set local session_replication_role = replica;
+insert into auth.users (id,email) values ('00000000-0000-0000-0000-000000000ec5','h5@example.com') on conflict do nothing;
+insert into public.profiles (id,name,email,role) values ('00000000-0000-0000-0000-000000000ec5','h5','h5@example.com','staff') on conflict (id) do update set role='staff';
+insert into public.staff (profile_id,status) values ('00000000-0000-0000-0000-000000000ec5','active') on conflict do nothing;
+insert into public.positions (id,title,level) overriding system value values (9590,'Support lead',4);
+insert into public.position_assignments (position_id,profile_id) values (9590,'00000000-0000-0000-0000-000000000ec5');
+insert into public.permission_grants (permission,position_id,reason) values ('support.view',9590,'position'),('support.reply',9590,'position');
+set local session_replication_role = origin;
 insert into public.projects (id,client_id,name) overriding system value values (9501,'00000000-0000-0000-0000-0000000000c1','Bakery website'),(9502,'00000000-0000-0000-0000-0000000000c2','Tours app');
 
 create temp table r (n serial, area text, name text, ok boolean, info text); grant all on r to authenticated; grant usage on sequence r_n_seq to authenticated;
@@ -115,6 +124,9 @@ select pg_temp.t('TEAM','an agent cannot unassign someone else', $q$select publi
 select pg_temp.t('TEAM','triage: urgent, billing, linked to the client''s project', $q$select public.hd_triage((select v from ids where k='t3'),'urgent','billing',9501)$q$, true);
 select pg_temp.t('TEAM','another client''s project cannot be linked', $q$select public.hd_triage((select v from ids where k='t3'),'urgent','billing',9502)$q$, false);
 select pg_temp.t('TEAM','an unknown category is refused', $q$select public.hd_triage((select v from ids where k='t3'),'urgent','gossip',null)$q$, false);
+select pg_temp.as_user('00000000-0000-0000-0000-000000000ec5');
+select pg_temp.t('TEAM','someone with support.reply through their position can take a ticket', $q$select public.hd_assign((select v from ids where k='t2'),'00000000-0000-0000-0000-000000000ec5')$q$, true);
+select pg_temp.t('TEAM','and give it up again', $q$select public.hd_assign((select v from ids where k='t2'),null)$q$, true);
 select pg_temp.as_user('00000000-0000-0000-0000-000000000ec2');
 select pg_temp.t('TEAM','escalating without a reason is refused', $q$select public.hd_escalate((select v from ids where k='t2'),'')$q$, false);
 select pg_temp.t('TEAM','a viewer escalates a normal ticket to managers', $q$select public.hd_escalate((select v from ids where k='t2'),'Client says this is the third time.')$q$, true);
@@ -160,7 +172,7 @@ select pg_temp.t('LIST','opening a ticket marks its client messages read', $q$se
 select pg_temp.v('LIST','unread is now 0', $q$select public.hd_get((select v from ids where k='t3'))->>'unread'$q$, '0');
 select pg_temp.v('LIST','an agent may only assign themselves', $q$select string_agg(a->>'name', ',') from json_array_elements(public.hd_get((select v from ids where k='t3'))->'agents') a$q$, 'h1');
 select pg_temp.as_user('00000000-0000-0000-0000-000000000ec3');
-select pg_temp.v('LIST','a manager sees everyone who can take tickets', $q$select string_agg(a->>'name', ',' order by a->>'name') from json_array_elements(public.hd_get((select v from ids where k='t3'))->'agents') a$q$, 'h1,h3,owner');
+select pg_temp.v('LIST','a manager sees everyone who can take tickets', $q$select string_agg(a->>'name', ',' order by a->>'name') from json_array_elements(public.hd_get((select v from ids where k='t3'))->'agents') a$q$, 'h1,h3,h5,owner');
 select pg_temp.v('LIST','mine shows the manager''s ticket', $q$select string_agg(x->>'id', ',') = (select v::text from ids where k='t3') from json_array_elements(public.hd_list('mine')->'tickets') x$q$, 'true');
 select pg_temp.v('LIST','figures for the last 30 days', $q$select (s->>'opened')||','||(s->>'active')||','||(s->>'overdue')||','||(s->'by_category'->>'billing') from (select public.hd_stats(30)::jsonb s) x$q$, '4,4,2,1');
 

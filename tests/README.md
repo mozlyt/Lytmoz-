@@ -102,3 +102,14 @@ psql -d app15_dev -f tests/db/app15_helpdesk_test.sql   # rolled back; PASS/FAIL
 The migration also turns existing support conversations into one ticket per client: resolved if Lytmoz replied last, open (waiting for a reply) if the client did. Browser checks (stubbed data, no network): serve the repo on port 8765, then `python3 tests/ui/helpdesk_ui.py`. Screenshots land in `docs/evidence/app15/`.
 
 The Appointments browser stub now places "a meeting that has started" relative to the current time, so the checks pass at any hour (they failed before 08:00).
+
+## App 16 To-do
+
+```sh
+createdb app16_dev --template <copy of the live structure including Apps 13, 14 and 15>
+psql -d app16_dev -v ON_ERROR_STOP=1 -f supabase/proposals/app16-todo.sql
+psql -d app16_dev -f tests/db/app16_todo_test.sql   # rolled back; PASS/FAIL per check
+```
+
+Browser checks (stubbed data, no network): serve the repo on port 8765, then `python3 tests/ui/todo_ui.py`. Screenshots land in `docs/evidence/app16/`.
+Keep release copies free of sample people: a sample client added to a copy can collide with test fixtures (it made one Helpdesk and one Projects check fail on such a copy; both pass on a clean copy).

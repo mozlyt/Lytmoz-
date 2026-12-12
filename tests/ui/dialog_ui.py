@@ -1,0 +1,120 @@
+# Browser checks for the shared Lytmoz dialogs and notifications (assets/lz-ui.js) on their own test page.
+# Serve the repo on :8765 first.
+import asyncio, os
+from playwright.async_api import async_playwright
+ROOT=os.path.dirname(os.path.abspath(__file__))
+SHOTS=os.path.join(ROOT,'..','..','docs','evidence','dialogs'); os.makedirs(SHOTS,exist_ok=True)
+R=[]
+def ok(n,c,i=""):
+  R.append((n,bool(c),i)); print(("PASS " if c else "FAIL ")+n+(" — "+str(i) if i and not c else ""), flush=True)
+async def w(pg,ms=250): await pg.wait_for_timeout(ms)
+async def fire(pg,js): await pg.evaluate("()=>{"+js+";return 0}")  # start without waiting for the answer
+OPEN="document.querySelectorAll('.lz-dlg-wrap:not(.out)').length"
+async def main():
+  async with async_playwright() as p:
+    b=await p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])
+    for name,vp,dsf in (("phone",{"width":390,"height":844},2),("desktop",{"width":1366,"height":900},1)):
+      ctx=await b.new_context(viewport=vp,device_scale_factor=dsf); pg=await ctx.new_page(); errs=[]; who=name+": "
+      pg.on("pageerror", lambda e: errs.append(str(e)))
+      native=[]; pg.on("dialog", lambda d: (native.append(d.type), asyncio.ensure_future(d.dismiss())))
+      await pg.goto("http://localhost:8765/tests/ui/dialog-lab.html"); await w(pg,600); ev=pg.evaluate
+      await ev("window.R={};window.UI=LZ.ui.for('Helpdesk','support')")
+      # ---- a plain confirmation ----
+      await pg.focus("#opener")
+      await fire(pg,"UI.confirm({title:'Close ticket #42?',points:['Ama is told it is solved.','You can reopen it later.'],action:'Close ticket'}).then(v=>R.c1=v)"); await w(pg)
+      t=await ev("document.querySelector('.lz-dlg').innerText")
+      ok(who+"shows the app, the question, what happens, and a named action", 'Helpdesk' in t and 'Close ticket #42?' in t and 'Ama is told it is solved.' in t and 'Close ticket' in t and 'OK' not in t, t)
+      ok(who+"is a modal dialog with a title and description", await ev("(d=>d.getAttribute('role')==='dialog'&&d.getAttribute('aria-modal')==='true'&&!!document.getElementById(d.getAttribute('aria-labelledby')))(document.querySelector('.lz-dlg'))"))
+      ok(who+"the action has focus", await ev("document.activeElement.hasAttribute('data-lz-ok')"))
+      ok(who+"the page behind cannot scroll", await ev("document.documentElement.classList.contains('lz-dlg-open')"))
+      box=await ev("(r=>({top:r.top,bottom:r.bottom,left:r.left,width:r.width}))(document.querySelector('.lz-dlg').getBoundingClientRect())")
+      if name=="phone": ok(who+"a sheet across the bottom of the phone", box['left']==0 and abs(box['width']-390)<2 and abs(box['bottom']-844)<2, str(box))
+      else: ok(who+"a centred box on desktop", box['width']<=482 and abs((box['left']+box['width']/2)-683)<3, str(box))
+      await pg.screenshot(path=f"{SHOTS}/confirm-{name}.png")
+      for _ in range(6): await pg.keyboard.press("Tab")
+      ok(who+"Tab stays inside the dialog", await ev("!!document.activeElement.closest('.lz-dlg')"))
+      await pg.click("[data-lz-ok]"); await w(pg)
+      ok(who+"confirming answers yes and closes", await ev("R.c1")==True and await ev(OPEN)==0)
+      ok(who+"focus goes back to where it was", await ev("document.activeElement.id")=='opener')
+      await fire(pg,"UI.confirm({title:'Close ticket #43?',action:'Close ticket'}).then(v=>R.c2=v)"); await w(pg); await pg.keyboard.press("Escape"); await w(pg)
+      ok(who+"Escape answers no", await ev("R.c2")==False and await ev(OPEN)==0)
+      # ---- a dangerous, irreversible action ----
+      await fire(pg,"UI.confirm({title:'Delete the file contract.pdf?',points:['It is removed for Ama too.'],action:'Delete file',danger:true,irreversible:true}).then(v=>R.d1=v)"); await w(pg)
+      ok(who+"danger: red action, alert dialog, says it cannot be undone", await ev("!!document.querySelector('.lz-dlg.danger [data-lz-ok].lz-danger')") and await ev("document.querySelector('.lz-dlg').getAttribute('role')")=='alertdialog' and 'This cannot be undone.' in await ev("document.querySelector('.lz-dlg').innerText"))
+      ok(who+"danger: focus starts on Cancel", await ev("document.activeElement.hasAttribute('data-lz-cancel')"))
+      await pg.keyboard.press("Enter"); await w(pg)
+      ok(who+"danger: Enter on Cancel does not delete", await ev("R.d1")==False)
+      await pg.screenshot(path=f"{SHOTS}/danger-{name}.png") if False else None
+      await fire(pg,"UI.confirm({title:'Delete the file contract.pdf?',action:'Delete file',danger:true,irreversible:true}).then(v=>R.d2=v)"); await w(pg)
+      await pg.mouse.click(5,5); await w(pg)
+      ok(who+"danger: tapping outside does not close it", await ev(OPEN)==1)
+      await pg.screenshot(path=f"{SHOTS}/danger-{name}.png")
+      await pg.click("[data-lz-ok]"); await w(pg); ok(who+"danger: the red button confirms", await ev("R.d2")==True)
+      # ---- type to confirm ----
+      await fire(pg,"UI.confirm({title:'Delete the Accounts department?',action:'Delete department',danger:true,typeToConfirm:'Accounts'}).then(v=>R.t1=v)"); await w(pg)
+      ok(who+"type-to-confirm: the action waits for the name", await ev("document.querySelector('[data-lz-ok]').disabled"))
+      await pg.fill(".lz-type input","Accoun"); ok(who+"(still waiting on a partial name)", await ev("document.querySelector('[data-lz-ok]').disabled"))
+      await pg.fill(".lz-type input","Accounts"); await w(pg,100); await pg.click("[data-lz-ok]"); await w(pg)
+      ok(who+"type-to-confirm: the exact name confirms", await ev("R.t1")==True)
+      # ---- a form (replaces prompt) ----
+      await fire(pg,"""UI.ask({title:'Suspend Ama?',body:'She loses HQ access until you reactivate her.',fields:[{name:'why',label:'Reason (kept in her history)',type:'textarea',required:true,min:3},
+        {name:'until',label:'Until',type:'date'},{name:'who',label:'Tell',type:'select',options:[['me','Only me'],['team','Her team']],value:'team'}],action:'Suspend Ama',danger:true}).then(v=>R.a1=v)"""); await w(pg)
+      ok(who+"form: focus starts on the first field; optional fields say so", await ev("document.activeElement.name")=='why' and 'optional' in await ev("document.querySelector('.lz-dlg').innerText"))
+      await pg.click("[data-lz-ok]"); await w(pg)
+      ok(who+"form: an empty reason is refused in words, on the field", 'Reason (kept in her history) is needed.' in await ev("document.querySelector('.lz-dlg-err').innerText") and await ev("document.activeElement.getAttribute('aria-invalid')")=='true')
+      await pg.fill(".lz-dlg [name=why]","ab"); await pg.click("[data-lz-ok]"); await w(pg)
+      ok(who+"form: a too-short reason is refused", 'at least 3 characters' in await ev("document.querySelector('.lz-dlg-err').innerText"))
+      await pg.fill(".lz-dlg [name=why]","  Missed three shifts  "); ok(who+"form: typing clears the message", await ev("document.querySelector('.lz-dlg-err').hidden"))
+      await pg.screenshot(path=f"{SHOTS}/ask-{name}.png")
+      await pg.click("[data-lz-ok]"); await w(pg)
+      ok(who+"form: answers with trimmed values", await ev("JSON.stringify(R.a1)")=='{"why":"Missed three shifts","until":"","who":"team"}', await ev("JSON.stringify(R.a1)"))
+      await fire(pg,"UI.ask({title:'Rename',fields:[{name:'n',label:'Name',required:true}]}).then(v=>R.a2=v)"); await w(pg); await pg.keyboard.press("Escape"); await w(pg)
+      ok(who+"form: cancelling answers nothing", await ev("R.a2")==None)
+      # ---- the action runs inside the dialog ----
+      await fire(pg,"window.go=0;UI.confirm({title:'Approve 3 days off for Kofi?',action:'Approve',run:()=>new Promise(r=>setTimeout(()=>{go++;r({n:3})},500)),done:(r)=>'Approved '+r.n+' days.'}).then(v=>R.r1=v)"); await w(pg)
+      await pg.click("[data-lz-ok]"); await w(pg,150)
+      ok(who+"run: shows it is working and locks the buttons", await ev("document.querySelector('[data-lz-ok]').textContent")=='Working…' and await ev("document.querySelector('[data-lz-cancel]').disabled"))
+      await pg.keyboard.press("Escape"); await w(pg,100); ok(who+"run: Escape cannot interrupt it", await ev(OPEN)==1)
+      await w(pg,700)
+      ok(who+"run: success closes and says so", await ev("R.r1")==True and await ev("go")==1 and 'Approved 3 days.' in await ev("document.querySelector('.lz-toasts').innerText"))
+      await fire(pg,"UI.confirm({title:'Publish the website?',action:'Publish',run:()=>Promise.reject(new Error('Failed to fetch'))}).then(v=>R.r2=v)"); await w(pg)
+      await pg.click("[data-lz-ok]"); await w(pg,300)
+      ok(who+"run: a failure stays open with the reason in plain words", await ev(OPEN)==1 and 'Check your internet connection' in await ev("document.querySelector('.lz-dlg-err').innerText"))
+      ok(who+"run: and the action can be tried again", not await ev("document.querySelector('[data-lz-ok]').disabled") and await ev("document.querySelector('[data-lz-ok]').textContent")=='Publish')
+      await pg.click("[data-lz-cancel]"); await w(pg); ok(who+"run: cancelling after a failure answers no", await ev("R.r2")==False)
+      await fire(pg,"UI.ask({title:'Rename the team',fields:[{name:'n',label:'Team name',required:true,value:'Ops'}],action:'Rename',run:v=>{if(v.n==='Taken')throw new Error('duplicate key value violates unique constraint');return true}}).then(v=>R.r3=v)"); await w(pg)
+      await pg.fill(".lz-dlg [name=n]","Taken"); await pg.click("[data-lz-ok]"); await w(pg,300)
+      ok(who+"run: database errors become plain words; what was typed stays", 'This already exists' in await ev("document.querySelector('.lz-dlg-err').innerText") and await ev("document.querySelector('.lz-dlg [name=n]').value")=='Taken')
+      await pg.fill(".lz-dlg [name=n]","Field team"); await pg.click("[data-lz-ok]"); await w(pg,300)
+      ok(who+"run: fixed and saved", await ev("JSON.stringify(R.r3)")=='{"n":"Field team"}')
+      # ---- notifications ----
+      await ev("document.querySelectorAll('.lz-toast').forEach(t=>t.remove())")
+      await fire(pg,"UI.ok('Ticket closed.');UI.info('Kofi is on leave this week.');UI.warn('Only 2 days left in this plan.');UI.fail({message:'permission denied for table invoices'})"); await w(pg,300)
+      kinds=await ev("[...document.querySelectorAll('.lz-toast')].map(t=>t.className.replace('lz-toast ','')+':'+t.getAttribute('role')).join(',')")
+      ok(who+"notifications: success, information, warning and error, each announced properly", kinds=='ok:status,info:status,warn:alert,err:alert', kinds)
+      ok(who+"notifications: name the app; errors in plain words", 'HELPDESK' in (await ev("document.querySelector('.lz-toast .lz-t-app').innerText")).upper() and 'You do not have permission to do this.' in await ev("document.querySelector('.lz-toast.err').innerText"))
+      tb=await ev("(r=>({top:r.top,bottom:r.bottom}))(document.querySelector('.lz-toasts').getBoundingClientRect())")
+      ok(who+("notifications sit at the bottom on a phone" if name=="phone" else "notifications sit top right on desktop"), (tb['bottom']>800) if name=="phone" else (tb['top']<30), str(tb))
+      await pg.screenshot(path=f"{SHOTS}/notify-{name}.png")
+      await w(pg,5000)
+      ok(who+"notifications: success goes away by itself; errors stay until dismissed", await ev("!document.querySelector('.lz-toast.ok')") and await ev("!!document.querySelector('.lz-toast.err')"))
+      await pg.click(".lz-toast.err .lz-t-x"); await w(pg,300); ok(who+"notifications: dismissed", await ev("!document.querySelector('.lz-toast.err')"))
+      await fire(pg,"UI.fail('Still broken');UI.confirm({title:'Over a notice?',action:'Go'}).then(v=>R.ov=v)"); await w(pg)
+      ok(who+"an error notice never covers a dialog's buttons", await ev("(()=>{var b=document.querySelector('[data-lz-ok]').getBoundingClientRect();var el=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);return !!el&&!!el.closest('[data-lz-ok]')})()"))
+      await pg.keyboard.press("Escape"); await w(pg); await ev("document.querySelectorAll('.lz-toast').forEach(t=>t.remove())")
+      # ---- tell ----
+      await fire(pg,"UI.tell({title:'Link copied',body:'Paste it into WhatsApp to share the invoice.'}).then(()=>R.t=1)"); await w(pg)
+      ok(who+"tell: one button, no Cancel", await ev("!document.querySelector('[data-lz-cancel]')") and await ev("document.querySelector('[data-lz-ok]').textContent")=='Got it')
+      await pg.keyboard.press("Escape"); await w(pg); ok(who+"tell: Escape closes it", await ev("R.t")==1)
+      # ---- text from people is shown as text ----
+      await fire(pg,"UI.confirm({title:'<img src=x onerror=window.bad=1>Remove?',points:['<b>bold</b>'],action:'Go'}).then(v=>R.x=v)"); await w(pg)
+      ok(who+"names and text from people are shown as text, never run", await ev("!window.bad && !document.querySelector('.lz-dlg b, .lz-dlg img')"))
+      await pg.keyboard.press("Escape"); await w(pg)
+      ok(who+"friendly(): session, timeout, plain sentences kept", await ev("[LZ.ui.friendly({message:'JWT expired'}),LZ.ui.friendly('canceling statement due to statement timeout'),LZ.ui.friendly({message:'Give a reason (at least 3 characters).'})].join('|')")=='Your session has ended. Sign in again, then try once more.|That took too long. Please try again.|Give a reason (at least 3 characters).')
+      ok(who+"no browser pop-ups were used", not native, str(native))
+      ok(who+"no page errors", not errs, "; ".join(errs[:3]))
+      await ctx.close()
+    await b.close()
+  for n,c,i in R: print(("PASS " if c else "FAIL ")+n+(" — "+i if i and not c else ""))
+  print(f"{sum(1 for r in R if r[1])} of {len(R)} passed")
+asyncio.run(main())

@@ -1,0 +1,166 @@
+// Lytmoz dialogs and notifications: the one shared pop-up system for every HQ app and the client portal
+// (HQ requirement, claude/hq-dialog-standard.md). Never use the browser's alert(), confirm() or prompt().
+//
+//   var UI = LZ.ui.for('Helpdesk', 'support');        // the app's name and icon (an #i-<icon> in the page)
+//   UI.confirm({ title: 'Close ticket #42?', points: ['The client is told it is solved.'], action: 'Close ticket',
+//                run: function () { return rpc(...); }, done: 'Ticket closed.' })            -> Promise<true|false>
+//   UI.ask({ title: 'Suspend Ama?', fields: [{ name: 'why', label: 'Reason (she sees this)', type: 'textarea',
+//            required: true, min: 3 }], action: 'Suspend', danger: true, run: function (v) { ... } }) -> Promise<values|null>
+//   UI.ok('Saved.'); UI.info('...'); UI.warn('...'); UI.fail(err)                            (notifications)
+//   UI.tell({ title, body })                                                                 (information to read)
+//
+// confirm / ask with `run`: the action runs inside the dialog; it shows "Working…", closes on success (and shows
+// `done`), and on failure keeps the dialog open with the error in plain words, so nothing is lost.
+// Dangerous actions (danger: true) are red, focus starts on Cancel, and Enter never confirms them by accident;
+// irreversible: true says it cannot be undone; typeToConfirm: '<text>' makes the person type it first.
+(function () {
+  var LZ = window.LZ = window.LZ || {};
+  var doc = document, openCount = 0, toastBox = null;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function icon(name) {
+    return name && doc.getElementById('i-' + name) ? '<svg class="ic" aria-hidden="true"><use href="#i-' + esc(name) + '"/></svg>' : '';
+  }
+  var KIND_ICON = { ok: 'check-circle', info: 'info', warn: 'bell', err: 'shield' };
+
+  // ---------- plain words for errors ----------
+  function friendly(err) {
+    var m = String((err && (err.message || err.error_description || err.error)) || err || '').trim();
+    if (!m) return 'Something went wrong. Please try again.';
+    if (/Failed to fetch|NetworkError|Load failed|network request failed/i.test(m)) return 'Lytmoz could not be reached. Check your internet connection and try again.';
+    if (/JWT expired|invalid JWT|refresh token|not authenticated|Auth session missing/i.test(m)) return 'Your session has ended. Sign in again, then try once more.';
+    if (/permission denied|42501|not allowed|row-level security/i.test(m) && !/[.!?]$/.test(m.replace(/^.*?: /, ''))) return 'You do not have permission to do this. Ask the owner if you need it.';
+    if (/duplicate key|already exists/i.test(m)) return 'This already exists. Check the list and try again.';
+    if (/schema cache|Could not find the function/i.test(m)) return 'This part of HQ is being updated. Refresh the page in a minute and try again.';
+    if (/timeout|timed out/i.test(m)) return 'That took too long. Please try again.';
+    m = m.replace(/^(error|exception|P0001|[A-Z0-9]{5}):\s*/i, '');
+    return m.length > 400 ? m.slice(0, 400) + '…' : m;
+  }
+
+  // ---------- notifications ----------
+  function notify(kind, text, o) {
+    o = o || {};
+    if (!toastBox) { toastBox = doc.createElement('div'); toastBox.className = 'lz-toasts'; doc.body.appendChild(toastBox); }
+    var t = doc.createElement('div'), stay = kind === 'err' || o.stay;
+    t.className = 'lz-toast ' + kind;
+    t.setAttribute('role', kind === 'err' || kind === 'warn' ? 'alert' : 'status');
+    t.innerHTML = '<span class="lz-t-ic">' + icon(KIND_ICON[kind]) + '</span><div class="lz-t-body">' +
+      (o.app ? '<span class="lz-t-app">' + esc(o.app) + '</span>' : '') + (o.title ? '<strong>' + esc(o.title) + '</strong>' : '') +
+      '<span class="lz-t-text">' + esc(text) + '</span></div><button type="button" class="lz-t-x" aria-label="Dismiss">×</button>';
+    function bye() { if (!t.parentNode) return; t.classList.add('out'); setTimeout(function () { if (t.parentNode) t.remove(); }, 200); }
+    t.querySelector('.lz-t-x').addEventListener('click', bye);
+    toastBox.appendChild(t);
+    while (toastBox.children.length > 4) toastBox.firstChild.remove();
+    if (!stay) setTimeout(bye, o.ms || (kind === 'warn' ? 7000 : 4500));
+    return t;
+  }
+
+  // ---------- dialogs ----------
+  function field(f, i) {
+    var id = 'lzf-' + i, req = f.required ? ' required aria-required="true"' : '', v = f.value == null ? '' : f.value,
+      lab = '<span>' + esc(f.label || '') + (f.required ? '' : ' <em class="lz-opt">optional</em>') + '</span>',
+      hint = f.hint ? '<small class="lz-hint" id="' + id + '-h">' + esc(f.hint) + '</small>' : '', dh = f.hint ? ' aria-describedby="' + id + '-h"' : '';
+    var attrs = ' id="' + id + '" name="' + esc(f.name) + '"' + req + dh + (f.maxlength ? ' maxlength="' + f.maxlength + '"' : '') + (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '');
+    var input;
+    if (f.type === 'textarea') input = '<textarea rows="' + (f.rows || 3) + '"' + attrs + '>' + esc(v) + '</textarea>';
+    else if (f.type === 'select') input = '<select' + attrs + '>' + (f.options || []).map(function (o) { var val = Array.isArray(o) ? o[0] : o, l = Array.isArray(o) ? o[1] : o;
+      return '<option value="' + esc(val) + '"' + (String(val) === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select>';
+    else input = '<input type="' + esc(f.type || 'text') + '"' + attrs + ' value="' + esc(v) + '"' + (f.type === 'number' && f.step ? ' step="' + esc(f.step) + '"' : '') +
+      (f.inputmode ? ' inputmode="' + esc(f.inputmode) + '"' : '') + ' autocomplete="' + esc(f.autocomplete || 'off') + '">';
+    return '<label class="lz-field" for="' + id + '">' + lab + input + hint + '</label>';
+  }
+  function check(fields, form) {
+    var out = {}, bad = null;
+    fields.forEach(function (f) {
+      if (bad) return;
+      var el = form.elements[f.name], v = el ? String(el.value).trim() : '';
+      if (f.required && !v) bad = [f, (f.label || 'This') + ' is needed.'];
+      else if (v && f.min && v.length < f.min) bad = [f, (f.label || 'This') + ' needs at least ' + f.min + ' characters.'];
+      else if (v && f.pattern && !new RegExp(f.pattern).test(v)) bad = [f, f.patternMsg || 'Check ' + (f.label || 'this') + '.'];
+      else if (f.validate) { var m = f.validate(v, out); if (m) bad = [f, m]; }
+      out[f.name] = v;
+    });
+    return bad ? { error: bad[1], el: form.elements[bad[0].name] } : { values: out };
+  }
+
+  function dialog(o) {
+    return new Promise(function (resolve) {
+      var fields = o.fields || [], danger = !!o.danger, opener = doc.activeElement, busy = false, done = false;
+      var wrap = doc.createElement('div'); wrap.className = 'lz-dlg-wrap';
+      var tid = 'lzd-t-' + Date.now(), did = 'lzd-d-' + Date.now();
+      var points = (o.points || []).filter(Boolean);
+      wrap.innerHTML = '<div class="lz-dlg' + (danger ? ' danger' : '') + (o.kind ? ' ' + o.kind : '') + '" role="' + (danger ? 'alertdialog' : 'dialog') + '" aria-modal="true" aria-labelledby="' + tid + '" aria-describedby="' + did + '">' +
+        '<form class="lz-dlg-in" novalidate>' +
+        (o.app ? '<div class="lz-dlg-app">' + icon(o.icon) + '<span>' + esc(o.app) + '</span></div>' : '') +
+        '<h2 id="' + tid + '" class="lz-dlg-title">' + esc(o.title || '') + '</h2>' +
+        '<div id="' + did + '" class="lz-dlg-body">' + (o.body ? '<p>' + esc(o.body) + '</p>' : '') +
+          (points.length ? '<ul class="lz-points">' + points.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '') +
+          (o.irreversible ? '<p class="lz-undo">' + icon('shield') + '<span>This cannot be undone.</span></p>' : '') + '</div>' +
+        fields.map(field).join('') +
+        (o.typeToConfirm ? '<label class="lz-field lz-type"><span>Type <b>' + esc(o.typeToConfirm) + '</b> to confirm</span><input name="__type" autocomplete="off" autocapitalize="off" spellcheck="false"></label>' : '') +
+        '<p class="lz-dlg-err" role="alert" hidden></p>' +
+        '<div class="lz-dlg-btns">' + (o.cancel === false ? '' : '<button type="button" class="btn ghost" data-lz-cancel>' + esc(o.cancel || 'Cancel') + '</button>') +
+          '<button type="submit" class="btn' + (danger ? ' lz-danger' : '') + '" data-lz-ok>' + esc(o.action || 'OK') + '</button></div>' +
+        '</form></div>';
+      doc.body.appendChild(wrap); openCount++; doc.documentElement.classList.add('lz-dlg-open');
+      var form = wrap.querySelector('form'), okB = wrap.querySelector('[data-lz-ok]'), cB = wrap.querySelector('[data-lz-cancel]'), errEl = wrap.querySelector('.lz-dlg-err');
+      var typeIn = form.elements.__type;
+      function gate() { if (typeIn) okB.disabled = busy || typeIn.value.trim() !== String(o.typeToConfirm); }
+      if (typeIn) { typeIn.addEventListener('input', gate); gate(); }
+      function showErr(t, el) { errEl.textContent = t; errEl.hidden = false; if (el && el.focus) { el.setAttribute('aria-invalid', 'true'); el.focus(); } }
+      function close(val) {
+        if (done) return; done = true; openCount--; if (!openCount) doc.documentElement.classList.remove('lz-dlg-open');
+        wrap.classList.add('out'); setTimeout(function () { wrap.remove(); }, 160);
+        doc.removeEventListener('keydown', key, true);
+        if (opener && opener.focus && doc.contains(opener)) { try { opener.focus({ preventScroll: true }); } catch (e) {} }
+        resolve(val);
+      }
+      function setBusy(b) { busy = b; form.querySelectorAll('input,textarea,select,button').forEach(function (x) { x.disabled = b; }); okB.textContent = b ? (o.working || 'Working…') : (o.action || 'OK'); if (!b) gate(); wrap.classList.toggle('busy', b); }
+      function key(e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!busy && (o.cancel !== false || o.tell)) close(fields.length ? null : false); return; }
+        if (e.key === 'Tab') {
+          var f = [].filter.call(wrap.querySelectorAll('button,input,select,textarea,a[href]'), function (x) { return !x.disabled && x.offsetParent !== null; });
+          if (!f.length) return; var a = f[0], z = f[f.length - 1];
+          if (e.shiftKey && doc.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && doc.activeElement === z) { e.preventDefault(); a.focus(); }
+        }
+        if (e.key === 'Enter' && danger && doc.activeElement === cB) { e.preventDefault(); close(fields.length ? null : false); }
+      }
+      doc.addEventListener('keydown', key, true);
+      if (cB) cB.addEventListener('click', function () { if (!busy) close(fields.length ? null : false); });
+      wrap.addEventListener('mousedown', function (e) { if (e.target === wrap && !busy && !danger && o.cancel !== false) close(fields.length ? null : false); });
+      form.addEventListener('input', function (e) { if (e.target.getAttribute('aria-invalid')) e.target.removeAttribute('aria-invalid'); if (!errEl.hidden && !busy) errEl.hidden = true; });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault(); if (busy) return;
+        if (typeIn && typeIn.value.trim() !== String(o.typeToConfirm)) return showErr('Type ' + o.typeToConfirm + ' exactly to confirm.', typeIn);
+        var c = check(fields, form); if (c.error) return showErr(c.error, c.el);
+        var result = fields.length ? c.values : true;
+        if (!o.run) return close(result);
+        errEl.hidden = true; setBusy(true);
+        Promise.resolve().then(function () { return o.run(result); }).then(function (r) {
+          setBusy(false); close(fields.length ? result : true);
+          if (o.done) notify('ok', typeof o.done === 'function' ? o.done(r, result) : o.done, { app: o.app });
+          if (o.after) o.after(r, result);
+        }, function (err) { setBusy(false); showErr(friendly(err)); });
+      });
+      // focus: dangerous actions start on Cancel; forms on their first field; otherwise on the action
+      setTimeout(function () { var first = form.querySelector('.lz-field input,.lz-field textarea,.lz-field select');
+        (danger && !first ? cB : first || okB).focus(); }, 30);
+    });
+  }
+
+  function bind(app, ic) {
+    function ctx(o) { o = o || {}; if (o.app === undefined) o.app = app; if (o.icon === undefined) o.icon = ic; return o; }
+    return {
+      confirm: function (o) { return dialog(ctx(o)); },
+      ask: function (o) { return dialog(ctx(o)); },
+      tell: function (o) { o = ctx(typeof o === 'string' ? { title: o } : o); o.cancel = false; o.tell = true; o.action = o.action || 'Got it'; return dialog(o).then(function () {}); },
+      ok: function (t, o) { return notify('ok', t, ctx(o)); },
+      info: function (t, o) { return notify('info', t, ctx(o)); },
+      warn: function (t, o) { return notify('warn', t, ctx(o)); },
+      fail: function (err, o) { return notify('err', friendly(err), ctx(o)); },
+      friendly: friendly
+    };
+  }
+  LZ.ui = bind(null, null);
+  LZ.ui.for = bind;
+  LZ.ui.notify = notify;
+})();

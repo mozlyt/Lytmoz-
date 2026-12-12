@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/hq-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=51">
+<link rel="stylesheet" href="assets/app.css?v=52">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -363,6 +363,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=4"></script>
 <script src="assets/api.js?v=6"></script>
+<script src="assets/lz-ui.js?v=1"></script>
 <script src="assets/chat.js?v=3"></script>
 <script src="assets/studio.js?v=5"></script>
 <script src="assets/assistant.js?v=2"></script>
@@ -385,6 +386,12 @@
 <script>
 (function () {
   var sb = LZ.sb, check = LZ.check, esc = LZ.esc, money = LZ.money, when = LZ.when;
+  // Lytmoz dialogs and notifications (assets/lz-ui.js), one handle per area so each pop-up names where it comes from
+  var UIhq = LZ.ui.for('Lytmoz HQ', 'home'), UIbill = LZ.ui.for('Billing', 'billing'), UIorg = LZ.ui.for('Organization', 'org'),
+    UIweb = LZ.ui.for('Website', 'web'), UIfile = LZ.ui.for('Client files', 'files'), UIroom = LZ.ui.for('Organization Room', 'chat'),
+    UIwork = LZ.ui.for('Work', 'checklist'), UIqa = LZ.ui.for('Quality check', 'check-circle'), UImenu = LZ.ui.for('Top menu', 'menu'),
+    UIlead = LZ.ui.for('Leads', 'inbox'), UIsafe = LZ.ui.for('Chat safety', 'shield'), UIinv = LZ.ui.for('Invitations', 'user-plus'),
+    UIpos = LZ.ui.for('Position Catalogue', 'doc');
   var $ = function (id) { return document.getElementById(id); };
   var leadStatuses = [['new','New'],['contacted','Contacted'],['call_booked','Call booked'],['audit_sent','Audit sent'],['won','Won'],['lost','Lost']];
 
@@ -637,7 +644,7 @@
   document.addEventListener('click', function (e) {
     var o = e.target.closest('[data-open-file]'); if (!o) return;
     var w = window.open('', '_blank');
-    sb.storage.from('client-files').createSignedUrl(o.dataset.openFile, 300).then(check).then(function (r) { if (w) w.location = r.signedUrl; else location.href = r.signedUrl; }).catch(function (err) { if (w) w.close(); alert(err.message); });
+    sb.storage.from('client-files').createSignedUrl(o.dataset.openFile, 300).then(check).then(function (r) { if (w) w.location = r.signedUrl; else location.href = r.signedUrl; }).catch(function (err) { if (w) w.close(); UIfile.fail(err, { title: 'The file could not be opened' }); });
   });
   document.addEventListener('submit', function (e) {
     var f = e.target; if (f.id !== 'site-form') return;
@@ -708,8 +715,12 @@
   }
   document.addEventListener('click', function (e) {
     var ok = e.target.closest('[data-pay-ok]'), no = e.target.closest('[data-pay-no]');
-    if (ok && confirm('Confirm this payment? It counts toward the invoice, which turns Paid when the balance is cleared.')) sb.from('payments').update({ status: 'confirmed' }).eq('id', +ok.dataset.payOk).then(check).then(function () { loadPayments(); load(); }).catch(fail);
-    if (no && confirm('Mark as not received? The client will see "Not received" and can report it again.')) sb.from('payments').update({ status: 'rejected' }).eq('id', +no.dataset.payNo).then(check).then(function () { loadPayments(); load(); }).catch(fail);
+    if (ok) return void UIbill.confirm({ title: 'Confirm this payment?', body: 'Only confirm money you can see in the account.',
+      points: ['It counts toward the invoice.', 'The invoice turns Paid when the balance is cleared.', 'The client sees the payment as received.'], action: 'Confirm payment',
+      run: function () { return sb.from('payments').update({ status: 'confirmed' }).eq('id', +ok.dataset.payOk).then(check); }, done: 'Payment confirmed.', after: function () { loadPayments(); load(); } });
+    if (no) return void UIbill.confirm({ title: 'Mark this payment as not received?', danger: true,
+      points: ['The client sees "Not received" on the invoice.', 'They can check their transfer and report it again.', 'Nothing is taken off what they owe.'], action: 'Mark not received',
+      run: function () { return sb.from('payments').update({ status: 'rejected' }).eq('id', +no.dataset.payNo).then(check); }, done: 'Marked as not received.', after: function () { loadPayments(); load(); } });
   });
   document.addEventListener('submit', function (e) {
     var f = e.target; if (f.id !== 'payset-form') return;
@@ -779,14 +790,16 @@
   document.addEventListener('click', function (e) {
     var ed = e.target.closest('[data-sub-edit]'), bill = e.target.closest('[data-sub-bill]'), un = e.target.closest('[data-sub-unsched]');
     if (ed) return openSubEditor(subById(ed.dataset.subEdit));
-    if (un && confirm('Cancel the scheduled price change? The current price stays.')) return sb.from('subscriptions').update({ next_amount_cents: null, next_amount_from: null }).eq('id', +un.dataset.subUnsched).then(check).then(function () { load(); }).catch(fail);
+    if (un) { var xs = subById(un.dataset.subUnsched); return void UIbill.confirm({ title: 'Cancel the scheduled price change' + (xs ? ' for ' + xs.plan : '') + '?',
+      points: [xs ? 'The price stays at ' + money(xs.amount_cents, xs.currency) + ' per ' + per(xs) + '.' : 'The current price stays.', 'The client is billed as before.'], action: 'Cancel price change', cancel: 'Keep the change',
+      run: function () { return sb.from('subscriptions').update({ next_amount_cents: null, next_amount_from: null }).eq('id', +un.dataset.subUnsched).then(check); }, done: 'Price change cancelled.', after: function () { load(); } }); }
     if (bill) {
       var x = subById(bill.dataset.subBill), period = x.renews_on || new Date().toISOString().slice(0, 10);
-      if (!x.project_id) return alert('Link this subscription to a project first (Edit), so the invoice reaches the right client.');
+      if (!x.project_id) return void UIbill.tell({ title: 'Link a project first', body: 'This subscription has no project, so an invoice would not reach any client. Tap Edit, choose the client\'s project, then bill it.' });
       var price = x.next_amount_from && x.next_amount_from <= period ? x.next_amount_cents : x.amount_cents;
-      if (!confirm('Create an invoice for ' + x.plan + ': ' + money(price, x.currency) + ', due ' + dayFmt(period) + '?\n\nThe client sees it in Billing straight away, and the next renewal moves forward one ' + per(x) + '.')) return;
-      bill.disabled = true;
-      sb.rpc('bill_subscription', { sub: x.id }).then(check).then(function () { load(); }).catch(function (err) { bill.disabled = false; alert(err.message); });
+      return void UIbill.confirm({ title: 'Bill ' + x.plan + ' now?', body: 'An invoice of ' + money(price, x.currency) + ', due ' + dayFmt(period) + '.',
+        points: ['The client sees it in Billing straight away.', 'The next renewal moves forward one ' + per(x) + '.'], action: 'Create invoice',
+        run: function () { return sb.rpc('bill_subscription', { sub: x.id }).then(check); }, done: 'Invoice created for ' + x.plan + '.', after: function () { load(); } });
     }
   });
   document.addEventListener('submit', function (e) {
@@ -984,16 +997,17 @@
       return void siteSave().then(function () { siteBusy(false); if (w) w.location = url; else LZ.setMsg($('set-msg'), 'Allow pop-ups, or open lytmoz.com/?preview=1 in this browser.', 'err'); }).catch(function (err) { if (w) w.close(); siteFail(err); });
     }
     if (t.id === 'set-publish') {
-      if (!confirm('Publish these changes? The public website and client portal will show them straight away.')) return;
+      return void UIweb.confirm({ title: 'Publish your website changes?', points: ['lytmoz.com and the client portal show them straight away.', 'The current version is kept in the history, so you can go back.'], action: 'Publish now' }).then(function (yes) { if (!yes) return;
       siteBusy(true, 'Publishing…');
-      return void siteSave().then(function () { return sb.rpc('publish_site').then(check); }).then(function () { return loadSettings(); }).then(function () { siteBusy(false); LZ.setMsg($('set-msg'), 'Published. It is live now.', 'ok'); }).catch(siteFail);
+      return void siteSave().then(function () { return sb.rpc('publish_site').then(check); }).then(function () { return loadSettings(); }).then(function () { siteBusy(false); LZ.setMsg($('set-msg'), 'Published. It is live now.', 'ok'); UIweb.ok('Published. The website is live now.'); }).catch(siteFail); });
     }
     if (t.id === 'set-discard') {
-      if (!confirm('Discard your unpublished changes and go back to what is live?')) return;
-      return void sb.from('site_settings').update({ draft: null, draft_saved_at: null }).eq('id', 1).then(check).then(loadSettings).then(function () { LZ.setMsg($('set-msg'), 'Changes discarded.', 'ok'); }).catch(siteFail);
+      return void UIweb.confirm({ title: 'Discard your unpublished changes?', danger: true, irreversible: true, points: ['Your draft is thrown away.', 'The website stays exactly as it is live now.'], action: 'Discard changes', cancel: 'Keep editing',
+        run: function () { return sb.from('site_settings').update({ draft: null, draft_saved_at: null }).eq('id', 1).then(check); }, done: 'Changes discarded.', after: function () { loadSettings().then(function () { LZ.setMsg($('set-msg'), 'Changes discarded.', 'ok'); }); } });
     }
     var rs = t.closest('[data-site-restore]');
-    if (rs && confirm('Load this earlier version as your draft? It only goes live when you publish.')) {
+    if (rs) return void UIweb.confirm({ title: 'Load this earlier version?', points: ['It becomes your draft, replacing what you have not published.', 'Nothing changes on the live website until you publish.'], action: 'Load as draft' }).then(function (yes) { if (yes) restoreSite(rs); });
+    function restoreSite(rs) {
       sb.from('site_versions').select('content').eq('id', +rs.dataset.siteRestore).single().then(check).then(function (ver) { siteWork = siteMerge(siteDefaults, ver.content); return siteSave(); }).then(loadSettings).then(function () { LZ.setMsg($('set-msg'), 'Earlier version loaded as a draft. Preview it, then publish.', 'ok'); window.scrollTo(0, 0); }).catch(siteFail);
     }
   });
@@ -1113,7 +1127,7 @@
     }
     $('co-view').innerHTML = out;
   }
-  function coErr(f, err) { var m = f.querySelector('.msg'), b = f.querySelector('button[type=submit]'); if (b) b.disabled = false; if (m) LZ.setMsg(m, /departments_name/.test(err.message) ? 'A department with that name already exists.' : err.message, 'err'); else alert(err.message); }
+  function coErr(f, err) { var m = f.querySelector('.msg'), b = f.querySelector('button[type=submit]'); if (b) b.disabled = false; if (m) LZ.setMsg(m, /departments_name/.test(err.message) ? 'A department with that name already exists.' : err.message, 'err'); else UIorg.fail(err); }
   document.addEventListener('submit', function (e) {
     var f = e.target;
     if (f.id === 'co-staff-form') {
@@ -1133,7 +1147,7 @@
   });
   document.addEventListener('change', function (e) {
     var kd = e.target.dataset && e.target.dataset.coKind;
-    if (kd) { var pr = kd.split(':'); return void sb.from('department_members').update({ kind: e.target.value }).eq('department_id', +pr[0]).eq('profile_id', pr[1]).then(check).then(loadCompany).catch(function (err) { alert(err.message); loadCompany(); }); }
+    if (kd) { var pr = kd.split(':'); return void sb.from('department_members').update({ kind: e.target.value }).eq('department_id', +pr[0]).eq('profile_id', pr[1]).then(check).then(loadCompany).catch(function (err) { UIorg.fail(err, { title: 'Their role in the department was not changed' }); loadCompany(); }); }
     var k = e.target.dataset && e.target.dataset.coRule; if (!k || !coOwner()) return;
     var rules = Object.assign({}, co.rules); rules[k] = e.target.checked;
     sb.from('authority_settings').update({ rules: rules, updated_at: new Date().toISOString() }).eq('id', 1).then(check).then(function () { co.rules = rules; renderCompany(); LZ.setMsg($('co-rule-msg'), 'Saved.', 'ok'); }).catch(function (err) { renderCompany(); LZ.setMsg($('co-rule-msg'), err.message, 'err'); });
@@ -1146,10 +1160,17 @@
     if ((x = t.closest('[data-co-assign]'))) { co.editDept = +x.dataset.coAssign; coGo('departments'); var ed = $('dept-' + co.editDept); if (ed) ed.scrollIntoView({ block: 'start' }); return; }
     if ((x = t.closest('[data-co-open]'))) { coGo('departments'); var el = $('dept-' + x.dataset.coOpen); if (el) el.scrollIntoView({ block: 'start' }); return; }
     if ((x = t.closest('[data-co-edit]'))) { co.editDept = co.editDept === +x.dataset.coEdit ? null : +x.dataset.coEdit; renderCompany(); return; }
-    if ((x = t.closest('[data-co-del]')) && confirm('Delete this department? Its people stay at Lytmoz but lose this department.')) return void sb.from('departments').delete().eq('id', +x.dataset.coDel).then(check).then(function () { co.editDept = null; return loadCompany(); }).catch(function (err) { alert(err.message); });
-    if ((x = t.closest('[data-co-unmember]')) && confirm('Remove this person from the department?')) { var p = x.dataset.coUnmember.split(':'); return void sb.from('department_members').delete().eq('department_id', +p[0]).eq('profile_id', p[1]).then(check).then(loadCompany).catch(function (err) { alert(err.message); }); }
-    if ((x = t.closest('[data-co-unstaff]')) && confirm('Remove this person from Lytmoz? They lose HQ and their workspace at once, leave every position, department and team, and their open tasks are cancelled. Their account and history stay.')) return void sb.from('staff').delete().eq('profile_id', x.dataset.coUnstaff).then(check).then(loadCompany).catch(function (err) { alert(err.message); });
-    if ((x = t.closest('[data-co-title]'))) { var who = coP(x.dataset.coTitle), nt = prompt('Position for ' + who.name, who.title || ''); if (nt === null) return; return void sb.from('staff').update({ title: nt.trim().slice(0, 80) || null }).eq('profile_id', who.id).then(check).then(loadCompany).catch(function (err) { alert(err.message); }); }
+    if ((x = t.closest('[data-co-del]'))) { var dn = deptName(+x.dataset.coDel) || 'this department', did = +x.dataset.coDel; return void UIorg.confirm({ title: 'Delete the ' + dn + ' department?', danger: true, irreversible: true,
+      points: ['Its people stay at Lytmoz, but leave ' + dn + '.', 'Its teams, their rooms, the department\'s posts and its workspace are deleted.', 'Pending invitations to ' + dn + ' are cancelled.', 'Its positions stay, without a department.'], action: 'Delete department', typeToConfirm: dn,
+      run: function () { return sb.from('departments').delete().eq('id', did).then(check); }, done: dn + ' deleted.', after: function () { co.editDept = null; loadCompany(); } }); }
+    if ((x = t.closest('[data-co-unmember]'))) { var p = x.dataset.coUnmember.split(':'), dn2 = deptName(+p[0]) || 'the department', pn = coName(p[1]); return void UIorg.confirm({ title: 'Remove ' + pn + ' from ' + dn2 + '?',
+      points: [pn + ' stays at Lytmoz and keeps any other departments.'], action: 'Remove from ' + dn2,
+      run: function () { return sb.from('department_members').delete().eq('department_id', +p[0]).eq('profile_id', p[1]).then(check); }, done: pn + ' removed from ' + dn2 + '.', after: loadCompany }); }
+    if ((x = t.closest('[data-co-unstaff]'))) { var un2 = x.dataset.coUnstaff, nm2 = coName(un2); return void UIorg.confirm({ title: 'Remove ' + nm2 + ' from Lytmoz?', danger: true, points: ['They lose HQ and their workspace at once.', 'They leave every position, department and team.', 'Their open tasks are cancelled.', 'Their account and history stay, and you can invite them back.'], action: 'Remove ' + nm2,
+      run: function () { return sb.from('staff').delete().eq('profile_id', un2).then(check); }, done: nm2 + ' is no longer Lytmoz staff.', after: loadCompany }); }
+    if ((x = t.closest('[data-co-title]'))) { var who = coP(x.dataset.coTitle); return void UIorg.ask({ title: 'Job title for ' + who.name, body: 'Shown on the organization chart and in their workspace. Their permissions come from their positions, not this title.',
+      fields: [{ name: 'title', label: 'Job title', value: who.title || '', maxlength: 80, placeholder: 'e.g. Senior Accountant' }], action: 'Save title',
+      run: function (v) { return sb.from('staff').update({ title: v.title.slice(0, 80) || null }).eq('profile_id', who.id).then(check); }, done: 'Title saved.', after: loadCompany }); }
   });
 
   // Invitations: the only way into the Lytmoz organization
@@ -1411,10 +1432,12 @@
     if ((x = t.closest('[data-ws-go]'))) return wsGo(x.dataset.wsGo);
     if ((x = t.closest('[data-ws-dept]'))) { ws.dept = +x.dataset.wsDept; return renderWs(); }
     var inv = function (id) { return co.invites.filter(function (i) { return i.id === +id; })[0]; };
-    if ((x = t.closest('[data-inv-copy]'))) { var link = inviteLink(inv(x.dataset.invCopy)); return void (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { x.textContent = 'Copied'; setTimeout(function () { x.textContent = 'Copy link'; }, 1500); }).catch(function () { prompt('Copy this link', link); }); }
+    if ((x = t.closest('[data-inv-copy]'))) { var link = inviteLink(inv(x.dataset.invCopy)); return void (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { x.textContent = 'Copied'; setTimeout(function () { x.textContent = 'Copy link'; }, 1500); }).catch(function () { UIinv.tell({ title: 'Copy the invitation link', body: 'Your browser did not let HQ copy it. Press and hold the link below, then copy it.', fields: [{ name: 'link', label: 'Invitation link', value: link }] }); }); }
     if ((x = t.closest('[data-inv-show]'))) { co.shareInvite = +x.dataset.invShow; renderCompany(); var c = $('co-invite-form'); window.scrollTo(0, 0); return; }
-    if ((x = t.closest('[data-inv-resend]'))) return void sb.rpc('invite_resend', { inv: +x.dataset.invResend }).then(check).then(function () { co.shareInvite = +x.dataset.invResend; co.itab = 'pending'; return loadCompany(); }).catch(function (err) { alert(err.message); });
-    if ((x = t.closest('[data-inv-revoke]')) && confirm('Revoke this invitation? The link will stop working.')) return void sb.from('staff_invites').update({ status: 'revoked' }).eq('id', +x.dataset.invRevoke).then(check).then(function () { co.shareInvite = null; return loadCompany(); }).catch(function (err) { alert(err.message); });
+    if ((x = t.closest('[data-inv-resend]'))) return void sb.rpc('invite_resend', { inv: +x.dataset.invResend }).then(check).then(function () { co.shareInvite = +x.dataset.invResend; co.itab = 'pending'; UIinv.ok('A fresh link is ready. Share it again.'); return loadCompany(); }).catch(function (err) { UIinv.fail(err, { title: 'The invitation was not renewed' }); });
+    if ((x = t.closest('[data-inv-revoke]'))) { var iv = inv(x.dataset.invRevoke), ivn = iv && (iv.name || iv.email) ? (iv.name || iv.email) : 'this person'; return void UIinv.confirm({ title: 'Revoke the invitation for ' + ivn + '?', danger: true,
+      points: ['The link stops working at once.', 'You can send a new invitation later.'], action: 'Revoke invitation',
+      run: function () { return sb.from('staff_invites').update({ status: 'revoked' }).eq('id', +x.dataset.invRevoke).then(check); }, done: 'Invitation revoked.', after: function () { co.shareInvite = null; loadCompany(); } }); }
   });
   // Keep department messages fresh while the workspace is open, without disturbing someone who is typing.
   setInterval(function () {
@@ -1627,10 +1650,13 @@
     if (t.closest('[data-pc-back]')) { co.prof = null; if (coOwner()) renderCompany(); else renderWs(); window.scrollTo(0, 0); return; }
     if ((x = t.closest('[data-person]')) && !x.matches('form')) { co.prof = x.dataset.person; co.profData = null; if (co.tab !== 'people' && coOwner()) co.tab = 'people'; renderCompany(); if (!coOwner()) renderWs(); window.scrollTo(0, 0); return; }
     if ((x = t.closest('[data-pc-status]'))) {
-      var on = x.dataset.pcStatus === '1', who = dirP(co.prof), note = on ? '' : prompt('Suspend ' + who.name + '? They lose HQ and workspace access until you reactivate them. Reason (kept in their history):', '');
-      if (!on && note === null) return;
-      x.disabled = true;
-      sb.rpc('member_set_status', { person: co.prof, active: on, note_: note || null }).then(check).then(function () { co.profData = null; return loadCompany().then(function () { if (!coOwner()) renderWs(); }); }).catch(function (err) { x.disabled = false; alert(err.message); });
+      var on = x.dataset.pcStatus === '1', who = dirP(co.prof), pid = co.prof;
+      var afterSt = function () { co.profData = null; return loadCompany().then(function () { if (!coOwner()) renderWs(); }); };
+      if (on) return void UIorg.confirm({ title: 'Reactivate ' + who.name + '?', points: ['They can use HQ and their workspace again.'], action: 'Reactivate',
+        run: function () { return sb.rpc('member_set_status', { person: pid, active: true, note_: null }).then(check); }, done: who.name + ' is active again.', after: afterSt });
+      return void UIorg.ask({ title: 'Suspend ' + who.name + '?', danger: true, body: 'They lose HQ and workspace access until you reactivate them.',
+        fields: [{ name: 'why', label: 'Reason (kept in their history)', type: 'textarea', maxlength: 500, placeholder: 'e.g. On leave pending review' }], action: 'Suspend ' + who.name,
+        run: function (v) { return sb.rpc('member_set_status', { person: pid, active: false, note_: v.why || null }).then(check); }, done: who.name + ' is suspended.', after: afterSt });
     }
   });
   document.addEventListener('submit', function (e) {
@@ -1755,20 +1781,26 @@
   document.addEventListener('click', function (e) {
     var t = e.target, x;
     if ((x = t.closest('[data-cat-open]'))) { cat.open = cat.open === +x.dataset.catOpen ? null : +x.dataset.catOpen; renderCompany(); var r = document.querySelector('[data-cat-open="' + x.dataset.catOpen + '"]'); if (r && cat.open) r.scrollIntoView({ block: 'nearest' }); return; }
-    if ((x = t.closest('[data-ovr-del]'))) return void sb.from('permission_grants').delete().eq('id', +x.dataset.ovrDel).then(check).then(loadStruct).catch(function (err) { alert(err.message); });
-    if ((x = t.closest('[data-ireq-ok]'))) { x.disabled = true; return void sb.rpc('decide_invite_request', { req: +x.dataset.ireqOk, approve: true }).then(check).then(function (r) { co.shareInvite = r.invite_id; refreshInvReqN(); return loadCompany(); }).catch(function (err) { x.disabled = false; alert(err.message); }); }
-    if ((x = t.closest('[data-ireq-no]'))) { var why = prompt('Decline this request? You can add a short reason for the person who asked.', ''); if (why === null) return; return void sb.rpc('decide_invite_request', { req: +x.dataset.ireqNo, approve: false, note_: why }).then(check).then(function () { refreshInvReqN(); return loadCompany(); }).catch(function (err) { alert(err.message); }); }
-    if ((x = t.closest('[data-ireq-wd]')) && confirm('Withdraw this request?')) return void sb.rpc('withdraw_invite_request', { req: +x.dataset.ireqWd }).then(check).then(loadCompany).catch(function (err) { alert(err.message); });
+    if ((x = t.closest('[data-ovr-del]'))) return void UIpos.confirm({ title: 'Remove this extra permission?', points: ['The person goes back to what their positions allow.', 'The change is recorded in the activity log.'], action: 'Remove permission',
+      run: function () { return sb.from('permission_grants').delete().eq('id', +x.dataset.ovrDel).then(check); }, done: 'Permission removed.', after: loadStruct });
+    if ((x = t.closest('[data-ireq-ok]'))) { x.disabled = true; return void sb.rpc('decide_invite_request', { req: +x.dataset.ireqOk, approve: true }).then(check).then(function (r) { co.shareInvite = r.invite_id; refreshInvReqN(); UIinv.ok('Approved. Share the invitation link with them.'); return loadCompany(); }).catch(function (err) { x.disabled = false; UIinv.fail(err, { title: 'The request was not approved' }); }); }
+    if ((x = t.closest('[data-ireq-no]'))) { var rq = +x.dataset.ireqNo; return void UIinv.ask({ title: 'Decline this invitation request?', body: 'Nobody is invited. The person who asked sees your answer.',
+      fields: [{ name: 'why', label: 'Reason for the person who asked', type: 'textarea', maxlength: 300, placeholder: 'e.g. We are not hiring for this role now' }], action: 'Decline request',
+      run: function (v) { return sb.rpc('decide_invite_request', { req: rq, approve: false, note_: v.why }).then(check); }, done: 'Request declined.', after: function () { refreshInvReqN(); loadCompany(); } }); }
+    if ((x = t.closest('[data-ireq-wd]'))) return void UIinv.confirm({ title: 'Withdraw your invitation request?', points: ['The owner no longer sees it.', 'You can ask again later.'], action: 'Withdraw request', cancel: 'Keep it',
+      run: function () { return sb.rpc('withdraw_invite_request', { req: +x.dataset.ireqWd }).then(check); }, done: 'Request withdrawn.', after: loadCompany });
     if ((x = t.closest('[data-wss]'))) { wsData.sup = x.dataset.wss; return wsBlock('support'); }
     if ((x = t.closest('[data-wss-open]'))) { wsData.sup = x.dataset.wssOpen; return wsGo('b:support'); }
     if (t.closest('[data-ws-chart]')) { var cb = document.querySelector('.hq-nav .nav-i[data-tab="company"][data-co-tab="chart"]'); if (cb) cb.click(); return; }
     if (t.closest('[data-wss-back]')) { wsData.sup = null; return wsBlock('support'); }
-    if ((x = t.closest('[data-wsp-ok]')) && confirm('Confirm this payment? It counts toward the invoice.')) return void sb.from('payments').update({ status: 'confirmed' }).eq('id', +x.dataset.wspOk).then(check).then(function () { wsBlock('finance'); }).catch(function (err) { alert(err.message); });
-    if ((x = t.closest('[data-wsp-no]')) && confirm('Mark as not received? The client will see "Not received".')) return void sb.from('payments').update({ status: 'rejected' }).eq('id', +x.dataset.wspNo).then(check).then(function () { wsBlock('finance'); }).catch(function (err) { alert(err.message); });
+    if ((x = t.closest('[data-wsp-ok]'))) return void UIbill.confirm({ title: 'Confirm this payment?', body: 'Only confirm money you can see in the account.', points: ['It counts toward the invoice.', 'The client sees the payment as received.'], action: 'Confirm payment',
+      run: function () { return sb.from('payments').update({ status: 'confirmed' }).eq('id', +x.dataset.wspOk).then(check); }, done: 'Payment confirmed.', after: function () { wsBlock('finance'); } });
+    if ((x = t.closest('[data-wsp-no]'))) return void UIbill.confirm({ title: 'Mark this payment as not received?', danger: true, points: ['The client sees "Not received" on the invoice.', 'They can check their transfer and report it again.'], action: 'Mark not received',
+      run: function () { return sb.from('payments').update({ status: 'rejected' }).eq('id', +x.dataset.wspNo).then(check); }, done: 'Marked as not received.', after: function () { wsBlock('finance'); } });
   });
   document.addEventListener('change', function (e) {
     var t = e.target;
-    if (t.dataset && t.dataset.wsl) sb.from('leads').update({ status: t.value }).eq('id', +t.dataset.wsl).then(check).catch(function (err) { alert(err.message); });
+    if (t.dataset && t.dataset.wsl) sb.from('leads').update({ status: t.value }).eq('id', +t.dataset.wsl).then(check).then(function () { UIlead.ok('Lead updated.'); }).catch(function (err) { UIlead.fail(err, { title: 'The lead was not updated' }); });
   });
 
   // ===== Individual workspace home (same arrangement for everyone, filled by their position) =====
@@ -1989,7 +2021,7 @@
       (c.review ? '<button type="button" class="btn small" data-ws-go="team" style="align-self:flex-start">' + c.review + ' to review from your team</button>' : '');
   }
   function wkAfter(f, p) {
-    return p.then(check).then(loadStaffWork).catch(function (err) { if (f) { var b = f.querySelector('button[type=submit]'); if (b) b.disabled = false; var m = f.querySelector('.msg'); if (m) LZ.setMsg(m, err.message, 'err'); } else alert(err.message); });
+    return p.then(check).then(loadStaffWork).catch(function (err) { if (f) { var b = f.querySelector('button[type=submit]'); if (b) b.disabled = false; var m = f.querySelector('.msg'); if (m) LZ.setMsg(m, err.message, 'err'); } else UIwork.fail(err); });
   }
   document.addEventListener('submit', function (e) {
     var f = e.target, x;
@@ -2016,10 +2048,10 @@
     if ((x = t.closest('[data-wk-goto]'))) { wk.tab = x.dataset.wkGoto; wk.open = x.dataset.wkId ? +x.dataset.wkId : null; return wsGo('work'); }
     if ((x = t.closest('[data-wk-act]'))) {
       var a = x.dataset.wkAct;
-      if (a === 'approve' && !confirm('Approve this work? It is marked complete.')) return;
-      if (a === 'cancel' && !confirm('Cancel this task? The person is told it is no longer needed.')) return;
-      x.disabled = true;
-      return void wkAfter(null, sb.rpc('work_act', { item: +x.dataset.id, act: a }).then(function (r) { if (!r.error && a === 'start') wk.tab = 'doing'; if (!r.error && a === 'approve') wk.ttab = 'done'; return r; }));
+      var go = function () { x.disabled = true; return void wkAfter(null, sb.rpc('work_act', { item: +x.dataset.id, act: a }).then(function (r) { if (!r.error && a === 'start') wk.tab = 'doing'; if (!r.error && a === 'approve') wk.ttab = 'done'; if (!r.error && (a === 'approve' || a === 'cancel')) UIwork.ok(a === 'approve' ? 'Work approved and marked complete.' : 'Task cancelled.'); return r; })); };
+      if (a === 'approve') return void UIwork.confirm({ title: 'Approve this work?', points: ['It is marked complete.'], action: 'Approve work' }).then(function (y) { if (y) go(); });
+      if (a === 'cancel') return void UIwork.confirm({ title: 'Cancel this task?', danger: true, points: ['The person is told it is no longer needed.'], action: 'Cancel task', cancel: 'Keep the task' }).then(function (y) { if (y) go(); });
+      return go();
     }
   });
 
@@ -2254,9 +2286,15 @@
   document.addEventListener('change', function (e) { var t = e.target; if (t.name === 'news' && t.form && t.form.id === 'room-form' && t.form.title) t.form.title.hidden = !t.checked; });
   document.addEventListener('click', function (e) {
     var t = e.target, x;
-    if ((x = t.closest('[data-room-mode]'))) { var m = x.dataset.roomMode; return void sb.from('org_settings').update({ room_mode: m, updated_at: new Date().toISOString() }).eq('id', 1).then(check).then(function () { room.mode = m; if (os) os.room_mode = m; roomPaint(); if (setStack[setStack.length - 1] === 'ocomm') setRender(); }).catch(function (err) { alert(err.message); }); }
-    if ((x = t.closest('[data-room-act]'))) { var a = x.dataset.roomAct; if (a === 'remove' && !confirm('Remove this post? Nobody will see it any more.')) return; x.disabled = true; return void sb.rpc('org_moderate', { post: +x.dataset.id, act: a }).then(check).then(roomLoad).catch(function (err) { alert(err.message); }); }
-    if ((x = t.closest('[data-room-mute]'))) { var on = x.dataset.on === '1'; if (on && !confirm('Stop ' + roomName(x.dataset.roomMute) + ' from posting in the Organization Room? They can still read it.')) return; return void sb.rpc('org_mute', { person: x.dataset.roomMute, on_: on }).then(check).then(function () { roomLoad(); if (setStack[setStack.length - 1] === 'ocomm') setRender(); }).catch(function (err) { alert(err.message); }); }
+    if ((x = t.closest('[data-room-mode]'))) { var m = x.dataset.roomMode; return void sb.from('org_settings').update({ room_mode: m, updated_at: new Date().toISOString() }).eq('id', 1).then(check).then(function () { room.mode = m; if (os) os.room_mode = m; roomPaint(); if (setStack[setStack.length - 1] === 'ocomm') setRender(); UIroom.ok('Room setting saved.'); }).catch(function (err) { UIroom.fail(err, { title: 'The room setting was not changed' }); }); }
+    if ((x = t.closest('[data-room-act]'))) { var a = x.dataset.roomAct, rx = x, rgo = function () { rx.disabled = true; return sb.rpc('org_moderate', { post: +rx.dataset.id, act: a }).then(check).then(roomLoad).catch(function (err) { rx.disabled = false; UIroom.fail(err); }); };
+      if (a === 'remove') return void UIroom.confirm({ title: 'Remove this post?', danger: true, points: ['Nobody in the room sees it any more.'], action: 'Remove post',
+        run: function () { return sb.rpc('org_moderate', { post: +rx.dataset.id, act: a }).then(check); }, done: 'Post removed.', after: roomLoad });
+      return void rgo(); }
+    if ((x = t.closest('[data-room-mute]'))) { var on = x.dataset.on === '1', mp = x.dataset.roomMute, mn = roomName(mp), mafter = function () { roomLoad(); if (setStack[setStack.length - 1] === 'ocomm') setRender(); },
+        mrun = function () { return sb.rpc('org_mute', { person: mp, on_: on }).then(check); };
+      if (on) return void UIroom.confirm({ title: 'Stop ' + mn + ' posting in the Organization Room?', danger: true, points: [mn + ' can still read the room.', 'You can let them post again at any time.'], action: 'Stop posting', run: mrun, done: mn + ' can no longer post.', after: mafter });
+      return void mrun().then(function () { UIroom.ok(mn + ' can post again.'); mafter(); }).catch(function (err) { UIroom.fail(err); }); }
     if ((x = t.closest('[data-room-dept]'))) { room.dept = +x.dataset.roomDept; return renderCompany(); }
   });
 
@@ -2388,17 +2426,18 @@
   document.addEventListener('submit', function (e) {
     var f = e.target, x;
     if (f.id === 'team-post-form') { e.preventDefault(); var text = f.text.value.trim(); if (!text || !room.team) return; f.querySelector('button').disabled = true; return void sb.from('team_room_posts').insert({ team_id: room.team, author: co.me.id, text: text }).then(check).then(roomLoad).catch(function (err) { coErr(f, err); }); }
-    if ((x = f.dataset.repClose)) { e.preventDefault(); return void sb.rpc('chat_report_close', { r: +x, note_: f.note.value.trim() || null }).then(check).then(repLoad).catch(function (err) { alert(err.message); }); }
-    if (f.id === 'dm-stop') { e.preventDefault(); return void sb.rpc('dm_mute', { person: f.who.value, on_: true }).then(check).then(function () { dmMutesLoad().then(setRender); }).catch(function (err) { alert(err.message); }); }
+    if ((x = f.dataset.repClose)) { e.preventDefault(); return void sb.rpc('chat_report_close', { r: +x, note_: f.note.value.trim() || null }).then(check).then(function () { UIsafe.ok('Report closed.'); return repLoad(); }).catch(function (err) { UIsafe.fail(err, { title: 'The report was not closed' }); }); }
+    if (f.id === 'dm-stop') { e.preventDefault(); var dmw = f.who.value, dmn = roomName(dmw); return void UIsafe.confirm({ title: 'Stop ' + dmn + ' sending direct messages?', danger: true, points: ['You can allow them again here at any time.'], action: 'Stop direct messages',
+      run: function () { return sb.rpc('dm_mute', { person: dmw, on_: true }).then(check); }, done: dmn + ' can no longer send direct messages.', after: function () { dmMutesLoad().then(setRender); } }); }
   });
   document.addEventListener('click', function (e) {
     var t = e.target, x;
     if ((x = t.closest('[data-team-tab]'))) { room.team = +x.dataset.teamTab; return coOwner() ? renderCompany() : renderWs(); }
-    if ((x = t.closest('[data-rep-open]'))) { var id = +x.dataset.repOpen; rep.open = rep.open === id ? null : id; rep.msgs = []; renderCompany(); if (rep.open) { var r = rep.list.filter(function (y) { return y.id === id; })[0]; sb.from('chat_messages').select('*').eq('thread_id', r.thread_id).order('id').limit(1000).then(check).then(function (ms) { rep.msgs = ms; renderCompany(); }).catch(function (err) { alert(err.message); }); } return; }
+    if ((x = t.closest('[data-rep-open]'))) { var id = +x.dataset.repOpen; rep.open = rep.open === id ? null : id; rep.msgs = []; renderCompany(); if (rep.open) { var r = rep.list.filter(function (y) { return y.id === id; })[0]; sb.from('chat_messages').select('*').eq('thread_id', r.thread_id).order('id').limit(1000).then(check).then(function (ms) { rep.msgs = ms; renderCompany(); }).catch(function (err) { UIsafe.fail(err, { title: 'The reported chat could not be opened' }); }); } return; }
     if ((x = t.closest('[data-rec-f]'))) { recs.filter = x.dataset.recF; return setRender(); }
     if ((x = t.closest('[data-ws-dm]'))) { var who = x.dataset.wsDm; wsGo('chat'); if (wsChat) wsChat.openWith(who); return; }
-    if ((x = t.closest('[data-dm-allow]'))) return void sb.rpc('dm_mute', { person: x.dataset.dmAllow, on_: false }).then(check).then(function () { dmMutesLoad().then(setRender); }).catch(function (err) { alert(err.message); });
-    if ((x = t.closest('[data-staff-dm]'))) { var on = x.dataset.staffDm === '1'; return void sb.from('org_settings').update({ staff_dm: on, updated_at: new Date().toISOString() }).eq('id', 1).then(check).then(function () { if (os) os.staff_dm = on; setRender(); }).catch(function (err) { alert(err.message); }); }
+    if ((x = t.closest('[data-dm-allow]'))) { var dma = x.dataset.dmAllow; return void sb.rpc('dm_mute', { person: dma, on_: false }).then(check).then(function () { UIsafe.ok(roomName(dma) + ' can send direct messages again.'); dmMutesLoad().then(setRender); }).catch(function (err) { UIsafe.fail(err); }); }
+    if ((x = t.closest('[data-staff-dm]'))) { var on = x.dataset.staffDm === '1'; return void sb.from('org_settings').update({ staff_dm: on, updated_at: new Date().toISOString() }).eq('id', 1).then(check).then(function () { if (os) os.staff_dm = on; setRender(); UIsafe.ok(on ? 'Staff can message each other directly.' : 'Direct messages between staff are off.'); }).catch(function (err) { UIsafe.fail(err, { title: 'The setting was not changed' }); }); }
   });
   var dmMutes = null;
   function dmMutesLoad() { return sb.from('dm_mutes').select('profile_id').then(check).then(function (r) { dmMutes = r.map(function (x) { return x.profile_id; }); }); }
@@ -2457,7 +2496,9 @@
     var f = e.target; if (!f.dataset.qaForm) return; e.preventDefault();
     var pass = e.submitter ? e.submitter.value === '1' : true, note = f.note.value.trim(), checks = {}; QA_CHECKS.forEach(function (c) { checks[c[0]] = f[c[0]].checked; });
     if (!pass && !note) return LZ.setMsg(f.querySelector('.msg'), 'Say what needs more work.', 'err');
-    if (pass && QA_CHECKS.some(function (c) { return !checks[c[0]]; }) && !confirm('Not every check is ticked. Mark this project as Delivered anyway?')) return;
+    var missing = QA_CHECKS.filter(function (c) { return !checks[c[0]]; }).map(function (c) { return c[1] || c[0]; });
+    if (pass && missing.length && !f.dataset.qaAnyway) return void UIqa.confirm({ title: 'Deliver with checks not ticked?', danger: true, body: 'These checks are not ticked:', points: missing.map(String),
+      action: 'Mark Delivered anyway', cancel: 'Go back to the checks' }).then(function (y) { if (!y) return; f.dataset.qaAnyway = '1'; if (f.requestSubmit) f.requestSubmit(e.submitter); else f.dispatchEvent(new Event('submit', { cancelable: true })); delete f.dataset.qaAnyway; });
     f.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
     var pid = +f.dataset.qaForm;
     sb.from('delivery_reviews').insert({ project_id: pid, reviewer: co.me.id, checks: checks, passed: pass, note: note || null }).then(check)
@@ -2515,11 +2556,11 @@
   document.addEventListener('submit', function (e) {
     var f = e.target; if (f.id !== 'bx-form') return; e.preventDefault();
     var i = bx.inv.filter(function (x) { return x.id === +f.inv.value; })[0], cents = Math.round(parseFloat(f.amount.value) * 100);
-    if (!confirm('Record a ' + ADJ[f.kind.value].toLowerCase() + ' of ' + money(cents, i.currency) + '? This cannot be undone from HQ.')) return;
-    f.querySelector('button[type=submit]').disabled = true;
-    sb.rpc('billing_adjust', { inv: i.id, kind_: f.kind.value, amount_: cents, reason_: f.reason.value.trim() }).then(check)
-      .then(function () { bx.loaded = false; bx.pick = null; renderBilling(); load(); })
-      .catch(function (err) { f.querySelector('button[type=submit]').disabled = false; LZ.setMsg(f.querySelector('.msg'), err.message, 'err'); });
+    var adjK = ADJ[f.kind.value], adjR = f.reason.value.trim(), adjKind = f.kind.value;
+    UIbill.confirm({ title: 'Record a ' + adjK.toLowerCase() + ' of ' + money(cents, i.currency) + '?', danger: true, irreversible: true,
+      points: ['It changes what the client owes on the invoice' + (i.description ? ' "' + i.description + '"' : '') + '.', 'The client sees it on the invoice.', 'Reason recorded: ' + (adjR || 'none')], action: 'Record ' + adjK.toLowerCase(),
+      run: function () { return sb.rpc('billing_adjust', { inv: i.id, kind_: adjKind, amount_: cents, reason_: adjR }).then(check); }, done: adjK + ' recorded.',
+      after: function () { bx.loaded = false; bx.pick = null; renderBilling(); load(); } });
   });
 
   // ===== Owner HQ layout: sidebar, top bar, dashboard, reports, help, governance pages =====
@@ -3258,9 +3299,9 @@
     if ((x = t.closest('[data-midel]'))) { d = menuIdx(x.dataset.midel); menuDraft[d[0]].items.splice(d[1], 1); return renderMenuEditor(); }
     if ((x = t.closest('[data-madd]'))) { d = +x.dataset.madd; var k = document.querySelector('[data-madd-sel="' + d + '"]').value; menuDraft[d].items.push([k, PUB[k][0], PUB[k][1], false]); return renderMenuEditor(); }
     if (t.id === 'menu-cancel') { menuDraft = null; return renderMenuEditor(); }
-    if (t.id === 'menu-reset') { if (!confirm('Go back to the standard top menu? Your changes to names and order are removed when you save.')) return; menuDraft = JSON.parse(JSON.stringify(NAV.bar.map(function (b) { return { id: b.id, icon: b.icon, label: b.label, items: b.items.map(function (i) { return [i[0], i[1], i[2], false]; }) }; }))); return renderMenuEditor(); }
+    if (t.id === 'menu-reset') return void UImenu.confirm({ title: 'Go back to the standard top menu?', points: ['Your names and order are replaced in this draft.', 'Nothing changes for anyone until you save.'], action: 'Use the standard menu' }).then(function (y) { if (!y) return; menuDraft = JSON.parse(JSON.stringify(NAV.bar.map(function (b) { return { id: b.id, icon: b.icon, label: b.label, items: b.items.map(function (i) { return [i[0], i[1], i[2], false]; }) }; }))); renderMenuEditor(); });
     if (t.id === 'menu-save') {
-      if (!menuDraft.some(function (b) { return !b.hidden && b.items.some(function (i) { return i[0] === 'menu' && !i[3]; }); }) && !confirm('Edit top menu is hidden from the top bar. You can still reach it from Settings in the left menu. Save anyway?')) return;
+      if (!menuDraft.some(function (b) { return !b.hidden && b.items.some(function (i) { return i[0] === 'menu' && !i[3]; }); }) && !t.dataset.anyway) return void UImenu.confirm({ title: 'Hide "Edit top menu" from the top bar?', body: 'You will still find it under Settings in the left menu.', action: 'Save anyway', cancel: 'Keep it visible' }).then(function (y) { if (y) { t.dataset.anyway = '1'; t.click(); delete t.dataset.anyway; } });
       var clean = menuDraft.map(function (b) { return { id: b.id, icon: b.icon, label: b.label.trim() || 'Menu', hidden: !!b.hidden, items: b.items.map(function (i) { return [i[0], i[2].trim() || PUB[i[0]][1], !!i[3]]; }) }; });
       t.disabled = true;
       sb.from('hq_settings').update({ menu: clean, updated_at: new Date().toISOString() }).eq('id', 1).then(check).then(function () {
@@ -3398,7 +3439,7 @@
     }
     $('co-view').innerHTML = out;
   }
-  function stErr(f, err) { var m = f && f.querySelector('.msg'), b = f && f.querySelector('button[type=submit]'); if (b) b.disabled = false; var t = /teams_department_id_name/.test(err.message) ? 'That department already has a team with this name.' : err.message; if (m) LZ.setMsg(m, t, 'err'); else alert(t); }
+  function stErr(f, err) { var m = f && f.querySelector('.msg'), b = f && f.querySelector('button[type=submit]'); if (b) b.disabled = false; var t = /teams_department_id_name/.test(err.message) ? 'That department already has a team with this name.' : err.message; if (m) LZ.setMsg(m, t, 'err'); else UIorg.fail(t); }
   document.addEventListener('submit', function (e) {
     var f = e.target, x;
     if (f.dataset.posNew) {
@@ -3427,18 +3468,23 @@
   document.addEventListener('click', function (e) {
     var t = e.target, x;
     if ((x = t.closest('[data-duty-edit]'))) { st.editDuty = +x.dataset.dutyEdit || null; renderCompany(); return; }
-    if ((x = t.closest('[data-duty-std]'))) { var p = st.pos.filter(function (q) { return q.id === +x.dataset.dutyStd; })[0]; return void sb.from('positions').update({ responsibilities: DUTIES[dutyKey(p.title)].join('\n') }).eq('id', p.id).then(check).then(loadStruct).catch(function (err) { alert(err.message); }); }
-    if (t.closest('[data-pos-ceo]')) return void sb.from('positions').insert({ title: 'CEO', level: 2, responsibilities: DUTIES.CEO.join('\n') }).then(check).then(loadStruct).catch(function (err) { alert(err.message); });
-    if ((x = t.closest('[data-pos-del]')) && confirm('Remove this position? The people holding it stay at Lytmoz.')) return void sb.from('positions').delete().eq('id', +x.dataset.posDel).then(check).then(loadStruct).catch(function (err) { alert(err.message); });
+    if ((x = t.closest('[data-duty-std]'))) { var p = st.pos.filter(function (q) { return q.id === +x.dataset.dutyStd; })[0]; return void sb.from('positions').update({ responsibilities: DUTIES[dutyKey(p.title)].join('\n') }).eq('id', p.id).then(check).then(function () { UIpos.ok('Standard duties restored for ' + p.title + '.'); return loadStruct(); }).catch(function (err) { UIpos.fail(err); }); }
+    if (t.closest('[data-pos-ceo]')) return void sb.from('positions').insert({ title: 'CEO', level: 2, responsibilities: DUTIES.CEO.join('\n') }).then(check).then(function () { UIpos.ok('CEO position added.'); return loadStruct(); }).catch(function (err) { UIpos.fail(err, { title: 'The CEO position was not added' }); });
+    if ((x = t.closest('[data-pos-del]'))) { var pd = st.pos.filter(function (q) { return q.id === +x.dataset.posDel; })[0], pt = pd ? pd.title : 'this position', pdi = +x.dataset.posDel; return void UIpos.confirm({ title: 'Remove the ' + pt + ' position?', danger: true,
+      points: ['The people holding it stay at Lytmoz, but no longer hold ' + pt + '.', 'Permissions given through ' + pt + ' end.'], action: 'Remove position',
+      run: function () { return sb.from('positions').delete().eq('id', pdi).then(check); }, done: pt + ' removed.', after: loadStruct }); }
     if ((x = t.closest('[data-asg-del]'))) { st.asgAsk = +x.dataset.asgDel; return renderCompany(); }
     if (t.closest('[data-asg-keep]')) { st.asgAsk = null; return renderCompany(); }
     if ((x = t.closest('[data-asg-only]'))) { // ends the appointment (kept in history) through the same validated path as the profile
       var ag = (st.asg || []).filter(function (a) { return a.id === +x.dataset.asgOnly; })[0]; if (!ag) return;
       x.disabled = true;
-      return void sb.rpc('member_change', { person: ag.profile_id, kind_: 'remove', pos: ag.position_id }).then(check).then(function () { st.asgAsk = null; co.profData = null; return Promise.all([loadCompany(), loadStruct()]); }).catch(function (err) { x.disabled = false; alert(err.message); }); }
-    if ((x = t.closest('[data-asg-leave]')) && confirm('Remove ' + coName(x.dataset.asgLeave) + ' from Lytmoz? They lose HQ and their workspace at once, leave every position, department and team, and their open tasks are cancelled. Their account and history stay.')) { x.disabled = true; return void sb.from('staff').delete().eq('profile_id', x.dataset.asgLeave).then(check).then(function () { st.asgAsk = null; return Promise.all([loadCompany(), loadStruct()]); }).catch(function (err) { alert(err.message); }); }
-    if ((x = t.closest('[data-team-del]')) && confirm('Delete this team? Its people stay in their department.')) return void sb.from('teams').delete().eq('id', +x.dataset.teamDel).then(check).then(loadStruct).catch(function (err) { alert(err.message); });
-    if ((x = t.closest('[data-tm-del]'))) { var pr = x.dataset.tmDel.split(':'); return void sb.from('team_members').delete().eq('team_id', +pr[0]).eq('profile_id', pr[1]).then(check).then(loadStruct).catch(function (err) { alert(err.message); }); }
+      return void sb.rpc('member_change', { person: ag.profile_id, kind_: 'remove', pos: ag.position_id }).then(check).then(function () { st.asgAsk = null; co.profData = null; UIorg.ok('Appointment ended. It stays in their history.'); return Promise.all([loadCompany(), loadStruct()]); }).catch(function (err) { x.disabled = false; UIorg.fail(err, { title: 'The appointment was not ended' }); }); }
+    if ((x = t.closest('[data-asg-leave]'))) { var al = x.dataset.asgLeave, aln = coName(al); return void UIorg.confirm({ title: 'Remove ' + aln + ' from Lytmoz?', danger: true, points: ['They lose HQ and their workspace at once.', 'They leave every position, department and team.', 'Their open tasks are cancelled.', 'Their account and history stay, and you can invite them back.'], action: 'Remove ' + aln,
+      run: function () { return sb.from('staff').delete().eq('profile_id', al).then(check); }, done: aln + ' is no longer Lytmoz staff.', after: function () { st.asgAsk = null; Promise.all([loadCompany(), loadStruct()]); } }); }
+    if ((x = t.closest('[data-team-del]'))) { var tdi = +x.dataset.teamDel, td = (st.teams || []).filter(function (q) { return q.id === tdi; })[0], tn = td ? td.name : 'this team'; return void UIorg.confirm({ title: 'Delete the team ' + tn + '?', danger: true, irreversible: true,
+      points: ['Its people stay in their department.', 'The team room and its posts are deleted.'], action: 'Delete team',
+      run: function () { return sb.from('teams').delete().eq('id', tdi).then(check); }, done: tn + ' deleted.', after: loadStruct }); }
+    if ((x = t.closest('[data-tm-del]'))) { var pr = x.dataset.tmDel.split(':'); return void sb.from('team_members').delete().eq('team_id', +pr[0]).eq('profile_id', pr[1]).then(check).then(function () { UIorg.ok(coName(pr[1]) + ' left the team.'); return loadStruct(); }).catch(function (err) { UIorg.fail(err, { title: 'They were not removed from the team' }); }); }
   });
 
   function flash(form, text) { var b = form.querySelector('button'); var o = b.textContent; b.textContent = text; setTimeout(function () { b.textContent = o; }, 2200); }
@@ -3504,8 +3550,8 @@
     LZ.fn(d).then(function () { return signIn(d.email.trim(), d.password); })
       .catch(function (err) { LZ.setMsg($('setup-msg'), err.message, 'err'); });
   });
-  $('logout').addEventListener('click', function () { LZ.signOut().then(showLogin, function (err) { alert(err.message); }); });
-  $('mfa-out').addEventListener('click', function () { LZ.signOut().then(function () { location.reload(); }, function (err) { alert(err.message); }); });
+  $('logout').addEventListener('click', function () { LZ.signOut().then(showLogin, function (err) { UIhq.fail(err, { title: 'You were not signed out' }); }); });
+  $('mfa-out').addEventListener('click', function () { LZ.signOut().then(function () { location.reload(); }, function (err) { UIhq.fail(err, { title: 'You were not signed out' }); }); });
 
   LZ.me().then(function (p) { if (recovering) return showNewPw(); return orgRole(p).then(function (role) { if (!role || role === 'suspended') return showLogin(); return (window.LZOwner ? LZOwner.gate() : Promise.resolve()).then(function () { showApp(p, role); }); }); }).catch(function () { recovering ? showNewPw() : showLogin(); });
 })();

@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/icon-180.png?v=3">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=28">
+<link rel="stylesheet" href="assets/app.css?v=29">
 <style>.bub{max-width:82%;padding:12px 15px;border-radius:16px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word}.bub.me{align-self:flex-end;background:#2A2017;border:1px solid #4A3626}.bub.them{align-self:flex-start;background:#1E1B18;border:1px solid var(--line2)}.bub small{display:block;color:var(--muted);font-size:11px;margin-top:6px}</style>
 <link rel="manifest" href="/app.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
@@ -59,7 +59,7 @@
 <div id="app" hidden>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
-<symbol id="i-overview" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></symbol>
+<symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12.2l2.7 2.7L16 9.5"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.5v.3"/></symbol><symbol id="i-overview" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></symbol>
 <symbol id="i-projects" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M8 12.5h3M8 15.5h6"/></symbol>
 <symbol id="i-sites" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.2 3.6 8.5S14.4 18.1 12 20.5C9.6 18.1 8.4 15.3 8.4 12S9.6 5.9 12 3.5z"/></symbol>
 <symbol id="i-services" viewBox="0 0 24 24"><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/></symbol>
@@ -326,10 +326,13 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=4"></script>
 <script src="assets/api.js?v=6"></script>
+<script src="assets/lz-ui.js?v=1"></script>
 <script src="assets/chat.js?v=3"></script>
 <script>
 (function () {
   var sb = LZ.sb, check = LZ.check, esc = LZ.esc, money = LZ.money, when = LZ.when;
+  // Lytmoz dialogs and notifications (assets/lz-ui.js)
+  var UIacc = LZ.ui.for('Your account', 'user'), UIfiles = LZ.ui.for('Files', 'files'), UIgrp = LZ.ui.for('Groups', 'team'), UIpeople = LZ.ui.for('People', 'team');
   var $ = function (id) { return document.getElementById(id); };
   var projectId = null, me = null;
   var HOME = location.origin + location.pathname;
@@ -656,15 +659,15 @@
   });
   $('logout-2').addEventListener('click', function () { $('logout').click(); });
   $('logout-all').addEventListener('click', function () {
-    if (!confirm('Log out on every device, including this one?')) return;
-    LZ.signOut('global').then(function () { location.reload(); }, function (err) { alert(err.message); });
+    UIacc.confirm({ title: 'Log out on every device?', points: ['Every phone and computer signed in to your Lytmoz account is signed out, including this one.', 'Sign in again with your email and password.'], action: 'Log out everywhere' }).then(function (yes) { if (!yes) return;
+    LZ.signOut('global').then(function () { location.reload(); }, function (err) { UIacc.fail(err, { title: 'You were not logged out' }); }); });
   });
   $('close-account').addEventListener('click', function () {
-    if (!confirm('Send a request to close your Lytmoz account? We will confirm with you before anything is deleted.')) return;
+    UIacc.confirm({ title: 'Ask Lytmoz to close your account?', danger: true, points: ['We get a message asking us to close your account and delete your personal details.', 'We contact you to confirm before anything is deleted.', 'Your projects and invoices stay until then.'], action: 'Send closure request', cancel: 'Keep my account' }).then(function (yes) { if (!yes) return;
     sb.from('messages').insert({ client_id: me.id, text: 'Account closure request: please close my Lytmoz account and delete my personal details.' }).then(check).then(function () {
       notify('Account closure request from ' + (me.name || me.email), { From: me.name || '-', Email: me.email || '-' });
       LZ.setMsg($('close-msg'), 'Request sent. We will contact you to confirm.', 'ok'); loadThread();
-    }).catch(function (err) { LZ.setMsg($('close-msg'), err.message, 'err'); });
+    }).catch(function (err) { LZ.setMsg($('close-msg'), err.message, 'err'); }); });
   });
 
   // Websites & apps
@@ -748,9 +751,10 @@
   });
   document.addEventListener('click', function (e) {
     var o = e.target.closest('[data-open-file]'), d = e.target.closest('[data-del-file]');
-    if (o) { var w = window.open('', '_blank'); sb.storage.from(BUCKET).createSignedUrl(o.dataset.openFile, 300).then(check).then(function (r) { if (w) w.location = r.signedUrl; else location.href = r.signedUrl; }).catch(function (err) { if (w) w.close(); alert(err.message); }); }
-    if (d && confirm('Delete this file? This cannot be undone.')) {
-      sb.storage.from(BUCKET).remove([d.dataset.path]).then(check).then(function () { return sb.from('client_files').delete().eq('id', +d.dataset.delFile).then(check); }).then(loadFiles).catch(function (err) { alert(err.message); });
+    if (o) { var w = window.open('', '_blank'); sb.storage.from(BUCKET).createSignedUrl(o.dataset.openFile, 300).then(check).then(function (r) { if (w) w.location = r.signedUrl; else location.href = r.signedUrl; }).catch(function (err) { if (w) w.close(); UIfiles.fail(err, { title: 'The file could not be opened' }); }); }
+    if (d) { var fnm = (d.dataset.name || (d.closest('tr,li,.card') && (d.closest('tr,li,.card').querySelector('[data-open-file]') || {}).textContent) || '').trim();
+      UIfiles.confirm({ title: fnm ? 'Delete ' + fnm + '?' : 'Delete this file?', danger: true, irreversible: true, points: ['It is removed for you and for the Lytmoz team.'], action: 'Delete file',
+        run: function () { return sb.storage.from(BUCKET).remove([d.dataset.path]).then(check).then(function () { return sb.from('client_files').delete().eq('id', +d.dataset.delFile).then(check); }); }, done: 'File deleted.', after: loadFiles });
     }
   });
 
@@ -819,7 +823,7 @@
   function gName(id) { if (id === me.id) return 'You'; var p = gr.people.filter(function (x) { return x.id === id; })[0]; return p ? p.name : 'Former member'; }
   function gCands(g) {
     gr.cands = null; renderGroups();
-    sb.rpc('group_candidates', { g: g || null }).then(check).then(function (r) { gr.cands = r || []; renderGroups(); }).catch(function (err) { gr.cands = []; alert(err.message); });
+    sb.rpc('group_candidates', { g: g || null }).then(check).then(function (r) { gr.cands = r || []; renderGroups(); }).catch(function (err) { gr.cands = []; UIgrp.fail(err, { title: 'The list of people could not be loaded' }); });
   }
   function gPicker() {
     if (!gr.cands) return '<p class="muted" style="margin:0">Loading people…</p>';
@@ -881,7 +885,7 @@
     var th = $('g-thread'); if (th) th.scrollTop = th.scrollHeight;
     gImgs(root);
   }
-  function gErr(f, err) { var b = f.querySelector('button[type=submit]'); if (b) b.disabled = false; var m = f.querySelector('.msg'); if (m) LZ.setMsg(m, err.message, 'err'); else alert(err.message); }
+  function gErr(f, err) { var b = f.querySelector('button[type=submit]'); if (b) b.disabled = false; var m = f.querySelector('.msg'); if (m) LZ.setMsg(m, err.message, 'err'); else UIgrp.fail(err); }
   document.addEventListener('click', function (e) {
     var t = e.target, x;
     if (!$('groups').contains(t)) return;
@@ -891,19 +895,22 @@
     if (t.closest('[data-g-people]')) { gr.view = 'people'; gr.cands = null; gr.pick = {}; gr.q = ''; renderGroups(); return; }
     if ((x = t.closest('[data-g-file]'))) {
       var w = window.open('', '_blank');
-      sb.storage.from(GBUCKET).createSignedUrl(x.dataset.gFile, 300).then(check).then(function (r) { if (w) w.location = r.signedUrl; else location.href = r.signedUrl; }).catch(function (err) { if (w) w.close(); alert(err.message); });
+      sb.storage.from(GBUCKET).createSignedUrl(x.dataset.gFile, 300).then(check).then(function (r) { if (w) w.location = r.signedUrl; else location.href = r.signedUrl; }).catch(function (err) { if (w) w.close(); UIgrp.fail(err, { title: 'The file could not be opened' }); });
       return;
     }
-    if ((x = t.closest('[data-g-admin]'))) { sb.rpc('group_set_admin', { g: gr.open, person: x.dataset.gAdmin, on_: x.dataset.on === 'true' }).then(check).then(function () { return Promise.all([gOpen(gr.open), loadGroups()]); }).then(function () { gr.view = 'people'; renderGroups(); }).catch(function (err) { alert(err.message); }); return; }
-    if ((x = t.closest('[data-g-remove]')) && confirm('Remove ' + gName(x.dataset.gRemove) + ' from this group? They will no longer see its messages or files.')) {
-      sb.rpc('group_remove', { g: gr.open, person: x.dataset.gRemove }).then(check).then(function () { return sb.rpc('group_people', { g: gr.open }).then(check); }).then(function (p) { gr.people = p || []; renderGroups(); }).catch(function (err) { alert(err.message); });
+    if ((x = t.closest('[data-g-admin]'))) { sb.rpc('group_set_admin', { g: gr.open, person: x.dataset.gAdmin, on_: x.dataset.on === 'true' }).then(check).then(function () { return Promise.all([gOpen(gr.open), loadGroups()]); }).then(function () { gr.view = 'people'; renderGroups(); }).catch(function (err) { UIgrp.fail(err, { title: 'Group admin was not changed' }); }); return; }
+    if ((x = t.closest('[data-g-remove]'))) { var grp = x.dataset.gRemove, gnm = gName(grp), gg = gGroup();
+      UIgrp.confirm({ title: 'Remove ' + gnm + ' from ' + (gg ? gg.name : 'this group') + '?', danger: true, points: [gnm + ' no longer sees its messages or files.', 'You can add them back later.'], action: 'Remove from group',
+        run: function () { return sb.rpc('group_remove', { g: gr.open, person: grp }).then(check).then(function () { return sb.rpc('group_people', { g: gr.open }).then(check); }).then(function (p) { gr.people = p || []; renderGroups(); }); }, done: gnm + ' removed from the group.' });
       return;
     }
     if (t.closest('[data-g-leave]')) {
       var g = gGroup(), lastOne = gr.people.length <= 1;
-      if (!confirm(lastOne ? 'You are the only person in this group. Leaving deletes it and its messages. Leave?' : 'Leave "' + (g ? g.name : 'this group') + '"? You will no longer see its messages or files.')) return;
-      var path = gr.open;
-      sb.rpc('group_remove', { g: path, person: me.id }).then(check).then(function () { gr.open = null; gr.view = 'list'; return loadGroups(); }).catch(function (err) { alert(err.message); });
+      var path = gr.open, gn = g ? g.name : 'this group';
+      UIgrp.confirm({ title: lastOne ? 'Leave and delete ' + gn + '?' : 'Leave ' + gn + '?', danger: true, irreversible: lastOne,
+        points: lastOne ? ['You are the only person in it, so leaving deletes the group and its messages.'] : ['You no longer see its messages or files.', 'Someone in the group can add you back.'],
+        action: lastOne ? 'Leave and delete' : 'Leave group', cancel: 'Stay',
+        run: function () { return sb.rpc('group_remove', { g: path, person: me.id }).then(check); }, done: lastOne ? 'Group deleted.' : 'You left ' + gn + '.', after: function () { gr.open = null; gr.view = 'list'; loadGroups(); } });
     }
   });
   document.addEventListener('toggle', function (e) {
@@ -1022,7 +1029,7 @@
     if ((x = t.closest('[data-team-mode]'))) return flTab(x.dataset.teamMode);
     if ((x = t.closest('[data-f-set]'))) {
       x.disabled = true;
-      sb.rpc('follow_set', { person: x.dataset.fSet, on_: x.dataset.on === '1' }).then(check).then(loadFollows).then(renderFollows).catch(function (err) { x.disabled = false; alert(err.message); });
+      sb.rpc('follow_set', { person: x.dataset.fSet, on_: x.dataset.on === '1' }).then(check).then(loadFollows).then(renderFollows).catch(function (err) { x.disabled = false; UIpeople.fail(err); });
       return;
     }
     if ((x = t.closest('[data-f-msg]'))) { show('chat'); if (chatUI && chatUI.openWith) chatUI.openWith(x.dataset.fMsg); }
@@ -1160,13 +1167,14 @@
       f.reset(); LZ.setMsg($('request-msg'), 'Sent. We will get back to you shortly.', 'ok');
     }).catch(function (err) { LZ.setMsg($('request-msg'), err.message, 'err'); });
   });
-  $('logout').addEventListener('click', function () { LZ.signOut().then(function () { setAuth('login'); showLogin(); }, function (err) { alert(err.message); }); });
+  $('logout').addEventListener('click', function () { LZ.signOut().then(function () { setAuth('login'); showLogin(); }, function (err) { UIacc.fail(err, { title: 'You were not logged out' }); }); });
 
   // Password reset link lands here
   sb.auth.onAuthStateChange(function (ev) {
     if (ev === 'PASSWORD_RECOVERY') {
-      var pw = prompt('Choose a new password (at least 8 characters):');
-      if (pw && pw.length >= 8) sb.auth.updateUser({ password: pw }).then(check).then(enter).catch(function (err) { alert(err.message); });
+      UIacc.ask({ title: 'Choose a new password', body: 'You opened a password reset link. Set your new password to continue.', cancel: 'Not now',
+        fields: [{ name: 'pw', label: 'New password', type: 'password', required: true, min: 8, autocomplete: 'new-password', hint: 'At least 8 characters.' }], action: 'Save password',
+        run: function (v) { return sb.auth.updateUser({ password: v.pw }).then(check); }, done: 'Password changed.', after: function () { enter(); } });
     }
   });
   if (/[?&]error_description=/.test(location.search + location.hash)) {

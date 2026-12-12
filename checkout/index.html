@@ -38,6 +38,7 @@
  }
  serviceSelect.addEventListener("change",()=>{service=serviceSelect.value;pack="core";interval=availableInterval(service)[0];render()});
  $("billing-toggle").addEventListener("click",e=>{const b=e.target.closest("button[data-interval]");if(!b)return;interval=b.dataset.interval;render()});
+ $("auth-link").addEventListener("click",()=>sessionStorage.setItem("lytmoz_checkout_return",location.href));
  const params=new URLSearchParams(location.search);const initial=params.get("service");service=data.names[initial]?initial:"website-design";serviceSelect.value=service;interval=availableInterval(service)[0];render();
  sb.auth.getUser().then(({data:d})=>{user=d.user;if(!user){$("auth-required").classList.remove("hidden");$("auth-link").href="/portal.html?mode=signup";return;}return sb.from("profiles").select("role").eq("id",user.id).maybeSingle().then(({data:p})=>{if(p?.role!=="client"){ $("auth-required").classList.remove("hidden");$("auth-required").querySelector("h2").textContent="Client account required";$("auth-required").querySelector("p").textContent="Please use a client account to purchase services.";return;} $("purchase").classList.remove("hidden");});}).catch(()=>{$("auth-required").classList.remove("hidden")});
  $("order-form").addEventListener("submit",async e=>{

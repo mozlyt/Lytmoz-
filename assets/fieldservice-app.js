@@ -5,6 +5,7 @@
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;
+  var UI = LZ.ui.for('Field Service', 'wrench');
   var $ = function (id) { return document.getElementById(id); };
   var STATUS = { unscheduled: 'To schedule', scheduled: 'Scheduled', en_route: 'On the way', on_site: 'On site', completed: 'Done', cancelled: 'Cancelled' };
   var TYPE = { installation: 'Installation', repair: 'Repair', maintenance: 'Maintenance', inspection: 'Inspection', training: 'Training', other: 'Other' };
@@ -166,9 +167,10 @@
     if (t.closest('[data-fs-edit]')) { F.form = 'edit'; return paint(); }
     if (t.closest('[data-fs-finish]')) { F.form = 'finish'; paint(); var r = document.querySelector('#fs-finish [name=report]'); if (r) r.focus(); return; }
     if ((x = t.closest('[data-fs-st]'))) {
-      var st = x.dataset.fsSt, note = null;
-      if (st === 'cancelled') { note = prompt('Why is the job cancelled?'); if (!note) return; }
-      return void done(rpc('fs_set_status', { jid: F.item.id, status_: st, note_: note }));
+      var st = x.dataset.fsSt, fsId = F.item.id;
+      if (st === 'cancelled') return void UI.ask({ title: 'Cancel this job?', danger: true, fields: [{ name: 'note', label: 'Why is the job cancelled?', type: 'textarea', required: true, min: 3, maxlength: 1000 }], action: 'Cancel job', cancel: 'Keep the job' })
+        .then(function (v) { if (v) done(rpc('fs_set_status', { jid: fsId, status_: st, note_: v.note })); });
+      return void done(rpc('fs_set_status', { jid: fsId, status_: st, note_: null }));
     }
   });
   document.addEventListener('change', function (e) {

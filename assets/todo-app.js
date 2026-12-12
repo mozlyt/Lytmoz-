@@ -4,6 +4,8 @@
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;
+  var UI = LZ.ui.for('To-do', 'checklist');
+  function listName(id) { var l = T.data && T.data.lists ? T.data.lists.filter(function (x) { return x.id === id; })[0] : null; return l ? l.name : ''; }
   var $ = function (id) { return document.getElementById(id); };
   var REP = { none: 'Does not repeat', daily: 'Every day', weekdays: 'Every weekday', weekly: 'Every week', monthly: 'Every month' };
   var VIEWS = [['day', 'My day'], ['today', 'Today'], ['upcoming', 'Upcoming'], ['starred', 'Starred'], ['all', 'All'], ['done', 'Done']];
@@ -131,10 +133,12 @@
     if ((x = t.closest('[data-td-edit]'))) { T.edit = +x.dataset.tdEdit; return paint(); }
     if (t.closest('[data-td-x]')) { T.edit = null; return paint(); }
     if ((x = t.closest('[data-td-star]'))) { var s = item(+x.dataset.tdStar); return void done(rpc('td_save', { tid: s.id, title_: s.title, notes_: s.notes, due_: s.due_on, list_: s.list_id, starred_: !s.starred, repeat_: s.repeat })); }
-    if ((x = t.closest('[data-td-del]'))) { if (!confirm('Delete this to-do?')) return; return void done(rpc('td_delete', { tid: +x.dataset.tdDel })); }
-    if (t.closest('[data-td-newlist]')) { var nm = prompt('Name the new list'); if (!nm) return; return void act(rpc('td_list_save', { lid: null, name_: nm })).then(function (id) { T.view = 'list'; T.list = id; return go(); }).catch(function (er) { msg(friendly(er), 'err'); }); }
-    if (t.closest('[data-td-rename]')) { var rn = prompt('New name for the list'); if (!rn) return; return void done(rpc('td_list_save', { lid: T.list, name_: rn })); }
-    if (t.closest('[data-td-dellist]')) { if (!confirm('Delete this list? Its to-dos move to your main list.')) return; return void act(rpc('td_list_delete', { lid: T.list })).then(function () { T.view = 'all'; T.list = null; return go(); }).catch(function (er) { msg(friendly(er), 'err'); }); }
+    if ((x = t.closest('[data-td-del]'))) { var tdI = item(+x.dataset.tdDel), tdId = +x.dataset.tdDel; return void UI.confirm({ title: tdI ? 'Delete "' + tdI.title + '"?' : 'Delete this to-do?', danger: true, action: 'Delete to-do' }).then(function (y) { if (y) done(rpc('td_delete', { tid: tdId })); }); }
+    if (t.closest('[data-td-newlist]')) return void UI.ask({ title: 'New list', fields: [{ name: 'name', label: 'List name', required: true, maxlength: 60, placeholder: 'e.g. Client follow-ups' }], action: 'Create list' })
+      .then(function (v) { if (v) act(rpc('td_list_save', { lid: null, name_: v.name })).then(function (id) { T.view = 'list'; T.list = id; return go(); }).catch(function (er) { msg(friendly(er), 'err'); }); });
+    if (t.closest('[data-td-rename]')) { var tdL = T.list; return void UI.ask({ title: 'Rename this list', fields: [{ name: 'name', label: 'New name', required: true, maxlength: 60, value: listName(tdL) }], action: 'Rename' }).then(function (v) { if (v) done(rpc('td_list_save', { lid: tdL, name_: v.name })); }); }
+    if (t.closest('[data-td-dellist]')) { var tdD = T.list, tdN = listName(tdD); return void UI.confirm({ title: 'Delete the list ' + (tdN ? '"' + tdN + '"' : '') + '?', danger: true, points: ['Its to-dos move to your main list. None are deleted.'], action: 'Delete list' })
+      .then(function (y) { if (y) act(rpc('td_list_delete', { lid: tdD })).then(function () { T.view = 'all'; T.list = null; return go(); }).catch(function (er) { msg(friendly(er), 'err'); }); }); }
     if ((x = t.closest('[data-td-jump]'))) return goApp(x.dataset.tdJump, +x.dataset.tdId);
   });
   document.addEventListener('change', function (e) {

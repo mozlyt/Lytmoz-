@@ -4,6 +4,7 @@
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;
+  var UI = LZ.ui.for('Appointments', 'calendar');
   var $ = function (id) { return document.getElementById(id); };
   var STATUS = { scheduled: 'Scheduled', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled', no_show: 'No-show' };
   var PLACE = { office: 'At the office', video: 'Video call', phone: 'Phone call', client_site: "At the client's place" };
@@ -139,11 +140,12 @@
     if (t.closest('[data-ap-back]')) { A.open = null; A.item = null; A.form = null; return go(); }
     if (t.closest('[data-ap-edit]')) { A.form = 'edit'; return paint(); }
     if ((x = t.closest('[data-ap-st]'))) {
-      var st = x.dataset.apSt, note = null;
-      if (st === 'completed') { note = prompt('What was the outcome of the meeting?'); if (!note) return; }
-      if (st === 'cancelled') { note = prompt('Why is it cancelled?'); if (!note) return; }
-      if (st === 'no_show' && !confirm('Mark that the client did not come?')) return;
-      return void act(rpc('ap_set_status', { aid: A.item.id, status_: st, note_: note })).then(go).catch(function (er) { msg(friendly(er), 'err'); });
+      var st = x.dataset.apSt, it = A.item, apGo = function (note) { return act(rpc('ap_set_status', { aid: it.id, status_: st, note_: note })).then(go).catch(function (er) { msg(friendly(er), 'err'); }); };
+      var apWho = it.client_name || it.guest_name ? 'the meeting with ' + (it.client_name || it.guest_name) : 'this appointment';
+      if (st === 'completed') return void UI.ask({ title: 'Mark ' + apWho + ' as done?', body: 'Record what came out of it, so the team can follow up.', fields: [{ name: 'note', label: 'Outcome of the meeting', type: 'textarea', required: true, min: 3, maxlength: 1000, placeholder: 'e.g. Client agreed the quote; send the contract' }], action: 'Mark done' }).then(function (v) { if (v) apGo(v.note); });
+      if (st === 'cancelled') return void UI.ask({ title: 'Cancel ' + apWho + '?', danger: true, fields: [{ name: 'note', label: 'Why is it cancelled?', type: 'textarea', required: true, min: 3, maxlength: 1000 }], action: 'Cancel appointment', cancel: 'Keep it' }).then(function (v) { if (v) apGo(v.note); });
+      if (st === 'no_show') return void UI.confirm({ title: 'Mark that the client did not come?', points: ['It is recorded as a no-show.'], action: 'Mark no-show' }).then(function (y) { if (y) apGo(null); });
+      return void apGo(null);
     }
   });
   document.addEventListener('change', function (e) { var f = e.target.form; if (f && f.id === 'ap-form' && (e.target.name === 'whok' || e.target.name === 'client')) syncWho(); });

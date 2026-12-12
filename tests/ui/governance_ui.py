@@ -1,5 +1,7 @@
 import asyncio, json
 from playwright.async_api import async_playwright
+import sys, os as _os; sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from lz_auto import auto_js, native
 BASE=open('tests/ui/owner-stub.js').read()+"\n"+open('tests/ui/governance-stub.js').read()
 R=[]
 def ok(n,c,i=''): R.append((n,bool(c),i))
@@ -11,7 +13,7 @@ async def main():
     b=await p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])
     for name,vp,dsf in (("phone",{"width":412,"height":915},2),("desktop",{"width":1366,"height":900},1)):
       ctx=await b.new_context(viewport=vp,device_scale_factor=dsf); pg=await ctx.new_page(); errs=[]; ev=pg.evaluate
-      pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: asyncio.ensure_future(d.accept("test reason")))
+      pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", native(errs)); await pg.add_init_script(auto_js('test reason'))
       await pg.route("**/*.supabase.co/**", lambda r: r.fulfill(body="{}", content_type="application/json"))
       await pg.route("**/supabase.js", lambda r, *a: r.fulfill(body=BASE, content_type="application/javascript"))
       await pg.goto("http://localhost:8765/admin.html"); await pg.wait_for_timeout(2500)
@@ -32,7 +34,8 @@ async def main():
       ok(name+": Give capability sends gov_grant_admin with scope and end date", c and c[-1]['target']=='s3' and c[-1]['cap']=='department' and c[-1]['dept']==1 and c[-1]['why']=='Tech admin', json.dumps(c[-1:]))
       await pg.screenshot(path=f"docs/evidence/governance/gov-{name}-admins.png", full_page=False)
       await ev("window.__GOVERR=true"); await pg.click("[data-gov-revoke='1']"); await pg.wait_for_timeout(700)
-      ok(name+": a database refusal is shown, not hidden", 'outside what you may administer' in await ev(TXT))
+      ok(name+": a database refusal is shown in the dialog, which stays open", 'outside what you may administer' in await ev("(document.querySelector('.lz-dlg-err')||{}).innerText||''"))
+      await pg.click("[data-lz-cancel]"); await pg.wait_for_timeout(300)
       await ev("window.__GOVERR=false")
       await ev(SUB,"apps"); await pg.wait_for_timeout(700); t=await ev(TXT)
       ok(name+": applications list holds all 79 with status", await ev("document.querySelectorAll('[data-gov-app]').length")==79 and 'Incident review' in t)

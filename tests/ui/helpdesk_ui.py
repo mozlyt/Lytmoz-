@@ -1,6 +1,8 @@
 # Browser checks for App 15 Helpdesk (stubbed data, no network). Serve the repo on :8765 first.
 import asyncio, json, os
 from playwright.async_api import async_playwright
+import sys, os as _os; sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from lz_auto import auto_js, native
 ROOT=os.path.dirname(os.path.abspath(__file__))
 BASE=open(ROOT+'/owner-stub.js').read()+"\n"+open(ROOT+'/helpdesk-stub.js').read()
 SHOTS=os.path.join(ROOT,'..','..','docs','evidence','app15'); os.makedirs(SHOTS,exist_ok=True)
@@ -12,7 +14,7 @@ CALLED="(n)=>__RPC.filter(c=>c[0]===n).map(c=>c[1])"
 async def page(b,vp,dsf,pre=""):
   ctx=await b.new_context(viewport=vp,device_scale_factor=dsf); pg=await ctx.new_page(); errs=[]
   pg.on("pageerror", lambda e: errs.append(str(e)))
-  pg.on("dialog", lambda d: asyncio.ensure_future(d.accept("Client says customers cannot pay; losing sales.")))
+  pg.on("dialog", native(errs)); await pg.add_init_script(auto_js('Client says customers cannot pay; losing sales.'))
   await pg.route("**/*.supabase.co/**", lambda r: r.fulfill(body="{}", content_type="application/json"))
   await pg.route("**/supabase.js", lambda r, *a: r.fulfill(body=pre+BASE, content_type="application/javascript"))
   await pg.goto("http://localhost:8765/admin.html"); await pg.wait_for_timeout(2500); return ctx,pg,errs

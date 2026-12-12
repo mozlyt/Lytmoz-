@@ -1,7 +1,7 @@
 /* Lytmoz Messages: one-to-one chat used by Admin HQ and the client portal.
    LZChat.mount(element, { me: profile, isAdmin: bool, staff: bool, onUnread: fn(n), onVisibility: fn() }) */
 (function () {
-  var sb = LZ.sb, esc = LZ.esc, check = LZ.check;
+  var sb = LZ.sb, esc = LZ.esc, check = LZ.check, UI = LZ.ui.for('Messages', 'chat');
   function initials(n) { return String(n || '?').trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join(''); }
   function hm(d) { return new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
   function dayLabel(d) {
@@ -103,7 +103,7 @@
       st.msgs.push(tmp); renderMsgs(true);
       sb.from('chat_messages').insert({ thread_id: id, text: text }).select().single().then(check).then(function (row) {
         var i = st.msgs.indexOf(tmp); if (i >= 0) st.msgs[i] = row; renderMsgs(); refreshList();
-      }).catch(function (err) { st.msgs = st.msgs.filter(function (m) { return m !== tmp; }); renderMsgs(); alert(err.message); });
+      }).catch(function (err) { st.msgs = st.msgs.filter(function (m) { return m !== tmp; }); renderMsgs(); UI.fail(err, { title: 'Your message was not sent' }); });
     }
     function pullNew() {
       if (!st.cur) return;
@@ -127,20 +127,21 @@
       if (t.closest('[data-c="vis"]')) { if (opt.onVisibility) opt.onVisibility(); return; }
       if ((x = t.closest('[data-thread]'))) { open(+x.dataset.thread); return; }
       if ((x = t.closest('[data-person]'))) {
-        sb.rpc('chat_open', { other: x.dataset.person }).then(check).then(function (id) { st.q = ''; return refreshList().then(function () { open(id); }); }).catch(function (err) { alert(err.message); });
+        sb.rpc('chat_open', { other: x.dataset.person }).then(check).then(function (id) { st.q = ''; return refreshList().then(function () { open(id); }); }).catch(function (err) { UI.fail(err, { title: 'The conversation could not be opened' }); });
         return;
       }
       if (t.closest('[data-c="report"]')) {
         var rt = st.list.filter(function (y) { return y.id === st.cur; })[0]; if (!rt) return;
-        var why = prompt('Report this conversation with ' + rt.name + ' to the owner?\n\nThe owner will then be able to read this whole conversation. Say briefly what is wrong:', '');
-        if (why === null) return; if (why.trim().length < 3) return alert('Please say briefly what is wrong.');
-        sb.rpc('chat_report', { t: rt.id, reason: why.trim() }).then(check).then(function () { alert('Reported. The owner can now read this conversation and will look into it.'); return refreshList(); }).catch(function (err) { alert(err.message); });
+        UI.ask({ title: 'Report your conversation with ' + rt.name + '?', danger: true, points: ['The owner will be able to read this whole conversation.', 'The owner looks into it and decides what to do.'],
+          fields: [{ name: 'why', label: 'What is wrong?', type: 'textarea', required: true, min: 3, maxlength: 500, placeholder: 'Say briefly what happened' }], action: 'Report to the owner',
+          run: function (v) { return sb.rpc('chat_report', { t: rt.id, reason: v.why }).then(check); }, done: 'Reported. The owner can now read this conversation and will look into it.', after: function () { refreshList(); } });
         return;
       }
       if (t.closest('[data-c="block"]')) {
         var th = st.list.filter(function (y) { return y.id === st.cur; })[0]; if (!th) return;
-        if (th.blocked) sb.from('chat_blocks').delete().eq('blocker', me).eq('blocked', th.other).then(check).then(refreshList).catch(function (err) { alert(err.message); });
-        else if (confirm('Block ' + th.name + '? Neither of you will be able to send messages, and they will no longer see you in Messages.')) sb.from('chat_blocks').insert({ blocker: me, blocked: th.other }).then(check).then(refreshList).catch(function (err) { alert(err.message); });
+        if (th.blocked) sb.from('chat_blocks').delete().eq('blocker', me).eq('blocked', th.other).then(check).then(function () { UI.ok(th.name + ' is unblocked.'); return refreshList(); }).catch(function (err) { UI.fail(err, { title: th.name + ' was not unblocked' }); });
+        else UI.confirm({ title: 'Block ' + th.name + '?', danger: true, points: ['Neither of you can send messages in this conversation.', th.name + ' no longer sees you in Messages.', 'You can unblock them later.'], action: 'Block ' + th.name,
+          run: function () { return sb.from('chat_blocks').insert({ blocker: me, blocked: th.other }).then(check); }, done: th.name + ' is blocked.', after: function () { refreshList(); } });
       }
     });
     root.addEventListener('input', function (e) {
@@ -170,7 +171,7 @@
     return {
       setVisible: function (v) { st.visible = v; note(); if (st.mode === 'people') loadPeople(); },
       refresh: refreshList, unread: totalUnread,
-      openWith: function (person) { return sb.rpc('chat_open', { other: person }).then(check).then(function (id) { return refreshList().then(function () { open(id); }); }).catch(function (err) { alert(err.message); }); }
+      openWith: function (person) { return sb.rpc('chat_open', { other: person }).then(check).then(function (id) { return refreshList().then(function () { open(id); }); }).catch(function (err) { UI.fail(err, { title: 'The conversation could not be opened' }); }); }
     };
   }
   window.LZChat = { mount: mount };

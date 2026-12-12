@@ -4,6 +4,7 @@
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;
+  var UI = LZ.ui.for('Projects', 'projects');
   var $ = function (id) { return document.getElementById(id); };
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
   var STATUS = { planned: 'Planned', active: 'Active', on_hold: 'On hold', completed: 'Completed', cancelled: 'Cancelled' };
@@ -174,11 +175,13 @@
     if ((x = t.closest('[data-pt-open]'))) { window.scrollTo(0, 0); return open(x.dataset.ptOpen); }
     if (t.closest('[data-pt-back]')) { window.scrollTo(0, 0); return open(null); }
     if ((x = t.closest('[data-pt-act]'))) {
-      var a = x.dataset.ptAct, id = +x.dataset.id, note = null, link = null;
-      if (a === 'submit') { note = prompt('What did you do? (or paste a link to the work)'); if (!note) return; if (/^https?:\/\/\S+$/.test(note.trim())) { link = note.trim(); note = null; } }
-      if (a === 'return') { note = prompt('What needs correcting?'); if (!note) return; }
-      if (a === 'cancel') { note = prompt('Why cancel this task?'); if (note === null) return; }
-      return void guard(rpc('work_act', { item: id, act: a, note: note || null, link_: link }).then(refresh)).catch(function (err) { msg(friendly(err), 'err'); });
+      var a = x.dataset.ptAct, id = +x.dataset.id;
+      var ptGo = function (note, link) { return guard(rpc('work_act', { item: id, act: a, note: note || null, link_: link || null }).then(refresh)).catch(function (err) { msg(friendly(err), 'err'); }); };
+      if (a === 'submit') return void UI.ask({ title: 'Send this task for review?', points: ['Your reviewer is asked to check it.'], fields: [{ name: 'note', label: 'What did you do? Or paste a link to the work', type: 'textarea', required: true, min: 3, maxlength: 1000, placeholder: 'e.g. Built the home page: https://…' }], action: 'Send for review' })
+        .then(function (v) { if (!v) return; var n = v.note; if (/^https?:\/\/\S+$/.test(n)) ptGo(null, n); else ptGo(n, null); });
+      if (a === 'return') return void UI.ask({ title: 'Return this task for corrections?', points: ['It goes back to the person who did it, with your note.'], fields: [{ name: 'note', label: 'What needs correcting?', type: 'textarea', required: true, min: 3, maxlength: 1000 }], action: 'Return task' }).then(function (v) { if (v) ptGo(v.note); });
+      if (a === 'cancel') return void UI.ask({ title: 'Cancel this task?', danger: true, points: ['The person is told it is no longer needed.'], fields: [{ name: 'note', label: 'Why cancel it?', type: 'textarea', required: false, maxlength: 1000 }], action: 'Cancel task', cancel: 'Keep the task' }).then(function (v) { if (v) ptGo(v.note); });
+      return void ptGo(null);
     }
   });
   document.addEventListener('input', function (e) {

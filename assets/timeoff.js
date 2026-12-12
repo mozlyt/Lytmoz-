@@ -158,9 +158,9 @@
       var x = e.target.closest('[data-to-tab]');
       if (x) { T.tab = x.dataset.toTab; T.note = null; return void load(); }
       if ((x = e.target.closest('[data-to-cancel]'))) {
-        if (!confirm('Cancel this time off?')) return;
-        x.disabled = true;
-        return void sb.rpc('leave_cancel', { rid: +x.dataset.toCancel }).then(check).then(function () { return done('Cancelled. The days are back in your balance.'); }).catch(function (er) { x.disabled = false; alert(friendly(er)); });
+        var rid = +x.dataset.toCancel;
+        return void LZ.ui.for('Time off', 'calendar').confirm({ title: 'Cancel this time off?', points: ['The days go back into your balance.'], action: 'Cancel time off', cancel: 'Keep it',
+          run: function () { return sb.rpc('leave_cancel', { rid: rid }).then(check); }, after: function () { done('Cancelled. The days are back in your balance.'); } });
       }
     });
     el.addEventListener('submit', function (e) {

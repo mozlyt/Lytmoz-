@@ -6,6 +6,7 @@
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;
+  var UI = LZ.ui.for('Helpdesk', 'support');
   var $ = function (id) { return document.getElementById(id); };
   var STATUS = { 'new': 'New', open: 'Open', waiting_client: 'Waiting on client', resolved: 'Resolved', closed: 'Closed' };
   var PRIO = { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' };
@@ -148,7 +149,8 @@
     if (t.closest('[data-hd-drop]')) return void done(rpc('hd_assign', { tid: H.item.id, person: null }));
     if (t.closest('[data-hd-resolve]')) { H.form = 'resolve'; paint(); var n = document.querySelector('#hd-res [name=note]'); if (n) n.focus(); return; }
     if ((x = t.closest('[data-hd-st]'))) return void done(rpc('hd_status', { tid: H.item.id, status_: x.dataset.hdSt, note_: null }));
-    if (t.closest('[data-hd-esc]')) { var why = prompt(H.item.escalation ? 'Why does the owner need to see this?' : 'Why does this need a manager?'); if (!why) return; return void done(rpc('hd_escalate', { tid: H.item.id, reason_: why })); }
+    if (t.closest('[data-hd-esc]')) { var hdId = H.item.id, toOwner = !!H.item.escalation; return void UI.ask({ title: toOwner ? 'Send this ticket to the owner?' : 'Escalate this ticket to a manager?', points: [toOwner ? 'The owner is asked to look at it.' : 'A manager is asked to take it on.'],
+      fields: [{ name: 'note', label: 'Why does it need ' + (toOwner ? 'the owner' : 'a manager') + '?', type: 'textarea', required: true, min: 3, maxlength: 1000 }], action: toOwner ? 'Send to the owner' : 'Escalate' }).then(function (v) { if (v) done(rpc('hd_escalate', { tid: hdId, reason_: v.note })); }); }
   });
   document.addEventListener('submit', function (e) {
     var f = e.target, id = f.id; if (!/^hd-(search|new|reply|triage|assign|res|note)$/.test(id)) return;

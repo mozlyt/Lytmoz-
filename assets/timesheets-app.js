@@ -4,6 +4,7 @@
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;
+  var UI = LZ.ui.for('Timesheets', 'clock');
   var $ = function (id) { return document.getElementById(id); };
   var STATUS = { draft: 'Not submitted', submitted: 'Waiting for approval', approved: 'Approved', returned: 'Returned for correction' };
   var DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -135,13 +136,17 @@
     if ((x = t.closest('[data-ts-week]'))) { var n = addDays(T.week, +x.dataset.tsWeek); if (n > monday(today())) return; T.week = n; T.edit = null; return go(); }
     if ((x = t.closest('[data-ts-edit]'))) { T.edit = +x.dataset.tsEdit; paint(); var h = document.querySelector('#ts-form [name=hours]'); if (h) h.focus(); return; }
     if (t.closest('[data-ts-cancel]')) { T.edit = null; return paint(); }
-    if ((x = t.closest('[data-ts-del]'))) { if (!confirm('Remove this time entry?')) return; return void act(rpc('ts_delete', { eid: +x.dataset.tsDel })).then(go).catch(function (er) { msg(friendly(er), 'err'); }); }
-    if (t.closest('[data-ts-submit]')) { if (!confirm('Submit this week? It is locked until it is approved or returned.')) return; return void act(rpc('ts_submit', { week: T.week })).then(go).catch(function (er) { msg(friendly(er), 'err'); }); }
+    if ((x = t.closest('[data-ts-del]'))) { var tsE = +x.dataset.tsDel; return void UI.confirm({ title: 'Remove this time entry?', danger: true, points: ['Its hours come off this week.'], action: 'Remove entry' })
+      .then(function (y) { if (y) act(rpc('ts_delete', { eid: tsE })).then(go).catch(function (er) { msg(friendly(er), 'err'); }); }); }
+    if (t.closest('[data-ts-submit]')) { var tsW = T.week; return void UI.confirm({ title: 'Submit this week for approval?', points: ['It is locked until it is approved or returned.'], action: 'Submit week' })
+      .then(function (y) { if (y) act(rpc('ts_submit', { week: tsW })).then(go).catch(function (er) { msg(friendly(er), 'err'); }); }); }
     if ((x = t.closest('[data-ts-open]'))) { var p = x.dataset.tsOpen.split('|'); T.view = { person: p[0], week: p[1] }; window.scrollTo(0, 0); return go(); }
     if (t.closest('[data-ts-back]')) { T.view = null; return go(); }
     if ((x = t.closest('[data-ts-decide]'))) {
-      var ok = x.dataset.tsDecide === '1', note = ok ? null : prompt('What needs correcting?'); if (!ok && !note) return;
-      return void act(rpc('ts_decide', { sid: T.data.sheet.id, approve: ok, note_: note })).then(function () { T.view = null; return rpc('ts_queue'); }).then(function (q) { T.queue = q || []; paint(); msg(ok ? 'Week approved.' : 'Week returned.', 'ok'); }).catch(function (er) { msg(friendly(er), 'err'); });
+      var ok = x.dataset.tsDecide === '1', tsSid = T.data.sheet.id;
+      var tsDec = function (note) { return act(rpc('ts_decide', { sid: tsSid, approve: ok, note_: note })).then(function () { T.view = null; return rpc('ts_queue'); }).then(function (q) { T.queue = q || []; paint(); msg(ok ? 'Week approved.' : 'Week returned.', 'ok'); }).catch(function (er) { msg(friendly(er), 'err'); }); };
+      if (ok) return void tsDec(null);
+      return void UI.ask({ title: 'Return this week for corrections?', points: ['It unlocks so the person can fix it, with your note.'], fields: [{ name: 'note', label: 'What needs correcting?', type: 'textarea', required: true, min: 3, maxlength: 1000 }], action: 'Return week' }).then(function (v) { if (v) tsDec(v.note); });
     }
   });
   document.addEventListener('submit', function (e) {

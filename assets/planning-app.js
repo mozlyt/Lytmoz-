@@ -4,6 +4,7 @@
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;
+  var UI = LZ.ui.for('Planning', 'gantt');
   var $ = function (id) { return document.getElementById(id); };
   var KIND = { task: 'Task', meeting: 'Meeting', leave: 'Leave', other: 'Other' };
   var DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -102,7 +103,8 @@
     if (t.closest('[data-pl-x]')) { P.form = null; return paint(); }
     if ((x = t.closest('[data-pl-cap]'))) { P.cap = x.dataset.plCap; return paint(); }
     if (t.closest('[data-pl-cap-x]')) { P.cap = null; return paint(); }
-    if ((x = t.closest('[data-pl-del]'))) { if (!confirm('Remove this planned time?')) return; return void act(rpc('pl_delete', { pid: +x.dataset.plDel })).then(function () { P.form = null; return reload(); }).catch(function (er) { formErr(friendly(er)); }); }
+    if ((x = t.closest('[data-pl-del]'))) { var plId = +x.dataset.plDel; return void UI.confirm({ title: 'Remove this planned time?', danger: true, points: ['The person no longer sees it in their plan.'], action: 'Remove planned time' })
+      .then(function (y) { if (y) act(rpc('pl_delete', { pid: plId })).then(function () { P.form = null; return reload(); }).catch(function (er) { formErr(friendly(er)); }); }); }
   });
   document.addEventListener('change', function (e) {
     var f = e.target.form; if (!f || f.id !== 'pl-form') return;

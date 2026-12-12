@@ -4,6 +4,7 @@
 (function () {
   if (!window.LZOwner || !window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc;
+  var UIgv = LZ.ui.for('Governance', 'scales');
   var $ = function (id) { return document.getElementById(id); };
   var CAPS = [['people', 'People (records & access)'], ['department', 'Department administrator'], ['security', 'Security (sessions & devices)'],
     ['audit', 'Audit (read logs)'], ['application', 'Application (switch an app)'], ['finance', 'Finance'], ['identity', 'Identity (Google Workspace)']];
@@ -123,16 +124,23 @@
     var t = e.target, x;
     if ((x = t.closest('[data-gov-sub]'))) { G.sub = x.dataset.govSub; return void reload(); }
     if ((x = t.closest('[data-gov-revoke]'))) {
-      var why = prompt('Why remove this capability?'); if (!why) return;
-      return void rpc('gov_revoke_admin', { rid: Number(x.dataset.govRevoke), why: why }).then(result).then(reload).catch(function (err) { note(friendly(err), 'err'); });
+      var gr = Number(x.dataset.govRevoke);
+      return void UIgv.ask({ title: 'Remove this admin capability?', danger: true, body: 'The person loses it straight away. Your reason is recorded.',
+        fields: [{ name: 'why', label: 'Reason', type: 'textarea', required: true, min: 3, maxlength: 500 }], action: 'Remove capability',
+        run: function (v) { return rpc('gov_revoke_admin', { rid: gr, why: v.why }).then(result); }, done: 'Capability removed.', after: function () { reload(); } });
     }
     if ((x = t.closest('[data-gov-app]'))) {
-      var on = x.dataset.on === 'true', reason = on ? null : prompt('Why switch this application off?'); if (!on && !reason) return;
-      return void rpc('gov_set_app', { app: Number(x.dataset.govApp), enabled: on, why: reason }).then(result).then(reload).catch(function (err) { note(friendly(err), 'err'); });
+      var on = x.dataset.on === 'true', gapp = Number(x.dataset.govApp), gname = (x.closest('[data-app-name]') || {}).dataset ? (x.closest('[data-app-name]') || { dataset: {} }).dataset.appName : '';
+      if (on) return void rpc('gov_set_app', { app: gapp, enabled: true, why: null }).then(result).then(function () { UIgv.ok((gname || 'The application') + ' is switched on.'); return reload(); }).catch(function (err) { note(friendly(err), 'err'); });
+      return void UIgv.ask({ title: 'Switch ' + (gname || 'this application') + ' off?', danger: true, points: ['Nobody can use it until it is switched on again.', 'Its records are kept.'],
+        fields: [{ name: 'why', label: 'Reason', type: 'textarea', required: true, min: 3, maxlength: 500 }], action: 'Switch off',
+        run: function (v) { return rpc('gov_set_app', { app: gapp, enabled: false, why: v.why }).then(result); }, done: (gname || 'The application') + ' is switched off.', after: function () { reload(); } });
     }
     if ((x = t.closest('[data-gov-signout]'))) {
-      var r2 = prompt('Sign this person out on every device? Give a reason.'); if (!r2) return;
-      return void rpc('gov_revoke_sessions', { target: x.dataset.govSignout, why: r2 }).then(result).then(function (r) { note('Signed out of ' + r.ended + ' session(s).', 'ok'); return reload(); }).catch(function (err) { note(friendly(err), 'err'); });
+      var gt = x.dataset.govSignout;
+      return void UIgv.ask({ title: 'Sign this person out on every device?', danger: true, points: ['Every session they have open ends now.', 'They can sign in again unless their access is removed.'],
+        fields: [{ name: 'why', label: 'Reason', type: 'textarea', required: true, min: 3, maxlength: 500 }], action: 'Sign out everywhere',
+        run: function (v) { return rpc('gov_revoke_sessions', { target: gt, why: v.why }).then(result); }, done: function (r) { return 'Signed out of ' + r.ended + ' session(s).'; }, after: function () { reload(); } });
     }
   });
   document.addEventListener('input', function (e) {

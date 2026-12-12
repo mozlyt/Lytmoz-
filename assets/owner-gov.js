@@ -4,7 +4,7 @@
 // and is written to the activity log by the database.
 (function () {
   if (!window.LZOwner || !window.LZ) return;
-  var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc;
+  var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc, UIgov = LZ.ui.for('Vision & decisions', 'target');
   var $ = function (id) { return document.getElementById(id); };
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
   var G = { versions: [], vEvents: [], objectives: [], oEvents: [], decisions: [], dEvents: [], people: [], form: null, open: null, q: '' };
@@ -199,9 +199,9 @@
     if ((x = t.closest('[data-gov-open]'))) { G.open = x.dataset.govOpen; G.form = null; return repaint(); }
     if ((x = t.closest('[data-gov-activate]'))) {
       var a = activeVision();
-      if (a && !confirm('Make this the active vision? "' + a.title + '" will be marked as replaced. Both stay in the history.')) return;
-      x.disabled = true; var vid = x.dataset.govActivate;
-      return void activate(vid).then(loadVision).then(repaint).catch(function (err) { x.disabled = false; note('gov-v-' + vid, friendly(err), 'err'); });
+      var vid = x.dataset.govActivate, vGo = function () { x.disabled = true; return activate(vid).then(loadVision).then(repaint).catch(function (err) { x.disabled = false; note('gov-v-' + vid, friendly(err), 'err'); }); };
+      if (!a) return void vGo();
+      return void UIgov.confirm({ title: 'Make this the active vision?', points: ['"' + a.title + '" is marked as replaced.', 'Both stay in the history.'], action: 'Make active' }).then(function (y) { if (y) vGo(); });
     }
   });
   document.addEventListener('input', function (e) {
@@ -219,9 +219,10 @@
         .catch(function (err) { busy(f, false); note('gov-vision-msg', friendly(err), 'err'); });
     }
     if (f.id === 'gov-withdraw-form') {
-      e.preventDefault(); var a = activeVision(); if (!a || !confirm('Withdraw "' + a.title + '"? You will have no active vision until you make one active.')) return; busy(f, true);
-      return void sb.from('owner_vision_events').insert({ vision_version_id: a.id, event_type: 'withdrawn', note: f.note.value.trim() }).then(check).then(loadVision).then(repaint)
-        .catch(function (err) { busy(f, false); note('gov-withdraw-msg', friendly(err), 'err'); });
+      e.preventDefault(); var a = activeVision(); if (!a) return;
+      return void UIgov.confirm({ title: 'Withdraw "' + a.title + '"?', danger: true, points: ['Lytmoz has no active vision until you make one active.', 'It stays in the history.'], action: 'Withdraw vision' }).then(function (y) { if (!y) return; busy(f, true);
+      sb.from('owner_vision_events').insert({ vision_version_id: a.id, event_type: 'withdrawn', note: f.note.value.trim() }).then(check).then(loadVision).then(repaint)
+        .catch(function (err) { busy(f, false); note('gov-withdraw-msg', friendly(err), 'err'); }); });
     }
     if (f.id === 'gov-objective-form') {
       e.preventDefault(); busy(f, true);
@@ -253,10 +254,10 @@
       e.preventDefault();
       var kind = f.kind.value, de = { decision_id: id, event_type: kind, note: f.note.value.trim() };
       if (kind === 'follow_up_added') { de.follow_up_owner_id = f.who.value || null; de.due_on = f.due.value || null; }
-      if ((kind === 'reversed' || kind === 'superseded') && !confirm(kind === 'reversed' ? 'Mark this decision as reversed? The original stays in the register.' : 'Mark this decision as replaced? The original stays in the register.')) return;
-      busy(f, true);
-      return void sb.from('owner_decision_events').insert(de).then(check).then(loadDecisions).then(function () { G.open = 'd:' + id; repaint(); })
-        .catch(function (err) { busy(f, false); note('gov-d-' + id, friendly(err), 'err'); });
+      var dGo = function () { busy(f, true); return sb.from('owner_decision_events').insert(de).then(check).then(loadDecisions).then(function () { G.open = 'd:' + id; repaint(); })
+        .catch(function (err) { busy(f, false); note('gov-d-' + id, friendly(err), 'err'); }); };
+      if (kind === 'reversed' || kind === 'superseded') return void UIgov.confirm({ title: kind === 'reversed' ? 'Mark this decision as reversed?' : 'Mark this decision as replaced?', danger: true, points: ['The original stays in the decision register.', kind === 'reversed' ? 'It no longer applies.' : 'The new decision takes its place.'], action: kind === 'reversed' ? 'Mark reversed' : 'Mark replaced' }).then(function (y) { if (y) dGo(); });
+      return void dGo();
     }
   });
 

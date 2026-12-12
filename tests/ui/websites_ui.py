@@ -1,6 +1,8 @@
 # Browser checks for App 22 Website Builder (stubbed data, no network). Serve the repo on :8765 first.
 import asyncio, os
 from playwright.async_api import async_playwright
+import sys, os as _os; sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from lz_auto import auto_js, native
 ROOT=os.path.dirname(os.path.abspath(__file__))
 BASE=open(ROOT+'/owner-stub.js').read()+"\n"+open(ROOT+'/websites-stub.js').read()
 SHOTS=os.path.join(ROOT,'..','..','docs','evidence','app22'); os.makedirs(SHOTS,exist_ok=True)
@@ -15,11 +17,7 @@ DIALOG={'v':None}
 async def page(b,vp,dsf,pre=""):
   ctx=await b.new_context(viewport=vp,device_scale_factor=dsf); pg=await ctx.new_page(); errs=[]
   pg.on("pageerror", lambda e: errs.append(str(e)))
-  async def dlg(d):
-    v=DIALOG['v']; DIALOG['v']=None
-    if d.type=='confirm' or v is not None: await d.accept(v or '')
-    else: await d.dismiss()
-  pg.on("dialog", lambda d: asyncio.ensure_future(dlg(d)))
+  pg.on("dialog", native(errs)); await pg.add_init_script(auto_js(None))
   await pg.route("**/*.supabase.co/**", lambda r: r.fulfill(body="{}", content_type="application/json"))
   await pg.route("**/supabase.js", lambda r, *a: r.fulfill(body=pre+BASE, content_type="application/javascript"))
   await pg.goto("http://localhost:8765/admin.html"); await pg.wait_for_timeout(2500); return ctx,pg,errs
@@ -59,11 +57,11 @@ async def main():
       ok(who+"the screen updates when the prototype is ready", '#501' in t and 'Ready' in t and 'Run the checks' in t, t[-300:])
       await pg.click("[data-wb-check='501']"); await pg.wait_for_timeout(700); t=await ev(TXT)
       ok(who+"checks list what to fix", 'Checks: 1 to fix' in t and 'Facts confirmed' in t and 'placeholders still need' in t)
-      DIALOG['v']='Approved on WhatsApp today'; await pg.click("[data-wb-approve='501']"); await pg.wait_for_timeout(700)
+      await pg.evaluate("v=>__LZQ.push(v)", 'Approved on WhatsApp today'); await pg.click("[data-wb-approve='501']"); await pg.wait_for_timeout(700)
       ok(who+"approval is recorded with how it was given", (await ev(CALLED,'pf_approve'))[-1]=={'pid':1,'build_id_':501,'how_':'Approved on WhatsApp today'} and 'Approved by client' in await ev(TXT))
       await pg.click("[data-wb-publish]"); await pg.wait_for_timeout(700)
       ok(who+"a prototype that failed its checks is not published", 'failed 1 check' in await ev(TXT))
-      DIALOG['v']='Remove the placeholders; opening hours are 6am to 8pm'; await pg.click("[data-wb-revise='501']"); await pg.wait_for_timeout(900)
+      await pg.evaluate("v=>__LZQ.push(v)", 'Remove the placeholders; opening hours are 6am to 8pm'); await pg.click("[data-wb-revise='501']"); await pg.wait_for_timeout(900)
       g=(await ev(FN,'ai-build'))[-1]
       ok(who+"asking the AI for changes revises that prototype", g=={'action':'revise','build_id':501,'instruction':'Remove the placeholders; opening hours are 6am to 8pm'}, str(g))
       await ev("()=>{var p=__WB.P[0];p.builds.forEach(b=>{b.status='ready';if(b.id===502)b.resp='accepted';})}")
@@ -75,7 +73,7 @@ async def main():
       await pg.click("[data-wb-publish]"); await pg.wait_for_timeout(900); t=await ev(TXT)
       ok(who+"publishing gives the site its own link", 'Published at https://lytmoz.com/site/?p=ama-bakes' in t and 'lytmoz.com/site/?p=ama-bakes' in t and 'Live' in t)
       await pg.screenshot(path=f"{SHOTS}/app22-owner-{name}-published.png", full_page=False)
-      DIALOG['v']='Client renovating'; await pg.click("[data-wb-state='pause']"); await pg.wait_for_timeout(700)
+      await pg.evaluate("v=>__LZQ.push(v)", 'Client renovating'); await pg.click("[data-wb-state='pause']"); await pg.wait_for_timeout(700)
       ok(who+"pausing asks for a reason", (await ev(CALLED,'pf_set_state'))[-1]=={'pid':1,'action_':'pause','why_':'Client renovating'} and 'Paused' in await ev(TXT))
       await ev("()=>{window.__WBPREVIEW=true}")
       async with ctx.expect_page() as np: await pg.click("[data-wb-preview='502']")

@@ -5,6 +5,7 @@
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;
+  var UI = LZ.ui.for('Approvals', 'check-circle');
   var $ = function (id) { return document.getElementById(id); };
   var KIND = { request_purchase: 'Purchase', request_document: 'Document', request_general: 'General request', exception: 'Policy exception' };
   var KINDS = { purchase: 'Purchase', document: 'Document sign-off', general: 'General request' };
@@ -177,8 +178,9 @@
     if (t.closest('[data-av-addrow]')) { var box = document.querySelector('[data-av-rows]'); if (box && box.children.length < 6) box.insertAdjacentHTML('beforeend', editRow(null)); return; }
     if ((x = t.closest('[data-av-delrow]'))) { var row = x.closest('[data-av-row]'); if (row && row.parentNode.children.length > 1) row.remove(); return; }
     if (t.closest('[data-av-withdraw]')) {
-      var why = prompt('Why are you withdrawing it? (optional)'); if (why === null) return;
-      return void act(rpc('apv_withdraw', { aid: A.item.id, why_: why || null })).then(go).catch(function (er) { msg(friendly(er), 'err'); });
+      var avId = A.item.id;
+      return void UI.ask({ title: 'Withdraw this request?', points: ['It stops waiting for approval.'], fields: [{ name: 'note', label: 'Why are you withdrawing it?', type: 'textarea', required: false, maxlength: 1000 }], action: 'Withdraw request', cancel: 'Keep it' })
+        .then(function (v) { if (v) act(rpc('apv_withdraw', { aid: avId, why_: v.note || null })).then(go).catch(function (er) { msg(friendly(er), 'err'); }); });
     }
   });
   document.addEventListener('input', function (e) { var f = e.target.form; if (!f || !/^av-/.test(f.id)) return; var m = f.querySelector('.msg'); if (m) m.hidden = true; if (f.id === 'av-new') preview(); });

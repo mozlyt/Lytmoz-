@@ -1,6 +1,8 @@
 # Browser checks for App 11 Timesheets (stubbed data, no network). Serve the repo on :8765 first.
 import asyncio, json, os
 from playwright.async_api import async_playwright
+import sys, os as _os; sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from lz_auto import auto_js, native
 ROOT=os.path.dirname(os.path.abspath(__file__))
 BASE=open(ROOT+'/owner-stub.js').read()+"\n"+open(ROOT+'/timesheets-stub.js').read()
 SHOTS=os.path.join(ROOT,'..','..','docs','evidence','app11'); os.makedirs(SHOTS,exist_ok=True)
@@ -10,7 +12,7 @@ GO="(k)=>{var b=document.createElement('button');b.dataset.go=k;b.hidden=true;do
 TXT="()=>(document.getElementById('ts-root')||{}).innerText||''"
 async def page(b,vp,dsf,pre=""):
   ctx=await b.new_context(viewport=vp,device_scale_factor=dsf); pg=await ctx.new_page(); errs=[]
-  pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: asyncio.ensure_future(d.accept("Split the workshop time")))
+  pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", native(errs)); await pg.add_init_script(auto_js('Split the workshop time'))
   await pg.route("**/*.supabase.co/**", lambda r: r.fulfill(body="{}", content_type="application/json"))
   await pg.route("**/supabase.js", lambda r, *a: r.fulfill(body=pre+BASE, content_type="application/javascript"))
   await pg.goto("http://localhost:8765/admin.html"); await pg.wait_for_timeout(2500); return ctx,pg,errs

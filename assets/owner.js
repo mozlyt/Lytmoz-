@@ -2,7 +2,7 @@
 // Reads owner_health() and owner_inbox(); every approval uses the same database action HQ already uses.
 // Continuity sets up authenticator sign-in (a second device is the backup) and shows the owner's own activity log.
 (function () {
-  var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc;
+  var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc, UIown = LZ.ui.for('Owner Approvals', 'shield'), UIsec = LZ.ui.for('Sign-in security', 'shield');
   var $ = function (id) { return document.getElementById(id); };
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
   var O = { page: 'dash', inbox: null, health: null, sec: null, factors: null, log: null, enrol: null, open: null, uid: null, rep: null, repMonth: null, repErr: null };
@@ -219,10 +219,11 @@
     if ((x = t.closest('[data-own-act]'))) {
       var kind = x.dataset.kind, id = +x.dataset.id, a = x.dataset.ownAct;
       if (a === 'return' || a === 'close') { O.open = kind + ':' + id; return paint(); }
-      if (kind === 'payment' && !confirm(a === 'approve' ? 'Confirm this payment? It counts toward the invoice.' : 'Mark as not received? The client will see "Not received" and can report it again.')) return;
-      if (a === 'remove' && !confirm('Remove this post? Nobody will see it any more.')) return;
-      x.disabled = true;
-      return void act(kind, id, a).then(function () { O.open = null; hqRefresh(); return loadInbox(); }).then(paint).catch(function (err) { x.disabled = false; msg('own-m-' + kind + '-' + id, err.message, 'err'); });
+      var ownGo = function () { x.disabled = true; return act(kind, id, a).then(function () { O.open = null; hqRefresh(); return loadInbox(); }).then(paint).catch(function (err) { x.disabled = false; msg('own-m-' + kind + '-' + id, err.message, 'err'); }); };
+      if (kind === 'payment' && a === 'approve') return void UIown.confirm({ title: 'Confirm this payment?', body: 'Only confirm money you can see in the account.', points: ['It counts toward the invoice.', 'The client sees the payment as received.'], action: 'Confirm payment' }).then(function (y) { if (y) ownGo(); });
+      if (kind === 'payment') return void UIown.confirm({ title: 'Mark this payment as not received?', danger: true, points: ['The client sees "Not received" and can report it again.'], action: 'Mark not received' }).then(function (y) { if (y) ownGo(); });
+      if (a === 'remove') return void UIown.confirm({ title: 'Remove this post?', danger: true, points: ['Nobody sees it any more.'], action: 'Remove post' }).then(function (y) { if (y) ownGo(); });
+      return void ownGo();
     }
     if (t.closest('[data-own-cancel]')) { O.open = null; return paint(); }
     if (t.closest('[data-own-rep-dl]')) return downloadReport();
@@ -234,10 +235,10 @@
     }
     if (t.closest('[data-own-enrol-cancel]')) { var cid = O.enrol && O.enrol.id; O.enrol = null; if (cid) sb.auth.mfa.unenroll({ factorId: cid }).catch(function () {}); return paint(); }
     if ((x = t.closest('[data-own-unenrol]'))) {
-      if (!confirm('Remove this authenticator? Keep at least one device, or you will sign in with your password only.')) return;
+      return void UIsec.confirm({ title: 'Remove this authenticator?', danger: true, points: ['This device can no longer give you sign-in codes.', 'Keep at least one device, or you will sign in with your password only.'], action: 'Remove authenticator' }).then(function (y) { if (!y) return;
       x.disabled = true;
-      return void sb.auth.mfa.unenroll({ factorId: x.dataset.ownUnenrol }).then(check).then(loadSecurity).then(paint)
-        .catch(function (err) { x.disabled = false; msg('own-sec-msg', /aal2|AAL2/.test(err.message) ? 'Confirm with your code first (box above), then remove.' : err.message, 'err'); });
+      sb.auth.mfa.unenroll({ factorId: x.dataset.ownUnenrol }).then(check).then(loadSecurity).then(paint)
+        .catch(function (err) { x.disabled = false; msg('own-sec-msg', /aal2|AAL2/.test(err.message) ? 'Confirm with your code first (box above), then remove.' : err.message, 'err'); }); });
     }
     if ((x = t.closest('[data-own-require]'))) {
       x.disabled = true;

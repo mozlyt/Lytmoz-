@@ -3,6 +3,7 @@
 // API keys are sent once to the database (stored encrypted in Vault) and never come back to the browser.
 (function () {
   var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc;
+  var UIs = LZ.ui.for('AI Studio', 'bolt');
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
   var $ = function (id) { return document.getElementById(id); };
   var S = { access: null, builds: [], view: 'list', id: null, poll: null, people: null, projects: null, width: 'phone' };
@@ -262,9 +263,12 @@
     if ((x = t.closest('[data-ai-unshare]'))) { x.disabled = true; return void sb.rpc('ai_build_unshare', { build_: S.id }).then(check).then(function () { paintBuild(); }).catch(function (err) { x.disabled = false; msg($('ai-share-msg'), err.message, 'err'); }); }
     if (t.closest('[data-ai-userev]') && S.cur && $('ai-rev')) { $('ai-rev').ins.value = S.cur.response_note || ''; $('ai-rev').scrollIntoView({ block: 'center' }); $('ai-rev').ins.focus(); return; }
     if (t.closest('[data-ai-approve]')) { x = t.closest('[data-ai-approve]'); x.disabled = true; return void sb.rpc('ai_build_approve', { build_: S.id }).then(check).then(function () { return load(); }).catch(function (err) { x.disabled = false; msg($('ai-own-msg'), err.message, 'err'); }); }
-    if (t.closest('[data-ai-del]') && confirm('Delete this prototype? This cannot be undone. Its task, if any, stays.')) { return void sb.rpc('ai_build_delete', { build_: S.id }).then(check).then(function () { S.view = 'list'; S.id = null; return load(); }).catch(function (err) { msg($('ai-own-msg'), err.message, 'err'); }); }
+    if (t.closest('[data-ai-del]')) { var bid = S.id; return void UIs.confirm({ title: 'Delete this prototype?', danger: true, irreversible: true, points: ['Its task, if any, stays.'], action: 'Delete prototype',
+      run: function () { return sb.rpc('ai_build_delete', { build_: bid }).then(check); }, done: 'Prototype deleted.', after: function () { S.view = 'list'; S.id = null; load(); } }); }
     if ((x = t.closest('[data-ai-test]'))) { f = x.closest('form'); x.disabled = true; msg(f.querySelector('.msg'), 'Testing…', 'ok'); return void callFn({ action: 'test', provider: f.dataset.p }).then(function () { settings($('ai-settings')); }).catch(function (err) { x.disabled = false; msg(f.querySelector('.msg'), err.message, 'err'); }); }
-    if ((x = t.closest('[data-ai-rm]'))) { f = x.closest('form'); if (!confirm('Remove this connection? The saved key is deleted.')) return; x.disabled = true; return void sb.rpc('integration_remove', { provider_: f.dataset.p }).then(check).then(function () { settings($('ai-settings')); }).catch(function (err) { x.disabled = false; msg(f.querySelector('.msg'), err.message, 'err'); }); }
+    if ((x = t.closest('[data-ai-rm]'))) { f = x.closest('form'); var rmx = x, rmf = f; return void UIs.confirm({ title: 'Remove the ' + (f.dataset.p === 'anthropic' ? 'Claude' : f.dataset.p === 'openai' ? 'OpenAI' : f.dataset.p) + ' connection?', danger: true, points: ['The saved key is deleted.', 'HQ cannot use this provider until you connect it again.'], action: 'Remove connection' }).then(function (y) { if (y) studioRm(rmx, rmf); }); }
+    function studioRm(x, f) { x.disabled = true; return void sb.rpc('integration_remove', { provider_: f.dataset.p }).then(check).then(function () { settings($('ai-settings')); }).catch(function (err) { x.disabled = false; msg(f.querySelector('.msg'), err.message, 'err'); }); }
+
   });
 
   window.LZStudio = { start: start, open: open, settings: settings, key: function () { return S.view === 'build' && S.id ? 'studio:' + S.id : 'studio'; } };

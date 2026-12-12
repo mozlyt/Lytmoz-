@@ -68,7 +68,7 @@
     var t = e.target, x;
     if (t.closest('#ai-fab')) return show(!A.open);
     if (t.closest('#ai-close')) return show(false);
-    if (t.closest('#ai-new')) { if (!A.msgs.length || confirm('Start a new chat? This one will be cleared from this phone.')) { A.msgs = []; save(); paint(); } return; }
+    if (t.closest('#ai-new')) { var fresh = function () { A.msgs = []; save(); paint(); }; if (!A.msgs.length) fresh(); else LZ.ui.for('Assistant', 'bolt').confirm({ title: 'Start a new chat?', points: ['This chat is cleared from this device.'], action: 'Start new chat', cancel: 'Keep this chat' }).then(function (y) { if (y) fresh(); }); return; }
     if ((x = t.closest('[data-ai-q]'))) return send(x.dataset.aiQ);
     if ((x = t.closest('[data-ai-copy-i]'))) { var m = A.msgs[+x.dataset.aiCopyI]; if (m && navigator.clipboard) navigator.clipboard.writeText(m.content).then(function () { x.textContent = 'Copied'; setTimeout(function () { x.textContent = 'Copy'; }, 1500); }); return; }
   });

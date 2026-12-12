@@ -5,6 +5,7 @@
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;
+  var UI = LZ.ui.for('Website Builder', 'web');
   var $ = function (id) { return document.getElementById(id); };
   var ST = { planning: ['Answering questions', ''], spec_ready: ['Plan ready', 'blue'], building: ['Prototype being made', 'blue'], in_review: ['Checking and review', 'amber'],
     approved: ['Approved by client', 'green'], live: ['Live', 'green'], connecting: ['Waiting for verification', 'amber'], connected: ['Connected', 'green'],
@@ -220,7 +221,8 @@
     msg(parent ? 'Asking the AI for the changes…' : 'Starting the prototype. It takes a minute or two.', 'ok');
     return act(callFn('ai-build', body).then(function (r) { return rpc('pf_link_build', { pid: p.id, build_id_: r.id }); })).then(go).catch(function (er) { msg(friendly(er), 'err'); });
   }
-  function reason(label) { var r = prompt(label); if (r === null) return null; r = r.trim(); if (r.length < 3) { msg('Give a reason of at least 3 characters.', 'err'); return null; } return r; }
+  // a reason the database requires (3+ characters), asked in a Lytmoz dialog; resolves to the reason or null
+  function reason(o) { return UI.ask({ title: o.title, danger: o.danger, points: o.points, fields: [{ name: 'why', label: 'Reason', type: 'textarea', required: true, min: 3, maxlength: 500 }], action: o.action }).then(function (v) { return v ? v.why : null; }); }
 
   document.addEventListener('click', function (e) {
     var t = e.target, x; if (!t.closest || !t.closest('#wb-root')) return;
@@ -232,17 +234,20 @@
     if ((x = t.closest('[data-wb-studio]'))) return toStudio(+x.dataset.wbStudio);
     if ((x = t.closest('[data-wb-copy]'))) { (navigator.clipboard ? navigator.clipboard.writeText(x.dataset.wbCopy) : Promise.reject()).then(function () { msg('Copied.', 'ok'); }, function () { msg('Long-press the line to copy it.', 'err'); }); return; }
     if (t.closest('[data-wb-generate]')) return void generate(null, null);
-    if ((x = t.closest('[data-wb-revise]'))) { var ins = prompt('What should change?'); if (ins && ins.trim().length >= 3) generate(ins.trim(), +x.dataset.wbRevise); return; }
+    if ((x = t.closest('[data-wb-revise]'))) { var wbR = +x.dataset.wbRevise; return void UI.ask({ title: 'Ask for a new version', body: 'AI builds a new version from this one with your changes.', fields: [{ name: 'ins', label: 'What should change?', type: 'textarea', required: true, min: 3, maxlength: 2000, placeholder: 'e.g. Make the header green and add a menu page' }], action: 'Build new version' }).then(function (v) { if (v) generate(v.ins, wbR); }); }
     if ((x = t.closest('[data-wb-check]'))) return void act(rpc('pf_check_build', { pid: W.id, build_id_: +x.dataset.wbCheck })).then(go).catch(function (er) { msg(friendly(er), 'err'); });
     if ((x = t.closest('[data-wb-approve]'))) {
-      var how = null;
-      if (x.dataset.accepted !== '1') { how = prompt('How did the client approve it? (for example: approved on WhatsApp on 12 Dec)'); if (how === null) return; }
-      return void act(rpc('pf_approve', { pid: W.id, build_id_: +x.dataset.wbApprove, how_: how })).then(go).catch(function (er) { msg(friendly(er), 'err'); });
+      var wbB = +x.dataset.wbApprove, wbP = W.id, wbAp = function (how) { return act(rpc('pf_approve', { pid: wbP, build_id_: wbB, how_: how })).then(go).catch(function (er) { msg(friendly(er), 'err'); }); };
+      if (x.dataset.accepted === '1') return void wbAp(null);
+      return void UI.ask({ title: 'Record the client\'s approval', body: 'The client has not approved it in their portal, so say how they approved it.', fields: [{ name: 'how', label: 'How did the client approve it?', maxlength: 300, placeholder: 'e.g. Approved on WhatsApp on 12 Dec' }], action: 'Record approval' }).then(function (v) { if (v) wbAp(v.how); });
     }
-    if (t.closest('[data-wb-publish]')) { if (!confirm('Publish this website to its public link?')) return; return void act(rpc('pf_publish', { pid: W.id })).then(function (url) { return go().then(function () { msg('Published at ' + url, 'ok'); }); }).catch(function (er) { msg(friendly(er), 'err'); }); }
+    if (t.closest('[data-wb-publish]')) { var wbPub = W.id; return void UI.confirm({ title: 'Publish this website?', points: ['It goes live at its public link.', 'You can pause or unpublish it later.'], action: 'Publish' }).then(function (y) { if (y) wbPublish(wbPub); }); }
+    function wbPublish(pid) { return void act(rpc('pf_publish', { pid: pid })).then(function (url) { return go().then(function () { msg('Published at ' + url, 'ok'); }); }).catch(function (er) { msg(friendly(er), 'err'); }); }
     if ((x = t.closest('[data-wb-state]'))) {
-      var a = x.dataset.wbState, why = reason({ pause: 'Why pause it?', resume: 'Why resume it?', unpublish: 'Why unpublish it?', archive: 'Why archive it?' }[a]); if (!why) return;
-      return void act(rpc('pf_set_state', { pid: W.id, action_: a, why_: why })).then(go).catch(function (er) { msg(friendly(er), 'err'); });
+      var a = x.dataset.wbState, wbS = W.id, WS = { pause: ['Pause this website?', ['It is offline until you resume it.'], 'Pause', true],
+        resume: ['Resume this website?', ['It is live again at its public link.'], 'Resume', false], unpublish: ['Unpublish this website?', ['Its public link stops working.', 'You can publish it again later.'], 'Unpublish', true],
+        archive: ['Archive this website?', ['It leaves the active list.', 'Its history is kept.'], 'Archive', true] }[a];
+      return void reason({ title: WS[0], points: WS[1], action: WS[2], danger: WS[3] }).then(function (why) { if (why) act(rpc('pf_set_state', { pid: wbS, action_: a, why_: why })).then(go).catch(function (er) { msg(friendly(er), 'err'); }); });
     }
     if (t.closest('[data-wb-scan]')) { msg('Checking the site…', 'ok'); return void act(callFn('platform-connect', { action: 'check', platform_id: W.id })).then(function (r) { return go().then(function () { msg(r.status === 'connected' ? 'Connected. ' + r.pages + ' pages found.' : r.failed ? 'The check found ' + r.failed + ' problem(s). See below.' : 'Checked.', r.failed ? 'err' : 'ok'); }); }).catch(function (er) { msg(friendly(er), 'err'); }); }
   });

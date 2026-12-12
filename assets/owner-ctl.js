@@ -5,7 +5,7 @@
 // It never gives anyone the owner's powers and never transfers ownership. Every save is permanent and logged by the database.
 (function () {
   if (!window.LZOwner || !window.LZ) return;
-  var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc;
+  var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc, UIctl = LZ.ui.for('Powers & continuity', 'crown');
   var $ = function (id) { return document.getElementById(id); };
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
   var C = { dels: [], revs: [], plans: [], reqs: [], evs: [], staff: [], factors: [], form: null, openReq: null };
@@ -179,10 +179,10 @@
     }
     if ((id = f.dataset && f.dataset.ctlRevoke)) {
       e.preventDefault();
-      if (!confirm('Revoke this power now? The person loses it straight away.')) return;
+      return void UIctl.confirm({ title: 'Revoke this power now?', danger: true, points: ['The person loses it straight away.', 'The revocation and your reason are recorded.'], action: 'Revoke power' }).then(function (y) { if (!y) return;
       busy(f, true);
-      return void sb.from('owner_delegation_revocations').insert({ delegation_id: id, reason: f.reason.value.trim() })
-        .then(check).then(loadDelegations).then(repaint).catch(function (err) { busy(f, false); note('ctl-r-' + id, friendly(err), 'err'); });
+      sb.from('owner_delegation_revocations').insert({ delegation_id: id, reason: f.reason.value.trim() })
+        .then(check).then(loadDelegations).then(repaint).catch(function (err) { busy(f, false); note('ctl-r-' + id, friendly(err), 'err'); }); });
     }
     if (f.id === 'ctl-plan-form') {
       e.preventDefault(); busy(f, true);
@@ -247,10 +247,10 @@
     }
     if (f.id === 'succ-withdraw') {
       e.preventDefault();
-      if (!confirm('Withdraw your emergency request?')) return;
+      return void UIctl.confirm({ title: 'Withdraw your emergency request?', points: ['The request stops here.', 'You can open a new one later if you need to.'], action: 'Withdraw request', cancel: 'Keep it open' }).then(function (y) { if (!y) return;
       busy(f, true);
-      return void sb.from('owner_emergency_events').insert({ request_id: f.dataset.req, event_type: 'withdrawn' }).then(check).then(function () { S.steps = null; return succLoad(); }).then(succPaint)
-        .catch(function (err) { busy(f, false); note('succ-msg', friendly(err), 'err'); });
+      sb.from('owner_emergency_events').insert({ request_id: f.dataset.req, event_type: 'withdrawn' }).then(check).then(function () { S.steps = null; return succLoad(); }).then(succPaint)
+        .catch(function (err) { busy(f, false); note('succ-msg', friendly(err), 'err'); }); });
     }
   });
   window.LZSuccession = { home: home };

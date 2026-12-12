@@ -1,0 +1,82 @@
+name: Daily database backup
+
+# Governance Code F5.2, F5.3 and F5.6 (backlog B-10, B-11, B-12).
+# Supabase gives free-plan projects no automatic backups, so every day this job:
+#   1. dumps roles, schema and data with the Supabase CLI (Supabase's documented method),
+#   2. encrypts them with a passphrase only the owner holds (this repository is public),
+#   3. restores the encrypted file into a fresh throwaway Supabase database and checks it against live
+#      (every table and row count, columns, triggers, policies, functions, row-level security),
+#   4. reports the database size against the free plan's 500 MB.
+# The encrypted file is kept as a run artifact for 90 days. Restore steps: docs/operations/database-restore.md.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   LYTMOZ_DB_URL, MOZLYT_DB_URL  each project's Session pooler connection string (Supabase > Connect)
+#   BACKUP_PASSPHRASE             at least 20 characters; keep a copy somewhere safe off your phone
+
+on:
+  schedule:
+    - cron: "41 2 * * *"   # every day, 02:41 Accra time (meets the 24-hour recovery target, F5.1)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Back up ${{ matrix.db }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [lytmoz, mozlyt]
+    env:
+      NAME: ${{ matrix.db }}
+      DB_URL: ${{ matrix.db == 'lytmoz' && secrets.LYTMOZ_DB_URL || secrets.MOZLYT_DB_URL }}
+      SECRET_NAME: ${{ matrix.db == 'lytmoz' && 'LYTMOZ_DB_URL' || 'MOZLYT_DB_URL' }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check the secrets are set
+        run: |
+          if [ -z "$DB_URL" ]; then echo "::error::Add the secret $SECRET_NAME: the project's Session pooler connection string from Supabase > Connect."; exit 1; fi
+          if [ ${#BACKUP_PASSPHRASE} -lt 20 ]; then echo "::error::Add the secret BACKUP_PASSPHRASE (at least 20 characters)."; exit 1; fi
+          pw=$(python3 -c 'import os,urllib.parse as u; print(u.unquote(u.urlsplit(os.environ["DB_URL"]).password or ""))')
+          if [ -n "$pw" ]; then echo "::add-mask::$pw"; fi
+
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start a throwaway Supabase database for the restore test
+        run: |
+          mkdir -p "$RUNNER_TEMP/restore" && cd "$RUNNER_TEMP/restore"
+          supabase init --force
+          supabase db start
+
+      - name: Back up, encrypt, restore and check
+        env:
+          WORK: ${{ runner.temp }}/restore
+          OUT: ${{ runner.temp }}/out
+          FRESH: "0"
+        run: bash scripts/backup/run.sh
+
+      - name: Report
+        if: always()
+        run: |
+          cat "$RUNNER_TEMP/out/report.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "No report. The run stopped before the check; see the failed step above." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the encrypted backup for 90 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.db }}-backup-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/out/*.gpg
+            ${{ runner.temp }}/out/*.sha256
+          retention-days: 90
+          if-no-files-found: error

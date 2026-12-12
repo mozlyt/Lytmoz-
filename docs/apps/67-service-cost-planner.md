@@ -30,54 +30,54 @@ The planner belongs inside App 67. It must reuse existing project, staff, timesh
 11. Save as Draft, submit for commercial review, approve, then issue a versioned quote.
 12. After delivery, compare estimated hours and expenses with actuals and use the variance to improve future estimates.
 
-## 3. Initial role-cost baseline
+## 3. Initial role-cost baseline — Ghana government minimum wage
 
-The first rate card is a **planning baseline**, not a hiring promise, payroll commitment or claim about current Lytmoz expenditure.
+The owner has selected Ghana's National Daily Minimum Wage as the foundation for Lytmoz's internal labour assumptions. Do not use private salary websites or third-party advertised salary medians as the baseline.
 
-Use Ghana advertised-salary evidence as an initial proxy. JobHub Ghana's current salary guide reports:
-- ICT & Software median: GH₵9,750/month, based on 27 salary-listed adverts.
-- Technology & Digital median: GH₵10,500/month, based on 44 salary-listed adverts.
-- Product, Project & Programme Management median: GH₵9,000/month, based on 8 salary-listed adverts.
-- Creative & Design median: GH₵4,500/month, based on 11 salary-listed adverts.
-- Sales, Marketing & Customer Experience median: GH₵4,500/month, based on 49 salary-listed adverts.
-- Business, Finance & Administration median: GH₵4,000/month, based on 28 salary-listed adverts.
+The 2027 National Daily Minimum Wage is **GH₵25.04**, effective 1 January 2027, as stated in paragraph 662 of Ghana's 2027 Budget Statement. Ghana Labour Act, 2003 (Act 651), section 33 sets normal maximum working hours at eight hours a day or forty hours a week.
 
-These are advertised salary medians, not verified payroll survey results. The sample sizes and category definitions must be displayed with the benchmark. Where a Lytmoz role does not match a source category exactly, the selected category is a proxy and must be labelled as such.
+### Lytmoz monthly wage conversion
 
-### Proposed initial role mapping
+For internal planning, use a clearly labelled **27 wage-day monthly conversion**:
 
-| Lytmoz planning role | Monthly planning amount | Benchmark mapping |
-|---|---:|---|
-| Software / Web Engineer | GH₵9,750 | ICT & Software |
-| Systems / Product Architect | GH₵10,500 | Technology & Digital |
-| Project / Delivery Manager | GH₵9,000 | Product, Project & Programme Management |
-| UI / UX / Visual Designer | GH₵4,500 | Creative & Design |
-| Digital Marketing Specialist | GH₵4,500 | Sales, Marketing & Customer Experience |
-| Sales / Business Development | GH₵4,500 | Sales, Marketing & Customer Experience |
-| Finance / Administration | GH₵4,000 | Business, Finance & Administration |
+**GH₵25.04 × 27 wage days = GH₵676.08 monthly base reference.**
 
-The role mapping is a management planning choice based on the closest available category, not a claim that every role in the category earns the median.
+This 27-day conversion is a Lytmoz planning convention for converting the daily floor into a monthly reference. It must not be presented as a separate government-published monthly minimum wage. The statutory daily rate remains the legal floor and the system must update it when the government changes it.
 
-### Productive-hours assumption
+### Lytmoz responsibility bands
 
-For initial modelling only, use **120 productive hours per person per month** (6 productive hours × 20 working days). This is a replaceable planning assumption, not a source-reported Ghana standard.
+The government minimum wage is a floor, not a government salary scale for software engineers, designers, project managers or other specialist roles. Lytmoz therefore applies its own editable responsibility multipliers to the government base. These multipliers are management planning assumptions, not official wage rates:
 
-Initial internal hourly planning cost = monthly planning amount ÷ productive hours.
+| Lytmoz responsibility band | Multiplier | Monthly planning amount |
+|---|---:|---:|
+| Support / routine operations | 1.5× | GH₵1,014.12 |
+| Skilled service delivery | 2.0× | GH₵1,352.16 |
+| Specialist technical delivery | 3.0× | GH₵2,028.24 |
+| Lead / architecture / accountable management | 4.0× | GH₵2,704.32 |
 
-The resulting illustrative hourly rates are:
-- Software / Web Engineer: GH₵81.25
-- Systems / Product Architect: GH₵87.50
-- Project / Delivery Manager: GH₵75.00
-- UI / UX / Visual Designer: GH₵37.50
-- Digital Marketing Specialist: GH₵37.50
-- Sales / Business Development: GH₵37.50
-- Finance / Administration: GH₵33.33
+Initial role mapping:
+- Support and administration: Support / routine operations.
+- Content production, design and standard marketing delivery: Skilled service delivery.
+- Software engineering, systems implementation and specialist digital work: Specialist technical delivery.
+- Architecture, project ownership and delivery leadership: Lead / architecture / accountable management.
+- Sales and business development: assign a band based on actual responsibility and whether compensation is fixed, commission-based or mixed; do not assume commission is a wage substitute.
 
-The planner must show the monthly amount, productive-hours assumption, calculated hourly amount, benchmark source, sample size, benchmark date and assumption status together. It must permit the owner to edit every value and reset to the initial baseline.
+### Productive-hours assumption and calculated internal rates
 
-Employer statutory contributions, benefits, paid leave, equipment and other employment costs are not silently assumed to be zero. Provide separate configurable cost additions. Keep them at **Not configured** until verified against the applicable Ghana rules and Lytmoz's chosen employment terms. Do not claim the planning baseline is a fully loaded payroll cost.
+For initial modelling only, use **120 productive delivery hours per person per month** (6 productive hours × 20 working days). This is an editable Lytmoz planning assumption, not a government standard.
 
-For contractors, use the actual agreed fee or approved contractor rate. For owner labour, use the selected role's economic replacement rate even if no cash salary is currently paid. Do not set founder labour to zero merely because the founder is unpaid.
+| Responsibility band | Monthly amount | Internal cost per productive hour |
+|---|---:|---:|
+| Support / routine operations | GH₵1,014.12 | GH₵8.45 |
+| Skilled service delivery | GH₵1,352.16 | GH₵11.27 |
+| Specialist technical delivery | GH₵2,028.24 | GH₵16.90 |
+| Lead / accountable management | GH₵2,704.32 | GH₵22.54 |
+
+The planner must display the government daily rate, effective date, monthly conversion convention, responsibility multiplier, productive-hours assumption and calculated hourly amount together. The owner can edit the multipliers and productive-hours assumption and reset them to the initial Lytmoz baseline.
+
+These are **gross planning wage assumptions**, not fully loaded employer costs and not a statement of actual wages paid. Employer statutory contributions, benefits, leave, equipment and other employment costs must be separate configurable additions and must be verified before an employee is hired. Do not silently treat them as zero in a final employee-cost quote.
+
+For contractors, use the agreed contractor fee or approved rate, not the employee wage band by default. For owner labour, use the appropriate Lytmoz responsibility band as an economic replacement cost even if no cash salary is currently paid.
 
 ## 4. Cost engine
 
@@ -175,7 +175,7 @@ Keep the default view concise and progressive. Expose detailed calculations and 
 
 ## 9. Acceptance tests
 
-- The initial role rate card loads with every value marked as a provisional planning benchmark.
+- The initial role rate card loads from the Ghana government daily minimum wage with Lytmoz's editable responsibility multipliers; every derived amount is marked as a provisional planning assumption.
 - Editing productive hours recalculates hourly rates without changing monthly salary assumptions.
 - Changing a role rate affects new estimates, not previously approved quotes.
 - The same task cannot be costed twice through overlapping role or overhead entries.

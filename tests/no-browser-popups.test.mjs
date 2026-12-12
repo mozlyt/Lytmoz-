@@ -47,3 +47,16 @@ test('every script that opens a dialog names its app', () => {
     if (uses) assert.match(t, /LZ\.ui\.for\('[^']+', '[a-z-]+'\)/, n + ' gives its dialogs an app name and icon');
   }
 });
+
+test('every dropdown opens the Lytmoz picker, not the phone or browser list', () => {
+  const ui = readFileSync(join(ROOT, 'assets/lz-ui.js'), 'utf8');
+  for (const ev of ['pointerdown', 'mousedown', 'click', 'keydown'])
+    assert.match(ui, new RegExp("doc\\.addEventListener\\('" + ev + "'[^\\n]*closest\\('select'\\)|doc\\.addEventListener\\('" + ev + "', function \\(e\\) \\{ var s = target\\(e\\)|doc\\.addEventListener\\('" + ev + "', function \\(e\\) \\{ if \\(e\\.pointerType"), 'lz-ui.js intercepts ' + ev + ' on dropdowns');
+  assert.match(ui, /LZ\.ui\.pick = pick/, 'lz-ui.js exposes the picker');
+  const out = [];
+  for (const f of files(ROOT)) {
+    const t = code(readFileSync(f, 'utf8'));
+    if (/<select[^>]*\bdata-native\b/.test(t) || /setAttribute\(\s*['"]data-native['"]/.test(t)) out.push(f.replace(ROOT, ''));
+  }
+  assert.deepEqual(out, [], 'Dropdowns must not opt out of the Lytmoz picker:\n' + out.join('\n'));
+});

@@ -873,3 +873,24 @@ html.lz-dlg-open{overflow:hidden}
 .lz-t-x:hover{color:var(--text);background:var(--line)}
 @keyframes lzfade{from{opacity:0}}@keyframes lzrise{from{opacity:0;transform:translateY(8px)}}@keyframes lzsheet{from{transform:translateY(40px);opacity:.4}}
 @media (prefers-reduced-motion:reduce){.lz-dlg-wrap,.lz-dlg,.lz-toast{animation:none}}
+/* Lytmoz picker: the list every dropdown opens (assets/lz-ui.js); a sheet on phones, a panel elsewhere */
+select:not([multiple]):not([disabled]){cursor:pointer}
+.lz-pick{max-width:420px;display:flex;flex-direction:column;overflow:hidden}
+.lz-pick-in{display:flex;flex-direction:column;gap:12px;padding:20px 18px 18px;min-height:0;max-height:inherit}
+.lz-pick-title{margin:0;padding:0 4px;font-family:'Instrument Serif',Georgia,serif;font-weight:400;font-size:24px;line-height:1.15;color:var(--text)}
+.lz-pick-find{margin:0 0 2px}
+.lz-pick-list{list-style:none;margin:0;padding:2px;display:flex;flex-direction:column;gap:4px;overflow:auto;overscroll-behavior:contain;min-height:0;flex:1}
+.lz-pick-list li[hidden]{display:none}
+.lz-pick-grp{padding:10px 12px 2px;font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+.lz-pick-o{width:100%;display:flex;align-items:center;gap:12px;justify-content:space-between;text-align:left;font:inherit;font-size:15.5px;line-height:1.35;color:var(--text);background:transparent;border:1px solid transparent;border-radius:14px;padding:13px 14px;min-height:50px;cursor:pointer}
+.lz-pick-o:hover{background:var(--line)}
+.lz-pick-o:focus-visible{outline:2px solid var(--copper);outline-offset:-2px}
+.lz-pick-o.on{background:#2A2017;border-color:#4A3626;color:var(--copper2);font-weight:600}
+.lz-pick-o i{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--line2);position:relative}
+.lz-pick-o.on i{border-color:var(--copper);background:var(--copper)}
+.lz-pick-o.on i:after{content:'';position:absolute;left:6px;top:2.5px;width:5px;height:10px;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.lz-pick-o[disabled]{opacity:.45;cursor:not-allowed}
+.lz-pick-none{margin:4px;color:var(--muted);font-size:14px}
+.lz-pick .lz-dlg-btns{margin-top:0}
+@media (max-width:640px){.lz-pick{max-width:none;max-height:80vh}.lz-pick-in{padding:16px 14px calc(14px + env(safe-area-inset-bottom))}.lz-pick-in:before{content:'';align-self:center;width:40px;height:4px;border-radius:4px;background:var(--line2);margin:-4px 0 2px}}
+

@@ -13,6 +13,7 @@
 // `done`), and on failure keeps the dialog open with the error in plain words, so nothing is lost.
 // Dangerous actions (danger: true) are red, focus starts on Cancel, and Enter never confirms them by accident;
 // irreversible: true says it cannot be undone; typeToConfirm: '<text>' makes the person type it first.
+// Dropdowns: every <select> opens the Lytmoz picker (below) instead of the phone's or browser's own list.
 (function () {
   var LZ = window.LZ = window.LZ || {};
   var doc = document, openCount = 0, toastBox = null;
@@ -147,6 +148,95 @@
     });
   }
 
+  // ---------- Lytmoz picker: every dropdown (<select>) opens this list instead of the phone's or browser's own ----------
+  // Nothing to call: it applies to every single-choice <select> on the page, now and later. The <select> stays in the
+  // page and keeps its value, so forms, saving and permissions work as before; only the list that opens is ours.
+  // Opt out (rare): <select data-native>. Title: data-lz-title, aria-label, or the select's label text.
+  function pickTitle(sel) {
+    var t = sel.getAttribute('data-lz-title') || sel.getAttribute('aria-label') || '';
+    if (!t && sel.id) { var l = doc.querySelector('label[for="' + (window.CSS && CSS.escape ? CSS.escape(sel.id) : sel.id) + '"]'); if (l) t = l.textContent; }
+    if (!t) { var p = sel.closest('label'); if (p) { var c = p.cloneNode(true); c.querySelectorAll('select,input,textarea,button,.lz-opt,.lz-hint').forEach(function (x) { x.remove(); }); t = c.textContent; } }
+    if (!t) t = sel.title || '';
+    t = t.replace(/\s+/g, ' ').replace(/\s*·.*$/, '').replace(/[:*]\s*$/, '').trim();
+    return t || 'Choose one';
+  }
+  function plain(sel) { return !(sel instanceof HTMLSelectElement) || sel.multiple || sel.size > 1 || sel.disabled || sel.hasAttribute('data-native'); }
+  var picking = null;
+  function pick(sel) {
+    if (picking || plain(sel)) return;
+    var opts = [].slice.call(sel.options), rows = [], tid = 'lzp-t-' + Date.now();
+    var many = opts.filter(function (o) { return !o.hidden; }).length > 8;
+    [].forEach.call(sel.children, function (n) {
+      if (n.tagName === 'OPTGROUP') { if (n.children.length) rows.push('<li class="lz-pick-grp" role="presentation">' + esc(n.label) + '</li>'); [].forEach.call(n.children, row); }
+      else if (n.tagName === 'OPTION') row(n);
+    });
+    function row(o) {
+      if (o.hidden) return;
+      var on = o.index === sel.selectedIndex;
+      rows.push('<li role="presentation"><button type="button" role="option" class="lz-pick-o' + (on ? ' on' : '') + '" data-i="' + o.index + '" aria-selected="' + on + '"' + (o.disabled ? ' disabled' : '') + '>' +
+        '<span>' + esc(o.label || o.text) + '</span><i aria-hidden="true"></i></button></li>');
+    }
+    var wrap = doc.createElement('div'); wrap.className = 'lz-dlg-wrap lz-pick-wrap';
+    wrap.innerHTML = '<div class="lz-dlg lz-pick" role="dialog" aria-modal="true" aria-labelledby="' + tid + '"><div class="lz-pick-in">' +
+      '<h2 id="' + tid + '" class="lz-pick-title">' + esc(pickTitle(sel)) + '</h2>' +
+      (many ? '<input class="lz-pick-find" type="text" enterkeyhint="search" placeholder="Search" aria-label="Search the list" autocomplete="off">' : '') +
+      '<ul class="lz-pick-list" role="listbox" aria-labelledby="' + tid + '">' + rows.join('') + '</ul>' +
+      '<p class="lz-pick-none" hidden>Nothing matches.</p>' +
+      '<div class="lz-dlg-btns"><button type="button" class="btn ghost" data-lz-cancel>Cancel</button></div></div></div>';
+    doc.body.appendChild(wrap); openCount++; doc.documentElement.classList.add('lz-dlg-open'); picking = wrap;
+    var list = wrap.querySelector('.lz-pick-list'), find = wrap.querySelector('.lz-pick-find'), none = wrap.querySelector('.lz-pick-none');
+    function buttons() { return [].filter.call(list.querySelectorAll('.lz-pick-o'), function (b) { return !b.disabled && !b.closest('li').hidden; }); }
+    function close(focusBack) {
+      if (picking !== wrap) return; picking = null; openCount--; if (!openCount) doc.documentElement.classList.remove('lz-dlg-open');
+      wrap.classList.add('out'); setTimeout(function () { wrap.remove(); }, 160);
+      doc.removeEventListener('keydown', key, true);
+      if (focusBack !== false) { try { sel.focus({ preventScroll: true }); } catch (e) {} }
+    }
+    function choose(i) {
+      var changed = sel.selectedIndex !== i; sel.selectedIndex = i; close();
+      if (changed) { sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); }
+    }
+    function key(e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+      var b = buttons(), at = b.indexOf(doc.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!b.length) return;
+        var n = at < 0 ? (e.key === 'ArrowDown' ? 0 : b.length - 1) : Math.min(b.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1))); b[n].focus(); return; }
+      if (e.key === 'Home' || e.key === 'End') { if (doc.activeElement === find) return; e.preventDefault(); if (b.length) (e.key === 'Home' ? b[0] : b[b.length - 1]).focus(); return; }
+      if (e.key === 'Enter' && doc.activeElement === find) { e.preventDefault(); if (b.length === 1) choose(+b[0].getAttribute('data-i')); else if (b.length) b[0].focus(); return; }
+      if (e.key === 'Tab') { var f = [].filter.call(wrap.querySelectorAll('button,input'), function (x) { return !x.disabled && x.offsetParent !== null; });
+        if (!f.length) return; var a = f[0], z = f[f.length - 1];
+        if (e.shiftKey && doc.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && doc.activeElement === z) { e.preventDefault(); a.focus(); } return; }
+      if (!find && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { // type a letter to jump, as a dropdown does
+        var ch = e.key.toLowerCase(), start = at + 1;
+        for (var k = 0; k < b.length; k++) { var c = b[(start + k) % b.length]; if (c.textContent.trim().toLowerCase().indexOf(ch) === 0) { c.focus(); break; } } }
+    }
+    doc.addEventListener('keydown', key, true);
+    list.addEventListener('click', function (e) { var b = e.target.closest('.lz-pick-o'); if (b && !b.disabled) choose(+b.getAttribute('data-i')); });
+    wrap.querySelector('[data-lz-cancel]').addEventListener('click', function () { close(); });
+    wrap.addEventListener('mousedown', function (e) { if (e.target === wrap) close(); });
+    if (find) find.addEventListener('input', function () {
+      var q = find.value.trim().toLowerCase(), shown = 0;
+      list.querySelectorAll('li').forEach(function (li) { var b = li.querySelector('.lz-pick-o'); if (!b) return;
+        var hit = !q || b.textContent.toLowerCase().indexOf(q) >= 0; li.hidden = !hit; if (hit) shown++; });
+      list.querySelectorAll('.lz-pick-grp').forEach(function (g) { var n = g.nextElementSibling, any = false;
+        while (n && !n.classList.contains('lz-pick-grp')) { if (!n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; });
+      none.hidden = shown > 0;
+    });
+    setTimeout(function () { var cur = list.querySelector('.lz-pick-o.on') || buttons()[0];
+      if (cur) cur.scrollIntoView({ block: 'center' });
+      if (find && !matchMedia('(pointer:coarse)').matches) find.focus(); else if (cur) cur.focus({ preventScroll: true }); }, 30);
+  }
+  // Stop the native list from opening and open ours. A touch opens on the tap (not when a scroll starts on the field).
+  var lastTouch = 0;
+  function target(e) { var s = e.target && e.target.closest ? e.target.closest('select') : null; return s && !plain(s) ? s : null; }
+  doc.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse' && target(e)) { lastTouch = Date.now(); e.preventDefault(); } }, true);
+  doc.addEventListener('mousedown', function (e) { var s = target(e); if (!s) return; e.preventDefault();
+    if (e.button === 0 && Date.now() - lastTouch > 800) { try { s.focus({ preventScroll: true }); } catch (x) {} pick(s); } }, true);
+  doc.addEventListener('click', function (e) { var s = target(e); if (!s) return; e.preventDefault();
+    if (Date.now() - lastTouch <= 800) { try { s.focus({ preventScroll: true }); } catch (x) {} pick(s); } }, true);
+  doc.addEventListener('keydown', function (e) { var s = target(e); if (!s || picking) return;
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'F4' || (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) { e.preventDefault(); pick(s); } }, true);
+
   function bind(app, ic) {
     function ctx(o) { o = o || {}; if (o.app === undefined) o.app = app; if (o.icon === undefined) o.icon = ic; return o; }
     return {
@@ -163,4 +253,5 @@
   LZ.ui = bind(null, null);
   LZ.ui.for = bind;
   LZ.ui.notify = notify;
+  LZ.ui.pick = pick;
 })();

@@ -39,8 +39,8 @@ Use Ghana advertised-salary evidence as an initial proxy. JobHub Ghana's current
 - Technology & Digital median: GH₵10,500/month, based on 44 salary-listed adverts.
 - Product, Project & Programme Management median: GH₵9,000/month, based on 8 salary-listed adverts.
 - Creative & Design median: GH₵4,500/month, based on 11 salary-listed adverts.
-- Sales, Marketing & Customer Experience median: GH₵4,500/month, based on 13 salary-listed adverts.
-- Business, Finance & Administration median: GH₵4,000/month, based on 13 salary-listed adverts.
+- Sales, Marketing & Customer Experience median: GH₵4,500/month, based on 49 salary-listed adverts.
+- Business, Finance & Administration median: GH₵4,000/month, based on 28 salary-listed adverts.
 
 These are advertised salary medians, not verified payroll survey results. The sample sizes and category definitions must be displayed with the benchmark. Where a Lytmoz role does not match a source category exactly, the selected category is a proxy and must be labelled as such.
 

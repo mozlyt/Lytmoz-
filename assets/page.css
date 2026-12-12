@@ -61,3 +61,64 @@ details p{margin:10px 0 0}
 .acquisition-note h2{margin:0 0 12px;color:#F2EDE4;font-family:'Instrument Serif',Georgia,serif;font-size:clamp(27px,3.4vw,38px);font-weight:400;line-height:1.08}
 .acquisition-note p{margin:0;color:#B8AFA4;font-size:15px;line-height:1.8;max-width:900px}
 @media(max-width:600px){.acquisition-note{padding:22px 20px;margin:26px 0}}
+
+/* Public service catalogue refresh */
+.site-nav{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.site-nav a{color:#C9C0B4;text-decoration:none;font-size:14px;font-weight:600}
+.site-nav a:hover{color:#E2A97F}
+.home-hero{padding-top:76px;padding-bottom:82px;max-width:1040px}
+.home-hero h1{max-width:900px;font-size:clamp(48px,8vw,88px);line-height:.99;margin-top:18px}
+.home-hero .lead{max-width:760px;font-size:clamp(18px,2.2vw,21px)}
+.hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.home-section{padding-top:64px;padding-bottom:76px}
+.section-heading{max-width:720px;margin-bottom:28px}
+.section-heading h2,.two-paths h2,.consult-section h2{margin:10px 0 14px;font-size:clamp(34px,5vw,54px)}
+.section-heading p,.two-paths p,.consult-section p{color:#A9A096;line-height:1.75}
+.service-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.service-card{display:flex;flex-direction:column;gap:10px;min-height:210px;padding:24px;border:1px solid #2A2622;border-radius:20px;background:#151311;color:#F2EDE4;text-decoration:none;transition:border-color .2s,transform .2s}
+.service-card:hover{border-color:#C98A5E;transform:translateY(-2px);color:#F2EDE4}
+.service-card h3{font-size:21px;margin:0}
+.service-card p{font-size:14px;line-height:1.7;color:#A9A096;margin:0}
+.service-number{font-size:12px;letter-spacing:2px;color:#C98A5E;font-weight:700}
+.card-link{margin-top:auto;color:#D99B70;font-size:13px;font-weight:700}
+.home-band{background:#171513;border-top:1px solid #2A2622;border-bottom:1px solid #2A2622}
+.two-paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px;padding-top:68px;padding-bottom:68px}
+.two-paths>div{padding:28px;border:1px solid #342F29;border-radius:22px}
+.content-page{padding-top:24px;padding-bottom:72px}
+.content-page h1{margin-top:12px}
+.content-page section{margin-top:48px}
+.content-page h2{margin:0 0 14px;font-size:clamp(28px,4vw,38px)}
+.content-page p{line-height:1.8}
+.service-list{margin-top:36px;border-top:1px solid #2A2622}
+.service-row{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:24px 0;border-bottom:1px solid #2A2622}
+.service-row h2{margin:8px 0;font-size:clamp(24px,3vw,32px)}
+.service-row p{margin:0;max-width:650px}
+.service-row .btn{flex:none}
+.service-definition{padding:24px;border:1px solid #3A342E;border-radius:20px;background:#171513}
+.service-definition h2{margin-top:0}
+.checks{padding-left:22px;display:grid;gap:12px}
+.checks li{padding-left:4px;color:#C9C0B4;line-height:1.7}
+.steps{padding-left:24px;display:grid;gap:12px;color:#C9C0B4;line-height:1.7}
+.service-cta,.consult-inline{margin-top:56px;padding:30px;border-radius:22px;background:#F2EDE4;color:#0E0D0C}
+.service-cta h2,.consult-inline h2{margin:0 0 12px;color:#0E0D0C}
+.service-cta p,.consult-inline p{color:#4A423A}
+.service-cta .btn,.consult-inline .btn{margin:8px 10px 0 0}
+.service-cta .btn.ghost{color:#0E0D0C;border-color:#0E0D0C}
+.consult-section{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,.9fr);gap:42px;padding-top:76px;padding-bottom:84px}
+.consult-form{display:grid;gap:14px;padding:26px;background:#F2EDE4;border-radius:22px;color:#0E0D0C}
+.consult-form label{display:grid;gap:7px;font-size:14px;font-weight:700}
+.consult-form input,.consult-form textarea{width:100%;padding:13px 14px;border:1px solid #CFC6B8;border-radius:12px;background:#fff;font:inherit;color:#0E0D0C}
+.consult-form textarea{resize:vertical}
+.consult-form button{border:0;cursor:pointer}
+.form-note{font-size:12px;color:#6B6259;line-height:1.6;margin:0}
+.related{display:flex;gap:10px;flex-wrap:wrap;margin-top:28px}
+.related a{border:1px solid #3A342E;padding:10px 14px;border-radius:999px;text-decoration:none;color:#F2EDE4}
+@media(max-width:680px){
+ .site-nav{gap:12px}.site-nav a{font-size:12px}
+ .home-hero{padding-top:54px;padding-bottom:58px}
+ .service-grid,.two-paths,.consult-section{grid-template-columns:1fr}
+ .service-card{min-height:175px}
+ .service-row{align-items:flex-start;flex-direction:column}
+ .service-row .btn{width:100%}
+ .consult-form{padding:20px}
+}

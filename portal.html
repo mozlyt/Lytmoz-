@@ -1098,7 +1098,13 @@
     return LZ.me().then(function (p) {
       if (!p) throw new Error('We could not open your account. Please try again in a moment.');
       if (p.role !== 'client') { sb.auth.signOut(); throw new Error('This page is for clients. The Lytmoz team logs in at HQ.'); }
-      return load(p);
+      return load(p).then(function () {
+        var checkoutReturn = sessionStorage.getItem('lytmoz_checkout_return');
+        if (checkoutReturn && /^https:\\/\\/lytmoz\\.com\\/checkout\\//.test(checkoutReturn)) {
+          sessionStorage.removeItem('lytmoz_checkout_return');
+          location.replace(checkoutReturn);
+        }
+      });
     });
   }
 

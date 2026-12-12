@@ -10,6 +10,8 @@ union all select 'col', count(*)::text, left(md5(string_agg(table_name||'.'||col
   from information_schema.columns where table_schema='public'
 union all select 'trg', count(*)::text, left(md5(string_agg(c.relname||'.'||pg_get_triggerdef(t.oid), '|' order by c.relname, t.tgname)),8)
   from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and not t.tgisinternal
+union all select 'tblacl', count(*)::text, left(md5(string_agg(c.relname||c.relkind::text||coalesce(c.relacl::text,''), '|' order by c.relname)),8)
+  from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','S','v','m')
 union all select 'rls_off', count(*)::text, '' from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity
 union all select 'anon_definer', count(*)::text, '' from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prosecdef and has_function_privilege('anon', p.oid, 'execute')
 order by 1;

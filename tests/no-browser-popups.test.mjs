@@ -60,3 +60,15 @@ test('every dropdown opens the Lytmoz picker, not the phone or browser list', ()
   }
   assert.deepEqual(out, [], 'Dropdowns must not opt out of the Lytmoz picker:\n' + out.join('\n'));
 });
+
+test('database backups stay encrypted and restore-tested (Governance Code F5.2, F5.3)', () => {
+  const wf = readFileSync(join(ROOT, '.github/workflows/database-backup.yml'), 'utf8');
+  const run = readFileSync(join(ROOT, 'scripts/backup/run.sh'), 'utf8');
+  const upload = wf.slice(wf.indexOf('actions/upload-artifact'));
+  assert.match(upload, /\*\.gpg/, 'only the encrypted file is uploaded');
+  assert.doesNotMatch(upload, /\.sql|\.tar\.gz\s*$|\/\*\s*$/m, 'no plain dump (.sql, .tar.gz or a whole folder) is uploaded');
+  assert.doesNotMatch(wf, /git-auto-commit|git push|git commit/, 'backups are never committed to this public repository');
+  assert.match(run, /--symmetric --cipher-algo AES256/, 'backups are encrypted with AES-256');
+  assert.match(run, /restore-prep\.sql -f \/tmp\/restore\/schema\.sql/, 'the restore test runs restore-prep.sql before schema.sql');
+  assert.match(run, /compare\.py/, 'the restored copy is compared with live');
+});

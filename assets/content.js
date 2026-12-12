@@ -44,7 +44,7 @@
       } catch (e) {}
     }
   }
-  var KEY = 'lz-site-v1';
+  var KEY = 'lz-site-v2';
   if (!preview) { try { apply(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) {} }
   var token = cfg.supabaseKey;
   if (preview) {

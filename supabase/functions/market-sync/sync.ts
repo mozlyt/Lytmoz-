@@ -68,17 +68,28 @@ export function woo(products: any[]): Listing[] {
       buy_url: https(p.permalink), hidden: p.is_purchasable === false || p.is_in_stock === false };
   });
 }
+// A buy link may hold {id}: each listing then links to its own page at the business (e.g. shop.html?p={id}).
+export function linkFor(buyUrl: string | null | undefined, ref: string): string | null {
+  if (!buyUrl) return null;
+  const u = safeBase(buyUrl.indexOf("{id}") >= 0 ? buyUrl.split("{id}").join(encodeURIComponent(ref)) : buyUrl);
+  return u ? u.href.slice(0, 1000) : null;
+}
 export function mapped(rows: any[], map: Record<string, unknown>, buyUrl: string | null | undefined): Listing[] {
   const f = (k: string) => (typeof map[k] === "string" ? (map[k] as string) : null);
   const hide = Array.isArray(map.hidden) ? (map.hidden as unknown[]).map(String) : [];
-  const base = safeBase(buyUrl || undefined);
+  const base = safeBase(buyUrl ? buyUrl.split("{id}").join("x") : undefined);
   const root = base ? new URL("/", base) : null;
-  return rows.map((r) => ({
-    ref: String(r[f("id") || "id"] ?? ""), name: text(r[f("name") || "name"], 160) || "", description: f("description") ? text(r[f("description")!]) : null,
-    price: f("price") ? money(r[f("price")!]) : null, photo: f("photo") ? https(r[f("photo")!], root) : null,
-    category: f("category") ? text(r[f("category")!], 60) : null, buy_url: base ? base.href : null,
-    hidden: f("status") ? hide.includes(String(r[f("status")!])) : false,
-  }));
+  return rows.map((r0) => {
+    // a plain list of names (e.g. a business's list of services): each name is its own reference
+    const r = typeof r0 === "string" ? { [f("id") || "id"]: r0, [f("name") || "name"]: r0 } : (r0 || {});
+    const ref = String(r[f("id") || "id"] ?? "");
+    return {
+      ref, name: text(r[f("name") || "name"], 160) || "", description: f("description") ? text(r[f("description")!]) : null,
+      price: f("price") ? money(r[f("price")!]) : null, photo: f("photo") ? https(r[f("photo")!], root) : null,
+      category: f("category") ? text(r[f("category")!], 60) : null, buy_url: ref ? linkFor(buyUrl, ref) : null,
+      hidden: f("status") ? hide.includes(String(r[f("status")!])) : false,
+    };
+  });
 }
 
 // reads one source; returns listings or throws a short, plain reason

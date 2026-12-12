@@ -66,7 +66,8 @@
 <script src="/config.js?v=4"></script>
 <script>
 // A Lytmoz marketplace (App 23): listings from the shops and businesses it is connected to, arranged in HQ.
-// Read through market_public; questions go to mk_enquire. Buying happens at the shop that sells the item.
+// Read through market_public; questions go to mk_enquire. Buying happens at the shop that sells the item;
+// a tap on Buy / Book is counted (mk_buy_tap: counts only, no personal data).
 (function () {
   var cfg = window.LYTMOZ, app = document.getElementById('app');
   var slug = (new URLSearchParams(location.search).get('m') || '').toLowerCase();
@@ -110,7 +111,7 @@
     el.className = 'sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', i.name);
     el.innerHTML = '<div class="box"><button type="button" class="x" data-close aria-label="Close">×</button>' + photo(i) +
       '<div class="bd"><span class="tag">' + (i.kind === 'service' ? 'Service' : 'Product') + '</span><h3>' + esc(i.name) + '</h3>' + price(i) + (i.description ? '<p>' + esc(i.description) + '</p>' : '') +
-      (buy ? '<a class="btn" href="' + esc(buy) + '" target="_blank" rel="noopener">' + (i.kind === 'service' ? 'Book at the shop' : 'Buy at the shop') + '</a>' : '') +
+      (buy ? '<a class="btn" data-buy href="' + esc(buy) + '" target="_blank" rel="noopener">' + (i.kind === 'service' ? 'Book' : 'Buy at the shop') + '</a>' : '') +
       '<button type="button" class="btn alt" data-ask>Ask a question</button>' +
       '<form id="ask" hidden class="bd" style="padding:0"><label>Your name<input name="n" maxlength="120" autocomplete="name" required></label>' +
       '<label>Phone or WhatsApp<input name="w" maxlength="40" inputmode="tel" autocomplete="tel" required></label>' +
@@ -118,6 +119,7 @@
     document.body.appendChild(el); document.body.style.overflow = 'hidden';
     function close() { el.remove(); document.body.style.overflow = ''; }
     el.addEventListener('click', function (e) {
+      if (e.target.closest('[data-buy]')) { try { sb.rpc('mk_buy_tap', { slug_: slug, iid: i.id }).then(function () {}, function () {}); } catch (x) {} }
       if (e.target === el || e.target.closest('[data-close]')) close();
       if (e.target.closest('[data-ask]')) { var f = el.querySelector('#ask'); f.hidden = false; e.target.closest('[data-ask]').hidden = true; f.n.focus(); }
     });

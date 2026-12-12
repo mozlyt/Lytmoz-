@@ -6,7 +6,7 @@
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;
   var $ = function (id) { return document.getElementById(id); };
-  var S = { view: 'list', id: null, tab: 'listings', who: null, list: null, data: null, err: null, busy: false, form: null, filter: 'all', q: '' };
+  var S = { view: 'list', id: null, tab: 'listings', who: null, list: null, data: null, err: null, busy: false, form: null, filter: 'all', q: '', fresh: {} };
   var ST = { planning: ['Not published', 'amber'], live: ['Open', 'green'], paused: ['Paused', 'amber'], archived: ['Archived', ''] };
   var TABS = [['listings', 'Listings'], ['sources', 'Sources'], ['categories', 'Categories'], ['settings', 'Look & settings'], ['history', 'History']];
 
@@ -38,7 +38,18 @@
   }
   function paint() { var b = $('ec-root'); if (b) b.innerHTML = render(); }
   function go() { var b = $('ec-root'); if (!b) return Promise.resolve(); if (!b.innerHTML) b.innerHTML = '<p class="muted">Loading marketplaces…</p>'; return load().then(paint); }
-  function open(id) { S.view = id ? 'detail' : 'list'; S.id = id || null; S.form = null; S.tab = 'listings'; S.data = null; var b = $('ec-root'); if (b) b.innerHTML = ''; return go(); }
+  function open(id) { S.view = id ? 'detail' : 'list'; S.id = id || null; S.form = null; S.tab = 'listings'; S.data = null; var b = $('ec-root'); if (b) b.innerHTML = ''; return go().then(freshen); }
+  // when a manager opens a marketplace, sources not read for 6 hours are read again quietly, at most every 10 minutes
+  // (the daily run reads the rest)
+  var SIX_H = 6 * 3600 * 1000;
+  function freshen() {
+    var d = S.data, pid = S.id; if (!d || !d.manager || d.platform.status === 'archived' || Date.now() - (S.fresh[pid] || 0) < 600000) return;
+    var due = d.sources.filter(function (s) { return s.kind !== 'manual' && (!s.last_sync_at || Date.now() - new Date(s.last_sync_at).getTime() > SIX_H); });
+    if (!due.length) return; S.fresh[pid] = Date.now();
+    var note = $('ec-fresh'); if (note) { note.hidden = false; note.textContent = 'Updating ' + due.map(function (s) { return s.label; }).join(', ') + '…'; }
+    due.reduce(function (p, s) { return p.then(function () { return callFn('market-sync', { source: s.id }).catch(function () {}); }); }, Promise.resolve())
+      .then(function () { if (S.id === pid && S.view === 'detail' && !S.busy && !S.form) return go(); var n = $('ec-fresh'); if (n) n.hidden = true; });
+  }
 
   // ---------- list ----------
   function render() {
@@ -68,6 +79,8 @@
       '<div class="card stack" style="gap:8px"><h3 style="margin:0">' + esc(p.name) + '</h3>' +
       '<small class="muted">' + (live ? '<a href="' + esc(p.public_url) + '" target="_blank" rel="noopener">' + esc(p.public_url) + '</a>' : esc(p.link) + ' · opens when published') + '</small>' +
       '<small class="muted">' + d.items.filter(function (i) { return i.visible && !i.missing; }).length + ' shown · ' + d.items.length + ' listings · ' + d.categories.length + ' categories · ' + d.sources.filter(function (s) { return s.kind !== 'manual'; }).length + ' sources</small>' +
+      '<small class="muted">Buy / Book taps: ' + ((d.taps && d.taps.d7) || 0) + ' this week · ' + ((d.taps && d.taps.d30) || 0) + ' in 30 days</small>' +
+      '<small id="ec-fresh" class="muted" hidden></small>' +
       (m ? '<div class="row" style="gap:8px;flex-wrap:wrap">' + (p.status === 'planning' ? '<button type="button" class="btn small" data-ec-state="publish">Publish</button>' : '') +
         (live ? '<button type="button" class="btn small ghost" data-ec-form="state:pause">Pause</button>' : '') + (p.status === 'paused' ? '<button type="button" class="btn small" data-ec-form="state:resume">Reopen</button>' : '') +
         (live || p.status === 'paused' ? '<button type="button" class="btn small ghost" data-ec-form="state:unpublish">Unpublish</button>' : '') +
@@ -90,6 +103,15 @@
       '<label>Category' + catSelect(d, i.category_id || null, 'category_id') + '</label>' +
       '<p id="ec-item-msg" class="msg" hidden></p><div class="row" style="gap:8px"><button class="btn small" type="submit">Save</button><button class="btn small ghost" type="button" data-ec-form="">Cancel</button></div></form>';
   }
+  // price, photo and description that a listing's source does not supply; later syncs keep them
+  function detForm(d, i) {
+    var F = i.hq_fields || [], cur = esc((d.platform.settings && d.platform.settings.currency) || i.currency || 'GHS');
+    return '<form id="ec-det" data-id="' + i.id + '" class="stack" style="gap:8px;margin-top:6px"><small class="muted">' + esc(i.source) + ' does not supply these. What you add here stays when it is read again.</small>' +
+      (F.indexOf('price') >= 0 ? '<label>Price (' + cur + ', leave empty for "Ask for price")<input name="price" inputmode="decimal" value="' + esc(i.price == null ? '' : i.price) + '"></label>' : '') +
+      (F.indexOf('description') >= 0 ? '<label>Description<textarea name="description" rows="3" maxlength="4000">' + esc(i.description || '') + '</textarea></label>' : '') +
+      (F.indexOf('photo') >= 0 ? '<label>Photo link (https)<input name="photo_url" maxlength="1000" value="' + esc(i.photo_url || '') + '" autocapitalize="off"></label>' : '') +
+      '<p id="ec-det-msg" class="msg" hidden></p><div class="row" style="gap:8px"><button class="btn small" type="submit">Save</button><button class="btn small ghost" type="button" data-ec-form="">Cancel</button></div></form>';
+  }
   function listings(d, m) {
     var t = S.q.toLowerCase(), all = d.items.filter(function (i) {
       return (S.filter === 'all' || (S.filter === 'shown' && i.visible && !i.missing) || (S.filter === 'hidden' && !i.visible && !i.missing) || (S.filter === 'missing' && i.missing)) &&
@@ -104,14 +126,16 @@
       return '<div class="card" style="display:flex;gap:10px;padding:10px;align-items:flex-start">' +
         '<div style="width:56px;height:56px;flex:none;border-radius:10px;background:var(--panel2,#eef3ef);overflow:hidden;display:grid;place-items:center">' + (i.photo_url ? '<img src="' + esc(i.photo_url) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">' : '<span class="muted">' + esc(i.name.charAt(0)) + '</span>') + '</div>' +
         '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><strong style="overflow-wrap:anywhere">' + esc(i.name) + '</strong>' +
-        '<small>' + money(i) + ' · ' + (i.kind === 'service' ? 'Service' : 'Product') + ' · ' + esc(i.source) + '</small>' +
+        '<small>' + money(i) + ' · ' + (i.kind === 'service' ? 'Service' : 'Product') + ' · ' + esc(i.source) + (i.taps_30 ? ' · ' + i.taps_30 + ' tap' + (i.taps_30 === 1 ? '' : 's') + ' in 30 days' : '') + '</small>' +
         '<span>' + (i.missing ? pill('No longer at the shop', 'red') : i.visible ? pill('Shown', 'green') : pill('Hidden', 'amber')) + '</span>' +
         (m ? '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">' +
           '<select data-ec-cat="' + i.id + '" aria-label="Category for ' + esc(i.name) + '" style="max-width:180px">' + catSelect(d, i.category_id).replace(/^<select name="category">|<\/select>$/g, '') + '</select>' +
           (i.missing ? '' : '<button type="button" class="btn small ghost" data-ec-vis="' + i.id + '" data-v="' + !i.visible + '">' + (i.visible ? 'Hide' : 'Show') + '</button>') +
           (!auto ? '<button type="button" class="btn small ghost" data-ec-move="' + i.id + '" data-d="-1" aria-label="Move up">↑</button><button type="button" class="btn small ghost" data-ec-move="' + i.id + '" data-d="1" aria-label="Move down">↓</button>' : '') +
           (i.source_kind === 'manual' ? '<button type="button" class="btn small ghost" data-ec-form="edit:' + i.id + '">Edit</button>' : '') +
+          (i.source_kind !== 'manual' && (i.hq_fields || []).length ? '<button type="button" class="btn small ghost" data-ec-form="det:' + i.id + '">Add details</button>' : '') +
           (i.source_kind === 'manual' || i.missing ? '<button type="button" class="btn small ghost" data-ec-del="' + i.id + '">Remove</button>' : '') + '</div>' : '') +
+        (S.form === 'det:' + i.id ? detForm(d, i) : '') +
         '</div></div>';
     }).join('');
     return top + '<div class="stack" style="gap:8px">' + (rows || '<p class="muted">' + (d.items.length ? 'Nothing matches.' : 'No listings yet. Add a source or add a listing by hand.') + '</p>') + '</div>' +
@@ -144,11 +168,12 @@
         '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">' + [['id', 'Id field (needed)', 'id'], ['name', 'Name field (needed)', 'name'], ['price', 'Price field', 'suggested_price'], ['photo', 'Photo field', 'photo'], ['category', 'Category field', 'category'], ['description', 'Description field', 'description'], ['status', 'Status field', 'status']].map(function (x) {
           return '<label>' + x[1] + '<input name="map_' + x[0] + '" maxlength="41" placeholder="' + x[2] + '" autocapitalize="off"></label>'; }).join('') + '</div>' +
         '<label>Status values that mean hidden (comma separated)<input name="hidden" maxlength="200" placeholder="e.g. hidden, out_of_stock" autocapitalize="off"></label>' +
-        '<label>Shop page link for "Buy" (https)<input name="buy_url" maxlength="300" placeholder="e.g. https://mozlyt.com/gh/shop.html" autocapitalize="off"></label>' +
+        '<label>Link for "Buy" or "Book" (https)<input name="buy_url" maxlength="300" placeholder="e.g. https://mozlyt.com/gh/shop.html?p={id}" autocapitalize="off"></label>' +
+        '<small class="muted">Put {id} where each item\'s own number goes, and every listing links to its own page. A catalogue that is only a list of names (like a list of services): use name for both the id and name fields.</small>' +
         '<label>Its listings are<select name="item_kind"><option value="product">Products</option><option value="service">Services</option></select></label>' +
         '<p id="ec-conn-msg" class="msg" hidden></p><div><button class="btn small" type="submit">Add the business</button></div></form></div>';
     }
-    return (list || '<p class="muted">No sources yet. Listings added by hand stay under Listings.</p>') + add;
+    return (list ? list + '<small class="muted">Every source is read again each day at 03:17, and when you open this marketplace more than 6 hours after its last read.</small>' : '<p class="muted">No sources yet. Listings added by hand stay under Listings.</p>') + add;
   }
   function categories(d, m) {
     var rows = d.categories.map(function (c, n) {
@@ -175,7 +200,8 @@
     var W = { created: 'Created', settings: 'Settings changed', source_added: 'Source added', source_removed: 'Source removed', synced: 'Synced', listing: 'Listing', listings_ordered: 'Listings reordered',
       category: 'Category', published: 'Published', paused: 'Paused', resumed: 'Reopened', unpublished: 'Unpublished', archived: 'Archived', enquiry: 'Question from a visitor' };
     return '<div class="card stack" style="gap:6px">' + (d.history.map(function (h) {
-      var x = h.detail || {}, extra = h.kind === 'synced' ? (x.ok ? (x.source + ': ' + x.seen + ' read, ' + x.added + ' new, ' + x.gone + ' no longer there') : (x.source + ': ' + (x.error || 'failed')))
+      var x = h.detail || {}; if (h.kind === 'synced' && x.by && !h.who) h = Object.assign({}, h, { who: x.by });
+      var extra = h.kind === 'synced' ? (x.ok ? (x.source + ': ' + x.seen + ' read, ' + x.added + ' new, ' + x.gone + ' no longer there') : (x.source + ': ' + (x.error || 'failed')))
         : h.kind === 'listing' || h.kind === 'category' ? ((x.name || '') + (x.action ? ' · ' + x.action : '')) : h.kind === 'enquiry' ? (x.item_name || 'General question') : h.kind.indexOf('source') === 0 ? (x.label || '') : '';
       return '<div style="font-size:13.5px"><strong>' + esc(W[h.kind] || h.kind) + '</strong>' + (extra ? ' · ' + esc(extra) : '') + ' <span class="muted">' + when(h.at) + (h.who ? ' · ' + esc(h.who) : '') + '</span>' + (h.note ? '<div class="muted">' + esc(h.note) + '</div>' : '') + '</div>';
     }).join('') || '<p class="muted">Nothing yet.</p>') + '</div>';
@@ -215,6 +241,8 @@
     if (f.id === 'ec-state') return void act(rpc('mk_set_state', { pid: S.id, action_: f.dataset.action, why_: f.why.value.trim() })).then(function () { S.form = null; return redo('Done.'); }).catch(function (er) { formErr('ec-state-msg', friendly(er)); });
     if (f.id === 'ec-item') { var body = { kind: f.kind.value, name: f.name.value.trim(), price: f.price.value.trim(), description: f.description.value.trim(), photo_url: f.photo_url.value.trim(), buy_url: f.buy_url.value.trim(), category_id: f.category_id.value || null };
       return void act(rpc('mk_item_save', { pid: S.id, iid: f.dataset.id ? +f.dataset.id : null, f: body })).then(function () { S.form = null; return redo('Listing saved.'); }).catch(function (er) { formErr('ec-item-msg', friendly(er)); }); }
+    if (f.id === 'ec-det') { var det = {}; ['price', 'description', 'photo_url'].forEach(function (k) { if (f[k]) det[k] = f[k].value.trim(); });
+      return void act(rpc('mk_item_set', { pid: S.id, iid: +f.dataset.id, f: det })).then(function () { S.form = null; return redo('Details saved.'); }).catch(function (er) { formErr('ec-det-msg', friendly(er)); }); }
     if (f.id === 'ec-cat') return void act(rpc('mk_category_save', { pid: S.id, cid: f.dataset.id ? +f.dataset.id : null, name_: f.name.value.trim() })).then(function () { S.form = null; return redo('Category saved.'); }).catch(function (er) { formErr('ec-cat-msg', friendly(er)); });
     if (f.id === 'ec-set') { var s = { tagline: f.tagline.value.trim(), contact: f.contact.value.trim(), currency: f.currency.value.trim().toUpperCase() };
       var l = f.querySelector('[name=layout]:checked'), a = f.querySelector('[name=arrange]:checked'); if (l) s.layout = l.value; if (a) s.arrange = a.value;

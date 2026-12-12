@@ -1,6 +1,6 @@
 // Tests for supabase/functions/market-sync/sync.ts with a pretend internet.
 // Run: node --experimental-strip-types --no-warnings tests/edge/market_sync_test.mjs
-import { read, safeBase, text } from "../../supabase/functions/market-sync/sync.ts";
+import { read, safeBase, text, linkFor } from "../../supabase/functions/market-sync/sync.ts";
 let pass = 0, fail = 0;
 const ok = (n, c, i = "") => { if (c) pass++; else { fail++; console.log("FAIL", n, i); } };
 const calls = [];
@@ -59,5 +59,18 @@ ok("too much data is refused", /too much data/.test(await fails({ kind: "connect
 ok("listings need a reference and a name", (await read(net({ "https://abc.supabase.co/rest/v1/rpc/get_x": { body: [{ id: 1, name: "" }, { name: "x" }, { id: 3, name: "Ok" }] } }), { kind: "connected", door_url: "https://abc.supabase.co", public_key: "k", fn: "get_x", map: { id: "id", name: "name" } })).length === 1);
 ok("safe addresses only", safeBase("https://shop.example.com/x") && !safeBase("https://user:pw@shop.example.com") && !safeBase("https://shop.example.com:8443") && !safeBase("ftp://x.com"));
 ok("html to text keeps line breaks", text("<p>A</p><p>B<br>C</p>") === "A\nB\nC");
+
+// ---- part 2: plain name lists (services) and each product's own link ----
+r = await read(net({ "https://ziaoopnwhmmrtnmeotia.supabase.co/rest/v1/rpc/provider_service_list": { body: ["Shiatsu massage", "Chair massage", "", "Shiatsu massage"] } }),
+  { source: 4, kind: "connected", door_url: "https://ziaoopnwhmmrtnmeotia.supabase.co", public_key: "k", fn: "provider_service_list", args: {}, map: { id: "name", name: "name" }, buy_url: "https://mozlyt.com/gh/services.html" });
+ok("a plain list of names becomes listings, each name its own reference", r.length === 3 && r[0].ref === "Shiatsu massage" && r[0].name === "Shiatsu massage" && r[1].name === "Chair massage", JSON.stringify(r));
+ok("names-only listings have no price, photo or description; Book goes to the booking page", r[0].price === null && r[0].photo === null && r[0].description === null && r[0].buy_url === "https://mozlyt.com/gh/services.html");
+r = await read(net({ "https://abc.supabase.co/rest/v1/rpc/get_x": { body: [{ id: 17, name: "Mat", photo: "img/p/m.jpg" }, { id: "a b", name: "Odd" }] } }),
+  { source: 5, kind: "connected", door_url: "https://abc.supabase.co", public_key: "k", fn: "get_x", map: { id: "id", name: "name", photo: "photo" }, buy_url: "https://mozlyt.com/gh/shop.html?p={id}" });
+ok("{id} in the buy link gives each product its own link", r[0].buy_url === "https://mozlyt.com/gh/shop.html?p=17", r[0].buy_url);
+ok("ids are made safe for links", r[1].buy_url === "https://mozlyt.com/gh/shop.html?p=a%20b", r[1].buy_url);
+ok("photo paths still resolve against the business's site", r[0].photo === "https://mozlyt.com/img/p/m.jpg", r[0].photo);
+ok("a buy link without {id} is the same for every listing", linkFor("https://mozlyt.com/gh/shop.html", "9") === "https://mozlyt.com/gh/shop.html");
+ok("an unsafe buy link gives no link", linkFor("http://mozlyt.com/x?p={id}", "9") === null && linkFor(null, "9") === null);
 console.log(`${pass} of ${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

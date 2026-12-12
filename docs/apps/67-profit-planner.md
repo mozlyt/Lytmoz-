@@ -48,7 +48,13 @@ It coordinates other applications but does not take ownership of their records:
 
 The current HQ eCommerce implementation (assets/ecommerce-app.js and supabase/proposals/app23-ecommerce.sql) displays and synchronises a listing **price**, but its connected-source field map currently exposes identity, name, price, photo, category, description and status. The current marketplace listing model shown in that implementation does **not** expose a product cost field. The current MOZLYT HQ bridge description lists orders, franchise stock orders and support conversations; it does not define a product-cost catalogue feed.
 
-Therefore the owner's statement that calculated product costs already exist must be respected, but their exact source is not yet proven by this repository inspection. Before live calculation is implemented, inspect the actual connected product-cost source and establish a permission-scoped read contract for it. If the cost exists in the connected business database, extend the owning bridge / catalogue contract to expose that existing value; do not duplicate the calculation in HQ. This is a required integration gate, not permission to assume the cost is missing from the business itself.
+A read-only inspection of the connected MOZLYT Supabase project (project ref ziaoopnwhmmrtnmeotia) adds an important detail:
+- public.products has wholesale_price and suggested_price, but no explicit landed / variable unit-cost column.
+- public.product_drafts has supplier_price, supplier_currency, ship_cost, other_cost, wholesale_price and suggested_price. In the current rows, only two drafts are linked to published products; ship_cost and other_cost are null across the draft records inspected.
+- The two catalogue entries matching massage-gun names currently have null wholesale_price and suggested_price, and no linked product-cost draft was found for either.
+- The current Lytmoz HQ marketplace table public.market_items stores price, not cost.
+
+This does **not** prove that the user's GH₵86 cost was never calculated or that no other system holds it. It does prove that the currently inspected product catalogue / marketplace records do not expose that GH₵86 as a verified source field. Also, wholesale_price must not be assumed to mean acquisition cost; its business meaning must be confirmed. Before live calculation is implemented, identify the exact authoritative record or source where the existing calculated cost lives, then establish a permission-scoped read contract for it. If the cost exists in another connected system, expose that existing value through the owning interface; do not duplicate the calculation in HQ. This is a required integration gate, not permission to guess or overwrite the cost.
 
 ### Selling price
 

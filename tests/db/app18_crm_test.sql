@@ -73,7 +73,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
 select pg_temp.record('COMPAT','legacy consultation status can still be updated',
  $q$update public.leads set status='contacted' where name='CRM Test Prospect'$q$,true);
 select pg_temp.assert_value('COMPAT','legacy status change syncs to CRM stage',
- $q$select stage from public.crm_lead_details where lead_id=(select id from public.leads where name='CRM Test Prospect' limit 1)$q$,'contacted');
+ $q$select stage from public.crm_leads_list(null,null,null) where name='CRM Test Prospect'$q$,'contacted');
 
 -- A signed-in staff member without the explicit CRM permission cannot inspect or mutate leads.
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');

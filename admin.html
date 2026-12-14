@@ -185,7 +185,7 @@
 <section data-panel="help" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">How HQ works</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">What every button in Admin HQ does. Tap one to go there.</p></div></div><div id="help-view" class="stack"></div></section>
 
 <section data-panel="leads" class="card stack">
-<div class="row between"><h2 style="font-size:18px">Consultation requests</h2><span class="muted" style="font-size:13px">Newest first</span></div>
+<div class="row between"><h2 style="font-size:18px">CRM · Leads & pipeline</h2><span class="muted" style="font-size:13px">Manage prospects, follow-ups and sales progress</span></div>
 <div id="leads" class="leads"></div>
 </section>
 
@@ -388,6 +388,7 @@
 <script src="assets/todo-app.js?v=2"></script>
 <script src="assets/approvals-app.js?v=2"></script>
 <script src="assets/websites-app.js?v=2"></script>
+<script src="assets/crm-app.js?v=1"></script>
 <script>
 (function () {
   var sb = LZ.sb, check = LZ.check, esc = LZ.esc, money = LZ.money, when = LZ.when;
@@ -449,19 +450,7 @@
       $('s-leads').textContent = o.leadsThisMonth; $('nb-svc').textContent = o.newServiceRequests || 0; $('nb-svc').hidden = !o.newServiceRequests; $('nb-infra').textContent = o.infraRenewalsDue || 0; $('nb-infra').hidden = !o.infraRenewalsDue; $('nb-pay').textContent = o.pendingPayments || 0; $('nb-pay').hidden = !o.pendingPayments; $('s-active').textContent = o.activeProjects;
       var rec = Object.assign({}, o.recurringBy || {}); if (o.monthlyCareCents) rec.USD = (rec.USD || 0) + o.monthlyCareCents; $('s-care').textContent = Object.keys(rec).map(function (c) { return money(rec[c], c); }).join(' + ') || money(0); $('s-care').title = (o.activeSubscriptions || 0) + ' active subscriptions' + (o.renewalsDue ? ' · ' + o.renewalsDue + ' renewing this week' : ''); $('s-due').textContent = Object.keys(o.invoicesDueBy || {}).map(function (c) { return money(o.invoicesDueBy[c], c); }).join(' + ') || money(0);
     }).catch(fail);
-    sb.from('leads').select('*').order('id', { ascending: false }).limit(200).then(check).then(function (leads) {
-      $('leads').innerHTML = leads.length ? leads.map(function (l) {
-        var wa = l.whatsapp.replace(/[^\d]/g, '').replace(/^0/, '233'), site = l.website && !/\s/.test(l.website.trim()) ? (/^https?:/.test(l.website) ? l.website : 'https://' + l.website) : '';
-        var long = l.message.length > 180;
-        return '<article class="lead">' +
-          '<div class="lead-top"><span class="av" aria-hidden="true">' + esc((l.name || '?').trim().charAt(0).toUpperCase()) + '</span>' +
-          '<div class="who"><strong>' + esc(l.name) + '</strong><span>' + when(l.created_at) + (site ? ' · <a href="' + esc(site) + '" target="_blank" rel="noopener">' + esc(l.website.replace(/^https?:\/\//, '')) + '</a>' : (l.website ? ' · ' + esc(l.website) : '')) + '</span></div>' +
-          '<select data-lead="' + l.id + '" aria-label="Status for ' + esc(l.name) + '">' + leadStatuses.map(function (s) { return '<option value="' + s[0] + '"' + (s[0] === l.status ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></div>' +
-          '<p class="clamp' + (long ? '' : ' open') + '">' + esc(l.message) + '</p>' +
-          '<div class="lead-actions">' + (long ? '<button type="button" class="linkish" data-more>Read more</button>' : '<span></span>') +
-          '<a class="btn small ghost" href="https://wa.me/' + wa + '" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg>WhatsApp ' + esc(l.whatsapp) + '</a></div></article>';
-      }).join('') : '<p class="muted" style="margin:0">No requests yet. They will appear here as soon as someone fills in the form.</p>';
-    }).catch(fail);
+    if (window.LZCRM) LZCRM.open();
     Promise.all([
       sb.from('projects').select('*, profiles(name, email)').order('id', { ascending: false }).then(check),
       sb.from('invoices').select('project_id, amount_cents, paid_cents, currency').eq('status', 'due').then(check)

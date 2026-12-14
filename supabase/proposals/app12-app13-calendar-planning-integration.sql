@@ -60,14 +60,14 @@ end $$;
 
 create or replace function public.appointment_projection_trigger()
 returns trigger language plpgsql security definer set search_path to '' as $$
-begin if tg_op='DELETE' then perform public.sync_appointment_projections(old.id); return old; else perform public.sync_appointment_projections(new.id); return new; end if; end $;
+begin if tg_op='DELETE' then perform public.sync_appointment_projections(old.id); return old; else perform public.sync_appointment_projections(new.id); return new; end if; end; $;
 drop trigger if exists appointments_sync_projections on public.appointments;
 create trigger appointments_sync_projections after insert or update of title,agenda,starts_at,ends_at,location,status,organizer
 on public.appointments for each row execute function public.appointment_projection_trigger();
 
 create or replace function public.appointment_attendees_sync_projections()
 returns trigger language plpgsql security definer set search_path to '' as $$
-begin if tg_op='DELETE' then perform public.sync_appointment_projections(old.appointment_id); return old; else perform public.sync_appointment_projections(new.appointment_id); return new; end if; end $;
+begin if tg_op='DELETE' then perform public.sync_appointment_projections(old.appointment_id); return old; else perform public.sync_appointment_projections(new.appointment_id); return new; end if; end; $;
 drop trigger if exists appointment_attendees_sync_projections on public.appointment_attendees;
 create trigger appointment_attendees_sync_projections after insert or update or delete on public.appointment_attendees
 for each row execute function public.appointment_attendees_sync_projections();

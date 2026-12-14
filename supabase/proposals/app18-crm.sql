@@ -66,6 +66,33 @@ drop trigger if exists crm_lead_seed_details on public.leads;
 create trigger crm_lead_seed_details after insert on public.leads
 for each row execute function public.crm_lead_seed_details();
 
+create or replace function public.crm_lead_sync_legacy_status()
+returns trigger language plpgsql security definer set search_path = '' as $
+declare mapped text;
+begin
+  mapped := case new.status
+    when 'contacted' then 'contacted'
+    when 'call_booked' then 'engaged'
+    when 'audit_sent' then 'proposal_requested'
+    when 'won' then 'won'
+    when 'lost' then 'lost'
+    else 'new_prospect'
+  end;
+  update public.crm_lead_details
+    set stage = mapped, updated_at = now(), updated_by = auth.uid()
+    where lead_id = new.id and stage is distinct from mapped;
+  if found then
+    insert into public.crm_lead_activities(lead_id, activity_type, body)
+    values (new.id, 'stage_changed', 'Stage updated from the consultation workspace to ' || mapped || '.');
+  end if;
+  return new;
+end $;
+
+drop trigger if exists crm_lead_sync_legacy_status on public.leads;
+create trigger crm_lead_sync_legacy_status after update of status on public.leads
+for each row when (old.status is distinct from new.status)
+execute function public.crm_lead_sync_legacy_status();
+
 alter table public.crm_lead_details enable row level security;
 alter table public.crm_lead_activities enable row level security;
 revoke all on public.crm_lead_details, public.crm_lead_activities from anon, authenticated;
@@ -182,6 +209,7 @@ begin
 end $$;
 
 revoke all on function public.crm_lead_seed_details() from public, anon, authenticated;
+revoke all on function public.crm_lead_sync_legacy_status() from public, anon, authenticated;
 revoke all on function public.crm_leads_list(text,text,text) from public, anon;
 revoke all on function public.crm_lead_update(bigint,text,uuid,text,text,timestamptz,text,text) from public, anon;
 revoke all on function public.crm_lead_note(bigint,text) from public, anon;

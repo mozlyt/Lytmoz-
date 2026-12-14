@@ -48,19 +48,17 @@
       '<span class="row" style="gap:6px">' + (mon !== monday(today()) ? '<button type="button" class="btn small ghost" data-ap-now>This week</button>' : '') + '<button type="button" class="btn small ghost" data-ap-week="7">Next week</button></span></div>';
     var top = '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn" data-ap-new>New appointment</button>' +
       (A.ch && A.ch.manager ? '<div class="tabs" role="tablist"><button type="button" role="tab" data-ap-mine="0" aria-selected="' + !A.mine + '">Everyone</button><button type="button" role="tab" data-ap-mine="1" aria-selected="' + A.mine + '">Mine</button></div>' : '') + '</div>';
-    var days = [0, 1, 2, 3, 4, 5, 6].map(function (i) {
-      var d = add(mon, i), items = list.filter(function (a) { return dayOf(a.starts_at) === d; });
-      if (!items.length) return '';
-      return '<div class="stack" style="gap:6px"><h3 style="margin:6px 0 0;font-size:15px' + (d === today() ? ';color:var(--copper,#c8875a)' : '') + '">' + esc(dayName(d)) + (d === today() ? ' · today' : '') + '</h3>' + items.map(function (a) {
-        return '<button type="button" class="card" data-ap-open="' + a.id + '" style="text-align:left;color:var(--text);font:inherit;width:100%;display:flex;gap:12px;cursor:pointer;padding:12px 14px' + (a.status === 'cancelled' ? ';opacity:.6' : '') + '">' +
-          '<span style="min-width:52px"><b>' + hm(a.starts_at) + '</b><br><small class="muted">' + hm(a.ends_at) + '</small></span>' +
-          '<span style="flex:1;display:flex;flex-direction:column;gap:3px"><span class="row between" style="gap:8px"><strong>' + esc(a.title) + '</strong>' + pill(STATUS[a.status], tone(a.status)) + '</span>' +
-          '<small class="muted">' + esc(a.who || '') + (a.is_guest ? ' (not yet a client)' : '') + (a.project_name ? ' · ' + esc(a.project_name) : '') + '</small>' +
-          '<small class="muted">' + esc(PLACE[a.location_kind]) + ' · ' + esc(a.organizer_name || '') + (a.attendees.length ? ' + ' + esc(a.attendees.join(', ')) : '') + '</small></span></button>';
-      }).join('') + '</div>';
-    }).join('');
-    return nav + top + '<p id="ap-msg" class="msg" role="status" hidden></p>' + (A.form ? form(null) : '') +
-      (list.length ? days : '<div class="card"><p class="muted" style="margin:0">No appointments this week' + (A.mine ? ' for you' : '') + '.</p></div>');
+    var rows = list.slice().sort(function (a, b) { return new Date(a.starts_at) - new Date(b.starts_at); });
+    var table = '<div class="table-wrap data-table-wrap"><table class="data-table"><thead><tr><th>Date / time</th><th>Appointment</th><th>Client / project</th><th>Organiser / attendees</th><th>Location</th><th>Status</th><th></th></tr></thead><tbody>' +
+      (rows.length ? rows.map(function (a) {
+        return '<tr' + (a.status === 'cancelled' ? ' class="is-muted-row"' : '') + '><td><strong>' + hm(a.starts_at) + '–' + hm(a.ends_at) + '</strong><small class="muted table-sub">' + esc(dayName(dayOf(a.starts_at))) + ', ' + esc(dayOf(a.starts_at)) + '</small></td>' +
+          '<td><strong>' + esc(a.title) + '</strong></td><td>' + esc(a.who || '—') + (a.project_name ? '<small class="muted table-sub">' + esc(a.project_name) + '</small>' : '') + (a.is_guest ? '<small class="muted table-sub">Guest</small>' : '') + '</td>' +
+          '<td>' + esc(a.organizer_name || '—') + (a.attendees.length ? '<small class="muted table-sub">' + esc(a.attendees.join(', ')) + '</small>' : '') + '</td>' +
+          '<td>' + esc(PLACE[a.location_kind] || '—') + (a.location ? '<small class="muted table-sub">' + esc(a.location) + '</small>' : '') + '</td><td>' + pill(STATUS[a.status], tone(a.status)) + '</td>' +
+          '<td><button type="button" class="btn small ghost" data-ap-open="' + a.id + '">Open</button></td></tr>';
+      }).join('') : '<tr><td colspan="7" class="muted">No appointments this week' + (A.mine ? ' for you' : '') + '.</td></tr>') +
+      '</tbody></table></div>';
+    return nav + top + '<p id="ap-msg" class="msg" role="status" hidden></p>' + (A.form ? form(null) : '') + table;
   }
   function opts(list, sel, none) { return (none ? '<option value="">' + esc(none) + '</option>' : '') + (list || []).map(function (x) { return '<option value="' + x.id + '"' + (x.id === sel ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join(''); }
   function form(a) {

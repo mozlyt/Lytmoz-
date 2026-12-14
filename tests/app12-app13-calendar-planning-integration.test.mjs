@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
 const sql = read('../supabase/proposals/app12-app13-calendar-planning-integration.sql');
+const apSql = read('../supabase/proposals/app13-appointments.sql');
 const cal = read('../apps/calendar/calendar-app.js');
 const plan = read('../assets/planning-app.js');
 
@@ -37,4 +38,11 @@ test('fixed reservations are read-only to authenticated clients', () => {
   assert.match(sql,/revoke all on public\.plan_commitments from public,anon,authenticated/);
   assert.match(sql,/grant select on public\.plan_commitments to authenticated/);
   assert.match(sql,/using\(public\.pl_can_see\(profile_id\)\)/);
+});
+
+test('Appointments rejects bookings that overlap approved leave', () => {
+  assert.match(apSql,/public\.leave_requests/);
+  assert.match(apSql,/r\.status = 'approved'/);
+  assert.match(apSql,/r\.starts_on <= \(e at time zone 'Africa\/Accra'\)::date/);
+  assert.match(apSql,/r\.ends_on >= \(s at time zone 'Africa\/Accra'\)::date/);
 });

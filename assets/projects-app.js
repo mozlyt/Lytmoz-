@@ -149,15 +149,13 @@
       '<label>Instructions<textarea name="ins" rows="2" maxlength="4000"></textarea></label>' +
       '<p id="pt-task-msg" class="msg" role="alert" hidden></p><button class="btn" type="submit" style="align-self:flex-start">Assign task</button>' +
       '<small class="muted">You can assign to people you supervise. The database checks this.</small></form></details>';
-    var tl = tasks.length ? '<div class="stack" style="gap:8px">' + tasks.map(function (t) {
+    var tl = tasks.length ? '<div class="table-wrap data-table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Assigned to</th><th>Due</th><th>Priority</th><th>Status</th><th>Reviewer</th><th>Actions</th></tr></thead><tbody>' + tasks.map(function (t) {
       var tlate = t.due_on && t.due_on < today() && /^(assigned|in_progress|submitted|returned)$/.test(t.status);
-      return '<div class="card" style="padding:12px 14px;display:flex;flex-direction:column;gap:6px"><div class="row between" style="gap:8px"><strong>' + esc(t.title) + '</strong>' + pill(TASK[t.status] || t.status, tone(t.status)) + '</div>' +
-        '<small class="muted">' + esc(t.assignee_name || '') + (t.due_on ? ' · ' + (tlate ? '<b style="color:var(--warn,#d97706)">overdue ' + day(t.due_on) + '</b>' : 'due ' + day(t.due_on)) : '') + ' · ' + esc(t.priority) + ' priority' + (t.reviewer_name ? ' · reviewer ' + esc(t.reviewer_name) : '') + '</small>' +
-        '<div class="row" style="gap:6px;flex-wrap:wrap">' + taskActions(t) + '</div></div>';
-    }).join('') + '</div>' : '<p class="muted">No tasks yet.</p>';
-    var hist = (d.history || []).length ? '<div class="stack" style="gap:6px">' + d.history.map(function (h) {
-      return '<div style="font-size:14px;border-left:2px solid var(--line);padding-left:10px"><small class="muted">' + when(h.at) + '</small><div>' + sentence(h) + '</div></div>';
-    }).join('') + '</div>' : '<p class="muted">No history yet.</p>';
+      return '<tr><td><strong>' + esc(t.title) + '</strong></td><td>' + esc(t.assignee_name || '—') + '</td><td>' + (t.due_on ? (tlate ? '<span class="table-warning">Overdue · ' + day(t.due_on) + '</span>' : day(t.due_on)) : '—') + '</td><td>' + esc(t.priority) + '</td><td>' + pill(TASK[t.status] || t.status, tone(t.status)) + '</td><td>' + esc(t.reviewer_name || '—') + '</td><td><div class="row table-actions">' + taskActions(t) + '</div></td></tr>';
+    }).join('') + '</tbody></table></div>' : '<p class="muted">No tasks yet.</p>';
+    var hist = (d.history || []).length ? '<div class="table-wrap data-table-wrap"><table class="data-table"><thead><tr><th>When</th><th>Activity</th></tr></thead><tbody>' + d.history.map(function (h) {
+      return '<tr><td><strong>' + when(h.at) + '</strong></td><td>' + sentence(h) + '</td></tr>';
+    }).join('') + '</tbody></table></div>' : '<p class="muted">No history yet.</p>';
     return '<div class="stack" style="gap:14px">' + head + '<h3 style="margin:6px 0 0">Tasks (' + tasks.length + ')</h3>' + add + tl +
       '<h3 style="margin:6px 0 0">History</h3><form id="pt-note" class="row" style="gap:8px;flex-wrap:wrap"><input name="text" maxlength="2000" placeholder="Add a note to the history" style="flex:1;min-width:180px" required><button class="btn small" type="submit">Add note</button></form>' + hist + '</div>';
   }

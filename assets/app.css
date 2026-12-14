@@ -907,3 +907,9 @@ select:not([multiple]):not([disabled]){cursor:pointer}
 .data-table .table-actions{flex-wrap:nowrap;gap:5px}
 .data-table [data-hd-row]{cursor:default}
 @media(max-width:640px){.data-table{min-width:700px}.data-table th,.data-table td{padding:10px 11px}.data-table .btn.small{padding:7px 10px}}
+
+/* Shared table refinements for compact operational screens */
+.data-table .table-warning{color:var(--warn,#d97706);font-weight:700;white-space:nowrap}
+.data-table tbody tr.is-muted-row{opacity:.58}
+.data-table td strong{font-weight:650}
+.data-table-wrap{margin:2px 0 6px}

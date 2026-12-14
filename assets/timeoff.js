@@ -76,13 +76,11 @@
       '<label>Note for your manager (optional)<textarea name="reason" rows="2" maxlength="1000"></textarea></label>' +
       '<p class="muted" style="margin:0;font-size:13px">Weekends and confirmed Ghana public holidays are not counted. Your manager, department head or HR decides.</p>' +
       '<div class="row"><button class="btn small" type="submit">' + ICN('send') + ' Send request</button></div><p class="msg" id="to-msg" role="status" style="margin:0"></p></form>';
-    h += '<section class="card stack" style="gap:6px"><h3 class="set-sec" style="margin:0">' + ICN('activity') + ' My requests</h3>' +
-      (T.mine.length ? T.mine.map(function (r) {
+    h += '<section class="card stack" style="gap:8px"><h3 class="set-sec" style="margin:0">' + ICN('activity') + ' My requests</h3>' +
+      (T.mine.length ? '<div class="table-wrap data-table-wrap"><table class="data-table"><thead><tr><th>Leave type</th><th>Dates</th><th>Days</th><th>Status</th><th>Decision note</th><th></th></tr></thead><tbody>' + T.mine.map(function (r) {
         var can = r.status === 'requested' || (r.status === 'approved' && r.starts_on > today());
-        return '<div class="own-item" style="flex-wrap:wrap"><span class="own-item-t">' + esc(typeName(r.type_id)) + ' · ' + esc(span(r)) + ' · ' + num(r.days) + ' day' + (Number(r.days) === 1 ? '' : 's') + '</span>' + pill(r.status) +
-          (r.decision_note ? '<small class="muted" style="flex-basis:100%">' + esc(r.decision_note) + '</small>' : '') +
-          (can ? '<button type="button" class="btn small ghost" data-to-cancel="' + r.id + '">Cancel</button>' : '') + '</div>';
-      }).join('') : '<p class="muted" style="margin:0">You have not asked for time off yet.</p>') + '</section>';
+        return '<tr><td><strong>' + esc(typeName(r.type_id)) + '</strong></td><td>' + esc(span(r)) + '</td><td>' + num(r.days) + '</td><td>' + pill(r.status) + '</td><td>' + esc(r.decision_note || '—') + '</td><td>' + (can ? '<button type="button" class="btn small ghost" data-to-cancel="' + r.id + '">Cancel</button>' : '—') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' : '<p class="muted" style="margin:0">You have not asked for time off yet.</p>') + '</section>';
     return h;
   }
   function decide() {
@@ -97,16 +95,20 @@
     }).join('');
   }
   function off() {
-    var now = today(), cur = T.off.filter(function (r) { return r.starts_on <= now; }), next = T.off.filter(function (r) { return r.starts_on > now; });
-    var row = function (r) { return '<div class="own-item"><span class="own-item-t">' + esc(r.name || name(r.profile_id)) + '</span><span class="pill">' + esc(r.type) + '</span><small class="muted">' + esc(span(r)) + '</small></div>'; };
-    return '<section class="card stack" style="gap:6px"><h3 class="set-sec" style="margin:0">' + ICN('members') + ' Off today</h3>' + (cur.length ? cur.map(row).join('') : '<p class="muted" style="margin:0">Everyone is in today.</p>') + '</section>' +
-      '<section class="card stack" style="gap:6px"><h3 class="set-sec" style="margin:0">' + ICN('calendar') + ' Next 30 days</h3>' + (next.length ? next.map(row).join('') : '<p class="muted" style="margin:0">No approved time off coming up.</p>') + '</section>';
+    var now = today(), cur = T.off.filter(function (r) { return r.starts_on <= now && r.ends_on >= now; }), next = T.off.filter(function (r) { return r.starts_on > now; });
+    var table = function (rows, empty) {
+      return rows.length ? '<div class="table-wrap data-table-wrap"><table class="data-table"><thead><tr><th>Team member</th><th>Leave type</th><th>Dates</th></tr></thead><tbody>' +
+        rows.map(function (r) { return '<tr><td><strong>' + esc(r.name || name(r.profile_id)) + '</strong></td><td>' + esc(r.type) + '</td><td>' + esc(span(r)) + '</td></tr>'; }).join('') +
+        '</tbody></table></div>' : '<p class="muted" style="margin:0">' + empty + '</p>';
+    };
+    return '<section class="card stack" style="gap:8px"><h3 class="set-sec" style="margin:0">' + ICN('members') + ' Off today</h3>' + table(cur, 'Everyone is in today.') + '</section>' +
+      '<section class="card stack" style="gap:8px"><h3 class="set-sec" style="margin:0">' + ICN('calendar') + ' Next 30 days</h3>' + table(next, 'No approved time off coming up.') + '</section>';
   }
   function all() {
-    return '<section class="card stack" style="gap:6px"><h3 class="set-sec" style="margin:0">' + ICN('activity') + ' All requests</h3>' + (T.all.length ? T.all.map(function (r) {
-      return '<div class="own-item" style="flex-wrap:wrap"><span class="own-item-t">' + esc(name(r.profile_id)) + ' · ' + esc(typeName(r.type_id)) + ' · ' + esc(span(r)) + ' · ' + num(r.days) + 'd</span>' + pill(r.status) +
-        (r.decided_by ? '<small class="muted">by ' + esc(name(r.decided_by) === 'A colleague' ? 'the owner' : name(r.decided_by)) + '</small>' : '') + '</div>';
-    }).join('') : '<p class="muted" style="margin:0">No requests yet.</p>') + '</section>';
+    return '<section class="card stack" style="gap:8px"><h3 class="set-sec" style="margin:0">' + ICN('activity') + ' All requests</h3>' + (T.all.length ?
+      '<div class="table-wrap data-table-wrap"><table class="data-table"><thead><tr><th>Team member</th><th>Leave type</th><th>Dates</th><th>Days</th><th>Status</th><th>Decision by</th></tr></thead><tbody>' +
+      T.all.map(function (r) { return '<tr><td><strong>' + esc(name(r.profile_id)) + '</strong></td><td>' + esc(typeName(r.type_id)) + '</td><td>' + esc(span(r)) + '</td><td>' + num(r.days) + '</td><td>' + pill(r.status) + '</td><td>' + (r.decided_by ? esc(name(r.decided_by) === 'A colleague' ? 'the owner' : name(r.decided_by)) : '—') + '</td></tr>'; }).join('') +
+      '</tbody></table></div>' : '<p class="muted" style="margin:0">No requests yet.</p>') + '</section>';
   }
   function types() {
     return '<section class="card stack" style="gap:8px"><h3 class="set-sec" style="margin:0">' + ICN('gear') + ' Leave types</h3>' +

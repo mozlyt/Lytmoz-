@@ -41,6 +41,7 @@ test('HQ mounts the CRM app in the existing Leads workspace', () => {
   assert.ok(hq.includes('assets/crm-app.js?v=1'));
   assert.ok(hq.includes('if (window.LZCRM) LZCRM.open();'));
   assert.ok(hq.includes('CRM · Leads & pipeline'));
+  assert.ok(hq.includes("LZCRM.open('crm-staff-root')"));
   assert.ok(!hq.includes("sb.from('leads').select('*').order('id', { ascending: false }).limit(200)"));
 });
 

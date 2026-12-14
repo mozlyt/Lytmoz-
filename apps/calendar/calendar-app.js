@@ -44,5 +44,6 @@
     load();
     return { refresh:load, destroy:function(){disposed=true;root.removeEventListener('click',onClick);root.innerHTML='';} };
   }
-  global.LZCalendar = { mount: mount };
-})(window);
+  global.LZCalendar = { mount: mount, dateKey: dateKey, monthStart: monthStart, sameDay: sameDay, startOfWeek: startOfWeek };
+  if (typeof module !== 'undefined' && module.exports) module.exports = global.LZCalendar;
+})(typeof window !== 'undefined' ? window : globalThis);

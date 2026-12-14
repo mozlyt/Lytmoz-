@@ -11,7 +11,7 @@ const browser = read('./ui/appointments_ui.py');
 test('App 13 is registered in the existing HQ workspace', () => {
   assert.match(admin, /data-panel="ap"/);
   assert.match(admin, /assets\/appointments-app\.js/);
-  assert.match(admin, /nav-i\.ap-staff/);
+  assert.match(admin, /class="nav-i ap-staff"/);
 });
 
 test('Appointments has a complete meeting lifecycle', () => {

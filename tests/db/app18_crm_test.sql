@@ -67,6 +67,14 @@ select pg_temp.record('ACTIVITY','manager can add a note',
 select pg_temp.assert_value('ACTIVITY','note appears in activity history',
  $q$select count(*)::text from public.crm_lead_notes((select id from public.leads where name='CRM Test Prospect' limit 1)) where activity_type='note' and body='Discovery call booked for next week.'$q$,'1');
 
+-- The older consultation workspace keeps its legacy status vocabulary; the CRM stage mirrors it.
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.record('COMPAT','legacy consultation status can still be updated',
+ $q$update public.leads set status='contacted' where name='CRM Test Prospect'$q$,true);
+select pg_temp.assert_value('COMPAT','legacy status change syncs to CRM stage',
+ $q$select stage from public.crm_lead_details where lead_id=(select id from public.leads where name='CRM Test Prospect' limit 1)$q$,'contacted');
+
 -- A signed-in staff member without the explicit CRM permission cannot inspect or mutate leads.
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
 select pg_temp.record('ACCESS','staff without CRM permission cannot list leads',

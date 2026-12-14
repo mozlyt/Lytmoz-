@@ -55,3 +55,21 @@ The present App 67 branch remains a safe foundation:
 ## Next engineering increment
 
 Build and test a business-scoped, PII-free read-only projection contract for App 67 after the mózlyt source semantics are confirmed. In parallel, establish the authoritative landed-cost and stock-on-hand rules. Only then connect product-level calculations. Keep each connected business's source contract separate and versioned.
+
+
+## App 67 reporting contract increment
+
+A versioned, read-only projection validator now lives at `assets/app67-sales-projection.mjs`, with tests at `tests/app67-sales-projection.test.mjs`.
+
+The contract requires:
+- an explicit business ID and requested date range, checked by the consumer;
+- ISO currency and UTC generation / source timestamps;
+- a declared, versioned order-state inclusion policy;
+- aggregate product rows only, with integer minor-unit money fields;
+- reconciled net sales (gross less discounts and refunds);
+- an explicit guarantee that customer data is excluded;
+- strict field allowlists, so customer names, contacts, addresses, order IDs or other unapproved fields are rejected rather than forwarded.
+
+This is a contract validator and test fixture, not a live bridge or a security boundary by itself. The server-side bridge must enforce business authorisation, aggregate at source, apply the approved order/refund/discount policy, and return only this allowlisted shape. No customer-level order RPC is called by App 67. No production schema, bridge function, credential or data has been changed.
+
+The policy values in tests are illustrative and must be confirmed by the business before production reporting is enabled. The validator does not infer actual revenue treatment, landed unit cost, stock-on-hand or profit.

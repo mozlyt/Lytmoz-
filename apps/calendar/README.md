@@ -15,13 +15,13 @@ A shared organisational calendar for scheduling work, meetings and personal even
 ## Runtime contract
 The app exports `window.LZCalendar.mount(root, context)`. The host supplies:
 - `context.supabase`: the authenticated Supabase client already used by HQ.
-- `context.organizationId`: the current organisation UUID.
+- `context.organizationId`: the current organisation ID (the existing HQ `organizations.id` is a bigint).
 - `context.userId`: the signed-in profile UUID.
 
 It intentionally does not initialize a second Supabase client or read credentials. Host integration into the owner and staff navigation is a later integration-stage task; this Phase A branch keeps the app isolated and does not alter authentication/session code.
 
 ## Database
-`supabase/migrations/202612140001_hq_calendar_events.sql` proposes the app-owned event table and RLS policies. It relies on the existing `organizations`, `profiles`, and `organization_members(organization_id, profile_id)` relationships visible in the current HQ code. It has not been applied to any database. Validate the referenced foreign keys and RLS in a disposable non-production database before approval.
+`supabase/migrations/202612140001_hq_calendar_events.sql` proposes the app-owned event table and RLS policies. It uses the verified HQ relationships: `organizations.id` (bigint), `profiles.id` (UUID), and `organization_members(organization_id, profile_id)`. These column types were checked with read-only schema inspection of the `lytmoz` project. The migration has not been applied to any database. RLS behavior and migration execution still require a disposable non-production database.
 
 ## Safety and scope
 - No production database writes or migrations.
@@ -35,4 +35,4 @@ It intentionally does not initialize a second Supabase client or read credential
 3. Private event is visible only to its creator.
 4. Invalid date ranges are rejected in both UI and database.
 5. Create, edit, delete and navigation work at desktop and mobile widths.
-6. Empty, loading and database-error states are visible and recoverable.
+6. Empty, loading and database-error states are visible and recoverable.\n7. `npm test` includes the Calendar date-helper tests.

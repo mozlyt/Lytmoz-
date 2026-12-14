@@ -48,8 +48,6 @@ async def main():
       await page.click('[data-crm-note="101"] button[type=submit]')
       await page.wait_for_function("document.querySelector('#leads')?.innerText.includes('Discovery call booked with the owner.')")
       ok(label+' appends activity notes to the lead history', 'Discovery call booked with the owner.' in await page.locator('#leads').inner_text())
-      await page.click('[data-crm-open="101"]')
-      await page.wait_for_selector('[data-crm-save="101"]')
       form=page.locator('[data-crm-save="101"]')
       await form.locator('[name=stage]').select_option('lost')
       await form.locator('[name=lost_reason]').fill('')

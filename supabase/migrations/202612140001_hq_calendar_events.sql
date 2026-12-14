@@ -31,9 +31,9 @@ using (
   exists (
     select 1 from public.organization_members m
     where m.organization_id = hq_calendar_events.organization_id
-      and m.profile_id = (select auth.uid())
+      and m.profile_id = (select (select auth.uid()))
   )
-  and (visibility = 'organisation' or created_by = (select auth.uid()))
+  and (visibility = 'organisation' or created_by = (select (select auth.uid())))
 );
 
 -- Any current organisation member may create an event as themselves.
@@ -41,11 +41,11 @@ drop policy if exists hq_calendar_events_insert on public.hq_calendar_events;
 create policy hq_calendar_events_insert on public.hq_calendar_events
 for insert to authenticated
 with check (
-  created_by = auth.uid()
+  created_by = (select auth.uid())
   and exists (
     select 1 from public.organization_members m
     where m.organization_id = hq_calendar_events.organization_id
-      and m.profile_id = auth.uid()
+      and m.profile_id = (select auth.uid())
   )
 );
 
@@ -54,17 +54,17 @@ with check (
 drop policy if exists hq_calendar_events_update on public.hq_calendar_events;
 create policy hq_calendar_events_update on public.hq_calendar_events
 for update to authenticated
-using (created_by = auth.uid())
+using (created_by = (select auth.uid()))
 with check (
-  created_by = auth.uid()
+  created_by = (select auth.uid())
   and exists (
     select 1 from public.organization_members m
     where m.organization_id = hq_calendar_events.organization_id
-      and m.profile_id = auth.uid()
+      and m.profile_id = (select auth.uid())
   )
 );
 
 drop policy if exists hq_calendar_events_delete on public.hq_calendar_events;
 create policy hq_calendar_events_delete on public.hq_calendar_events
 for delete to authenticated
-using (created_by = auth.uid());
+using (created_by = (select auth.uid()));

@@ -238,3 +238,53 @@ These are workflow integration gaps, not a reason to replace the existing Projec
 - Do not expose the internal task board to clients by default.
 - Do not treat a project stage as proof of payment or financial completion.
 - Do not change live permissions, production data or deployments as part of this design document.
+
+
+## 11. Verified implementation audit (2026-12-14)
+
+This section records direct inspection of the current main source and read-only queries against the live HQ database. It is evidence of the current implementation, not a claim that the proposed integration has been shipped.
+
+### Existing Project application
+
+- assets/projects-app.js uses pt_list, pt_get, pt_choices, pt_save, pt_note, work_assign and work_act; writes are routed through database functions.
+- The project form requires an accountable owner and, for a new project, a client.
+- supabase/proposals/app10-projects-tasks.sql defines the App 10 foundation, including project status, owner, dates, append-only project_events, project roles and task-history triggers.
+- The task event trigger writes task_added and task_status events to project_events. The internal task history is therefore distinct from the portal's published update feed.
+- Live projects.client_id is currently NOT NULL. Native projects cannot be created without changing the data model and reviewing every client-facing query and policy that relies on that relationship.
+
+### Client Portal
+
+- portal.html loads the signed-in client's projects from projects under RLS and opens each project by reading updates and invoices for that project.
+- The Client Portal service form directly inserts into service_requests with the authenticated client ID, selected organization, and current project selection (if any).
+- The portal's loadServices() reads the client's own requests and displays request status. It does not create a project.
+- The Client Portal's project progress display is built from the project's stage and updates. It does not read the internal task board or project_events.
+
+### Live database facts
+
+- service_requests.client_id is NOT NULL; service_requests.project_id is nullable.
+- service_requests has service, details, optional budget, status (default new), organization_id, and created_at.
+- The client insert policy requires client_id = auth.uid(), status new, permitted organization membership, and any selected project to be visible to that client.
+- Service-request updates are restricted to admins by the inspected policy.
+- The live projects table has client_id NOT NULL, plus the App 10 owner/status/description/start/due fields.
+- Client project visibility is guarded by can_see_project; published updates are separately readable through the same project visibility check.
+
+### Consequences
+
+1. A submitted service request remains an intake record until an authorised HQ process converts or links it to a project. The existing portal submission does not automatically create a project.
+2. A project can currently be linked to a client and have internal tasks, but the current schema does not support a true client-less native project.
+3. Internal task status events are recorded, but are not automatically copied to the client's updates feed. This is the correct security boundary; a deliberate client-safe publish operation is needed.
+4. A request submitted while a client has a project selected may carry that project_id. The HQ conversion flow must respect and validate that relationship instead of creating duplicate projects.
+5. The App 10 SQL proposal is not the same thing as a generated, versioned migration. Any change must be introduced as a reviewed migration, tested on a disposable database and only then considered for production.
+
+### Implementation gate before production
+
+The first implementation increment should be a reviewed database migration and HQ action that:
+- adds explicit project origin (client / native) and source-channel metadata;
+- allows client_id to be null only for native projects, while preserving the existing client-visibility rules;
+- creates native projects only for authorised HQ managers;
+- converts a service request to a project atomically, preserving request ID, client ID, organization, source channel and existing project link;
+- prevents duplicate conversion with a database uniqueness/locking strategy;
+- records the conversion in append-only project history;
+- leaves the Client Portal limited to its own client projects and published updates.
+
+Do not expose project creation or request conversion to ordinary clients through direct table writes. Do not publish internal task notes or raw task events automatically.

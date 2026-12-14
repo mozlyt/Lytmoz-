@@ -1,0 +1,21 @@
+name: Appointments Calendar Planning integration checks
+on:
+  pull_request:
+    paths:
+      - 'supabase/proposals/app12-app13-calendar-planning-integration.sql'
+      - 'apps/calendar/calendar-app.js'
+      - 'assets/planning-app.js'
+      - 'tests/app12-app13-calendar-planning-integration.test.mjs'
+      - '.github/workflows/app12-app13-integration.yml'
+  push:
+    branches:
+      - 'app12-13/calendar-planning-integration'
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test

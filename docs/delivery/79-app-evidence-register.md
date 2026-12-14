@@ -239,3 +239,30 @@ The older `docs/delivery/78-app-delivery-ledger.md` still describes a 78-app sco
 ### Evidence classification remains conservative
 
 No status was promoted to “Accepted as complete” in this pass. A source module, SQL proposal, database test, screenshot, route/panel or workflow definition proves that work exists; it does not alone prove the current production database is migrated, all roles are authorized correctly, real data flows through the complete workflow, or the owner has accepted the application.
+
+
+## Fourth-pass findings: Finance, Legal & ESG (14 December 2026)
+
+This pass inspected the main-branch launcher, finance-related UI/source modules, SQL files, database test assets and the App 67 calculation code. It did not run the SQL tests against a disposable PostgreSQL database or access the production database.
+
+| Application | Newly confirmed repository evidence | Classification and remaining boundary |
+|---|---|---|
+| 34 Accounting | The HQ contains finance summaries and payment/invoice reads, but this pass found no dedicated Accounting module, general-ledger/journal workflow, chart of accounts, reconciliation or period-close evidence. | **Not verified.** Existing payment and billing features must not be counted as a full accounting system. |
+| 35 Invoicing | The HQ source includes invoice listing/balance and adjustment surfaces, with reads from `invoices`, `projects`, `billing_adjustments` and client profiles. The repository has a billing-adjustments SQL note describing discounts, write-offs and refunds, and a separate payment overpayment guard SQL file. | **Partial evidence.** These are billing functions inside the existing HQ/admin surface, not evidence of a separately accepted Invoicing app. The billing-adjustments file is a descriptive SQL note, not a migration body; its comment says it was applied as migration `billing_adjustments` on 12 Nov 2026, but this pass did not independently verify the live migration history. The overpayment guard file explicitly says it is not auto-run and must be reviewed/applied in a controlled environment. |
+| 36 Expenses | App 67 accepts manually entered monthly expense assumptions for planning, with labels and source notes. It explicitly says these are not synced accounting figures and that finance is not connected to the workflow. No dedicated expense capture/approval/reimbursement module or expense persistence was found in this pass. | **Not verified.** App 67's local planning inputs are not an Expenses app or an actual-expense ledger. |
+| 37 Sign | No dedicated e-signature workflow, signing provider integration, document signature lifecycle or signature evidence was identified in the inspected tree. | **Not verified.** |
+| 38 Equity | No dedicated cap-table, share issuance/transfer, shareholder register or equity-event workflow was identified in the inspected tree. | **Not verified.** |
+| 39 ESG | No dedicated ESG data capture, metric register, reporting or evidence workflow was identified in the inspected tree. | **Not verified.** |
+| 67 Budgets & Forecasting | `assets/budgets-app.js` provides an owner-controlled profit planner, manual expense assumptions, a service cost planner and source/control guidance. `assets/profit-planner.mjs` provides deterministic calculations using integer pesewas; `tests/budgets-app.test.mjs` covers contribution, unit targets, purchase quantities and staffing capacity. The UI explicitly withholds product forecasts until verified costs and source semantics are available. | **Partial evidence.** PR #74 is merged, but the workflow remains assumption-driven; it does not yet provide verified planned-versus-actual finance, cash-flow forecasts or connected revenue/cost feeds. The test file exists; this pass did not rerun it. |
+| Payments control foundation (shared, not a separate catalogue app) | `supabase/proposals/payment-separation-of-duties.sql` proposes database-stamped reviewers and prevents staff from confirming/rejecting their own reported payments. `tests/db/payment_separation_test.sql` contains disposable-transaction scenarios for client reporting, staff separation of duties, owner authority and RLS. `tests/ui/payment_sod_ui.py` uses stubbed owner/payment data to check explanatory UI and reviewer labels. | **Foundation evidence only.** The SQL is under proposals, and the test assets do not prove they have been executed successfully or that the proposal is installed in the intended live database. The browser test is explicitly stubbed, not authenticated production QA. |
+
+### Finance launcher and integration boundary
+
+The current HQ page has a Payments navigation surface and a shared staff workspace area labelled “Payments & invoices”, guarded by `finance.view` / `finance.approve` permission checks in the client workflow. It also has an App 67 budget panel wired to `LZBudgets`. The page/module inspection did not identify separate dedicated launcher modules for Apps 34–39. A route, summary card, payment list or shared permission is not a substitute for an app-specific workflow.
+
+### Finance group conclusion
+
+- **Partial evidence:** App 35 Invoicing (billing functions only); App 67 Budgets & Forecasting.
+- **Not verified:** Apps 34 Accounting, 36 Expenses, 37 Sign, 38 Equity and 39 ESG.
+- **Not established:** successful execution of the payment separation-of-duties database test, current production migration state, live authenticated finance-role QA, or owner acceptance of any finance app.
+- **Safety boundary:** no production migration, finance record write, permission change, merge or deployment was performed during this audit pass.

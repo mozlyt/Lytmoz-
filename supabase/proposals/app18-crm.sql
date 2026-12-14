@@ -116,9 +116,9 @@ begin
     raise exception 'Unknown follow-up filter.';
   end if;
   return query
-  select l.id, l.name, l.whatsapp, l.website, l.message, l.created_at, l.status,
-    d.stage, d.source, d.assigned_to, p.name, d.next_action, d.next_action_at,
-    d.qualification_note, d.lost_reason, d.updated_at
+  select l.id::bigint, l.name::text, l.whatsapp::text, l.website::text, l.message::text, l.created_at::timestamptz, l.status::text,
+    d.stage::text, d.source::text, d.assigned_to, p.name::text, d.next_action::text, d.next_action_at::timestamptz,
+    d.qualification_note::text, d.lost_reason::text, d.updated_at::timestamptz
   from public.leads l
   join public.crm_lead_details d on d.lead_id = l.id
   left join public.profiles p on p.id = d.assigned_to

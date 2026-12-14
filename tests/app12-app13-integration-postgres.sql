@@ -61,11 +61,12 @@ insert into public.appointments(title,agenda,starts_at,ends_at,location,status,o
 values('Integration review','Scope','2026-12-15 09:00+00','2026-12-15 10:30+00','HQ','scheduled',
  '00000000-0000-0000-0000-000000000001') returning id \gset
 \set aid :id
+select set_config('test.appointment_id', :'aid', false);
 do $$ begin
- if (select count(*) from public.hq_calendar_events where source_appointment_id=:aid) <> 1 then
+ if (select count(*) from public.hq_calendar_events where source_appointment_id=current_setting('test.appointment_id')::bigint) <> 1 then
   raise exception 'scheduled appointment did not create exactly one Calendar projection';
  end if;
- if (select count(*) from public.plan_commitments where appointment_id=:aid) <> 1 then
+ if (select count(*) from public.plan_commitments where appointment_id=current_setting('test.appointment_id')::bigint) <> 1 then
   raise exception 'organiser reservation missing';
  end if;
  if (select minutes from public.plan_commitments where appointment_id=:aid) <> 90 then
@@ -76,19 +77,19 @@ end $$;
 -- Attendee changes add/remove their own reservation; the Calendar projection stays singular.
 insert into public.appointment_attendees values(:aid,'00000000-0000-0000-0000-000000000002');
 do $$ begin
- if (select count(*) from public.plan_commitments where appointment_id=:aid) <> 2 then raise exception 'attendee reservation missing'; end if;
+ if (select count(*) from public.plan_commitments where appointment_id=current_setting('test.appointment_id')::bigint) <> 2 then raise exception 'attendee reservation missing'; end if;
 end $$;
 delete from public.appointment_attendees where appointment_id=:aid and profile_id='00000000-0000-0000-0000-000000000002';
 do $$ begin
- if (select count(*) from public.plan_commitments where appointment_id=:aid) <> 1 then raise exception 'removed attendee reservation remains'; end if;
+ if (select count(*) from public.plan_commitments where appointment_id=current_setting('test.appointment_id')::bigint) <> 1 then raise exception 'removed attendee reservation remains'; end if;
 end $$;
 
 -- Reschedule/title updates refresh the projection rather than duplicating it.
-update public.appointments set title='Rescheduled review',starts_at='2026-12-15 11:00+00',ends_at='2026-12-15 12:00+00' where id=:aid;
+update public.appointments set title='Rescheduled review',starts_at='2026-12-15 11:00+00',ends_at='2026-12-15 12:00+00' where id=current_setting('test.appointment_id')::bigint;
 do $$ begin
  if (select count(*) from public.hq_calendar_events where source_appointment_id=:aid) <> 1 then raise exception 'reschedule duplicated Calendar projection'; end if;
  if (select title from public.hq_calendar_events where source_appointment_id=:aid) <> 'Rescheduled review' then raise exception 'Calendar title not refreshed'; end if;
- if (select minutes from public.plan_commitments where appointment_id=:aid) <> 60 then raise exception 'Planning duration not refreshed'; end if;
+ if (select minutes from public.plan_commitments where appointment_id=current_setting('test.appointment_id')::bigint) <> 60 then raise exception 'Planning duration not refreshed'; end if;
 end $$;
 
 -- Cancelled appointments release future capacity without deleting appointment history.
@@ -96,7 +97,7 @@ update public.appointments set status='cancelled' where id=:aid;
 do $$ begin
  if exists(select 1 from public.hq_calendar_events where source_appointment_id=:aid) then raise exception 'cancelled appointment still blocks Calendar'; end if;
  if exists(select 1 from public.plan_commitments where appointment_id=:aid) then raise exception 'cancelled appointment still blocks Planning'; end if;
- if not exists(select 1 from public.appointments where id=:aid) then raise exception 'appointment history was deleted'; end if;
+ if not exists(select 1 from public.appointments where id=current_setting('test.appointment_id')::bigint) then raise exception 'appointment history was deleted'; end if;
 end $$;
 
 -- Linked Calendar projections cannot be directly edited by an authenticated user.
@@ -107,8 +108,9 @@ insert into public.appointments(title,starts_at,ends_at,organizer,status)
 values('Read-only test','2026-12-16 09:00+00','2026-12-16 10:00+00','00000000-0000-0000-0000-000000000001','confirmed')
 returning id \gset
 \set aid2 :id
+select set_config('test.appointment_id_2', :'aid2', false);
 do $$ declare n integer; begin
- update public.hq_calendar_events set title='tampered' where source_appointment_id=:aid2;
+ update public.hq_calendar_events set title='tampered' where source_appointment_id=current_setting('test.appointment_id_2')::bigint;
  get diagnostics n=row_count;
  if n<>0 then raise exception 'authenticated user edited linked Calendar projection'; end if;
 end $$;

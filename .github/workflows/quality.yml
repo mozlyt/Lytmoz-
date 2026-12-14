@@ -20,4 +20,4 @@ jobs:
         with:
           node-version: 20
       - name: Run source-level safety tests
-        run: npm test
+        run: node --test tests/*.test.mjs

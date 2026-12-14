@@ -325,3 +325,28 @@ This pass searched the complete current `main` file tree for inventory, stock, m
 - **Not verified:** Apps 26–33, 65 and 66.
 - **Key dependency gap:** App 23's own architecture expects Inventory (26) to own stock and Sales (19) to own orders. Until those owner apps exist and expose trusted interfaces, marketplace listing visibility cannot be treated as inventory accuracy, order fulfilment or end-to-end commerce acceptance.
 - **Safety boundary:** no production migration, stock/finance write, permission change, merge or deployment was performed during this audit pass.
+
+
+## Seventh-pass findings: Communication & Knowledge (14 December 2026)
+
+This pass inspected the current HQ page wiring, Messages module, Helpdesk module, Calendar source/migration/workflow and the Email/Files panels. It did not verify provider credentials, execute tests, apply migrations or perform authenticated live browser QA.
+
+| Application | Newly confirmed repository evidence | Classification and remaining boundary |
+|---|---|---|
+| 40 Discuss & Channels | `assets/chat.js` implements one-to-one private messaging for HQ, staff and clients, with chat lists, search, unread counts, realtime `chat_messages` updates, reporting/blocking controls and visibility preferences. | **Partial evidence only for messaging.** This is not proof of a full Discuss & Channels app: this pass did not identify group channels, channel membership/roles, moderation, threaded discussions or a distinct channel lifecycle. |
+| 41 WhatsApp | No WhatsApp provider connection, message send/receive webhook, template/consent management or delivery-status workflow was identified in the current tree. | **Not verified.** A generic Messages panel is not WhatsApp integration. |
+| 42 Live Chat | HQ has a Messages panel that says users can chat live with clients, and `assets/chat.js` supports realtime updates for signed-in client/staff conversations. | **Not verified as a dedicated Live Chat app.** The inspected code is an authenticated one-to-one messaging experience; this pass did not establish an embedded public-site visitor chat widget, visitor identity/consent, routing queue, agent availability or live-chat analytics. |
+| 43 Documents | HQ has a “Files from clients” panel listing submitted logos, photos, text and documents, and other apps can attach files. | **Not verified.** File lists/attachments do not establish document versioning, folders, metadata, access lifecycle, review/approval, retention or a dedicated Documents app. |
+| 44 Knowledge | No knowledge-base article authoring, taxonomy, publishing, versioning or search workflow was identified. | **Not verified.** |
+| 45 Contacts | Client profiles, staff profiles and chat people are used throughout HQ. No dedicated Contacts module or standalone contact lifecycle was identified. | **Not verified.** Shared profile records and lookup lists are not a complete Contacts app. |
+| 46 Calendar | Dedicated `apps/calendar/calendar-app.js` supports month/week/agenda views, event creation/edit/delete, work/meeting/personal types, organisation/private visibility and responsive UI. Migration `202612140001_hq_calendar_events.sql` defines an app-owned table and creator/active-staff RLS. `tests/calendar-postgres.integration.sql`, migration tests, browser test and `.github/workflows/calendar-tests.yml` are present; the workflow is configured to run npm tests, PostgreSQL RLS integration and mobile browser acceptance. | **Partial evidence.** The Calendar README explicitly says its migration has not been applied to any database and host integration is a later-stage task. This pass did not find a successful run for the workflow or production migration evidence. |
+| 69 Email & Inbox | HQ has an Email panel that lists client email addresses and explains that mail is forwarded to Gmail; it provides an external “Open mailbox” link to Gmail. | **Not verified as Email & Inbox.** This is a directory/hand-off surface, not a connected shared mailbox with synchronized threads, assignment, replies, delivery status and record linking. |
+| 70 Meetings & Video | Calendar events can be labelled “meeting” and can store a location/meeting link. No invitation, attendance, meeting notes/decisions, action follow-up or video-provider integration workflow was identified. | **Not verified.** A meeting event type is not a Meetings & Video application. |
+| 71 Notifications Center | HQ has notification badges, unread counts and some event-driven UI updates. No dedicated notification inbox, per-channel preferences, delivery attempts/outcomes, retry or escalation management surface was identified. | **Not verified.** Existing badges are shared platform behaviour, not the approved Notifications Center app. |
+
+### Communication & Knowledge group conclusion
+
+- **Partial evidence:** App 40 messaging foundation and App 46 Calendar.
+- **Not verified:** Apps 41, 42, 43, 44, 45, 69, 70 and 71.
+- **Important distinctions:** signed-in direct messages are not WhatsApp or a public visitor Live Chat; client file uploads are not a document-management system; a Gmail handoff is not an integrated shared inbox; a meeting event type is not a meeting/video workflow; notification badges are not a notification-management centre.
+- **Safety boundary:** no production migration, message/file write, permission change, merge or deployment was performed during this audit pass.

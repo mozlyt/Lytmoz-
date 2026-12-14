@@ -43,6 +43,46 @@ The workflow must be usable by a programmer without making them manually coordin
    - Record the final commit, Pages deployment ID/URL, backend migration version and release actor in project history.
    - Rollback must point to a known previous deployment/commit. Never overwrite a connected client-owned website silently.
 
+
+## Builder entry and client-approved execution gate
+
+Website Builder remains one HQ application and one dashboard entry. It is not split into a new App Builder application. The entry presents a dropdown for the kind of work to start, including:
+- Build a new website for a project.
+- Build a new application for a project.
+- Other build types only when their workflow and permissions are defined.
+
+The Builder entry is shown on the dashboard of authorised IT personnel/programmers. A project-driven launch preselects the assigned project and resolves its client from the project record. The programmer must not have to create a second client identity or re-enter trusted project identity.
+
+### Per-client foundation and connected accounts
+
+Each new client build receives an independently scoped, scalable technical foundation. At minimum, the build record links to that client's own:
+- GitHub account/organisation and project repository.
+- Cloudflare account and Pages project.
+- Supabase account/project when backend services are required.
+
+The setup experience should let the authorised operator add/connect these three providers in one guided sequence. A single Google identity may be used as the sign-in identity where each provider supports Google sign-in, but GitHub, Cloudflare and Supabase remain separate provider authorisations with separate account IDs, scopes, permissions and connection checks. Do not assume one Google login automatically creates or grants access to all three provider accounts. Never reuse another client's repository, Pages project, backend or secrets. Support later scaling by allowing the client foundation to add resources/environments without changing the client's identity or mixing tenants.
+
+### Consultation, artifact, client review, then execution
+
+The normal build lifecycle has two distinct phases:
+
+**Phase A — consultation and proposal (before infrastructure execution)**
+1. The programmer opens the project and chooses the build type from the Builder dropdown.
+2. Programmer and AI consult against the project brief, client requirements, constraints, brand materials and follow-up answers.
+3. AI turns that consultation into a complete, versioned build artifact: clear scope, sitemap/screens, features, data model and integrations where relevant, design direction, technical architecture, assumptions, exclusions, acceptance criteria and an interactive prototype/preview.
+4. The programmer reviews and corrects the artifact. It is sent to the client for review.
+5. The client can accept or request changes. Revisions create new versions; the approval must identify the exact artifact version.
+
+**Phase B — execution (only after client confirmation)**
+1. A recorded client acceptance unlocks execution for that approved artifact version.
+2. The system provisions or links the client's isolated GitHub, Cloudflare and (when required) Supabase resources, or verifies that the guided setup is complete.
+3. AI generates the actual project source files and related tests/configuration in the client's repository, on a feature branch or pull request.
+4. Run the appropriate checks and deploy a preview to the client's Cloudflare Pages project. Provision backend changes in staging first.
+5. Programmer/internal review checks the exact commit and preview. Production release remains a separate authorised action.
+6. Record client approval, artifact version, repository/commit, provider resource IDs, preview/deployment IDs, backend migration version, release actor and rollback target in the project audit history.
+
+Client confirmation of the proposal is not itself production deployment approval. If the approved artifact changes materially during execution, create a new version and obtain renewed client approval before proceeding with the changed scope. AI consultation/prototype generation must not silently create live infrastructure, modify an existing client site, deploy production code or run destructive migrations.
+
 ## Separate public Website registration from eCommerce registration
 
 These are distinct HQ business-connection jobs and must not be collapsed into the Website Builder:

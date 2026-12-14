@@ -30,6 +30,30 @@ alter table public.service_requests
   add column if not exists source_channel text not null default 'client_portal',
   add column if not exists source_domain text;
 
+-- HQ-only intake queue. Client accounts never receive this cross-client list.
+create or replace function public.project_requests_list()
+returns json
+language plpgsql stable security definer set search_path to ''
+as $
+begin
+  if not (public.is_admin() or public.has_permission('projects.manage')) then
+    raise exception 'You cannot review service requests.' using errcode = '42501';
+  end if;
+  return (
+    select coalesce(json_agg(x order by x.created_at desc), '[]'::json)
+    from (
+      select r.id, r.client_id, coalesce(nullif(p.company,''),p.name) as client_name,
+             r.service, r.details, r.budget, r.status, r.created_at,
+             r.source_channel, r.source_domain, r.project_id
+      from public.service_requests r
+      left join public.profiles p on p.id = r.client_id
+      where r.status in ('new','quoted','accepted')
+      order by r.created_at desc
+      limit 100
+    ) x
+  );
+end $;
+
 -- Native work is created only by authorised HQ managers. It cannot be created by a client.
 create or replace function public.project_create_native(
   name_ text, description_ text, owner_ uuid, starts_ date default null, due_ date default null
@@ -179,9 +203,9 @@ end $$;
 
 revoke all on function public.project_create_native(text,text,uuid,date,date),
   public.project_convert_service_request(bigint,uuid,date,date),
-  public.project_publish_update(bigint,text) from public, anon;
+  public.project_publish_update(bigint,text), public.project_requests_list() from public, anon;
 grant execute on function public.project_create_native(text,text,uuid,date,date),
   public.project_convert_service_request(bigint,uuid,date,date),
-  public.project_publish_update(bigint,text) to authenticated;
+  public.project_publish_update(bigint,text), public.project_requests_list() to authenticated;
 
 commit;

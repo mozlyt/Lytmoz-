@@ -1,8 +1,8 @@
 const TOP=new Set(['schema_version','business_id','period_start','period_end','generated_at','policy','rows']);
 const POLICY=new Set(['id','version','included_order_states','excludes_customer_data']);
 const ROW=new Set(['product_id','units_sold','as_of']);
-const DATE=/^\\d{4}-\\d{2}-\\d{2}$/;
-const TIME=/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/;
+const DATE=/^\d{4}-\d{2}-\d{2}$/;
+const TIME=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 function object(value,keys,label){if(!value||typeof value!=='object'||Array.isArray(value))throw new TypeError(label+' must be an object.');const extra=Object.keys(value).filter(k=>!keys.has(k));if(extra.length)throw new TypeError(label+' contains unsupported fields: '+extra.join(', '));}
 function requiredText(v,label){if(typeof v!=='string'||!v.trim())throw new TypeError(label+' is required.');}
 function validDate(v){if(!DATE.test(v))return false;const d=new Date(v+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v;}

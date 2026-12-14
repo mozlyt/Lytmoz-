@@ -37,8 +37,8 @@ begin
     from public.orders o
     where o.paid is true
       and o.status in ('paid', 'delivered')
-      and o.created_at >= p_from::timestamptz
-      and o.created_at < (p_to + 1)::timestamptz
+      and o.created_at >= (p_from::timestamp at time zone 'UTC')
+      and o.created_at < ((p_to + 1)::timestamp at time zone 'UTC')
       and (
         jsonb_typeof(o.items) <> 'array'
         or exists (
@@ -79,8 +79,8 @@ begin
     ) item
     where o.paid is true
       and o.status in ('paid', 'delivered')
-      and o.created_at >= p_from::timestamptz
-      and o.created_at < (p_to + 1)::timestamptz
+      and o.created_at >= (p_from::timestamp at time zone 'UTC')
+      and o.created_at < ((p_to + 1)::timestamp at time zone 'UTC')
     group by item->>'product_id'
   ) aggregate_rows;
 

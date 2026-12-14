@@ -1,0 +1,68 @@
+name: Calendar application tests
+
+on:
+  pull_request:
+    paths:
+      - 'apps/calendar/**'
+      - 'tests/calendar-core.test.mjs'
+      - 'tests/calendar-migration.test.mjs'
+      - 'tests/calendar-postgres.integration.sql'
+      - 'tests/calendar-browser.html'
+      - 'supabase/migrations/202612140001_hq_calendar_events.sql'
+      - 'package.json'
+      - '.github/workflows/calendar-tests.yml'
+  push:
+    branches:
+      - 'feature/calendar-app-phase-a'
+    paths:
+      - 'apps/calendar/**'
+      - 'tests/calendar-core.test.mjs'
+      - 'tests/calendar-migration.test.mjs'
+      - 'tests/calendar-postgres.integration.sql'
+      - 'supabase/migrations/202612140001_hq_calendar_events.sql'
+      - 'package.json'
+      - '.github/workflows/calendar-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  calendar-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: calendar_test
+          POSTGRES_DB: calendar_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d calendar_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:calendar_test@localhost:5432/calendar_test
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run repository tests
+        run: npm test
+      - name: Apply Calendar migration and verify PostgreSQL RLS
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/calendar-postgres.integration.sql
+      - name: Run Calendar browser acceptance test at mobile width
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/calendar-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8765/tests/calendar-browser.html >/dev/null; then break; fi
+            sleep 1
+          done
+          google-chrome --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --window-size=390,844 --virtual-time-budget=10000 --dump-dom http://127.0.0.1:8765/tests/calendar-browser.html > /tmp/calendar-browser-result.html
+          grep -q 'BROWSER_TESTS_PASSED' /tmp/calendar-browser-result.html

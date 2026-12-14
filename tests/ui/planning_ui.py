@@ -19,7 +19,7 @@ async def page(b,vp,dsf,pre=""):
   await pg.goto("http://localhost:8765/admin.html"); await pg.wait_for_timeout(2500); return ctx,pg,errs
 async def main():
   async with async_playwright() as p:
-    b=await p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])
+    b=await p.chromium.launch(args=["--no-sandbox"])
     for name,vp,dsf in (("phone",{"width":412,"height":915},2),("desktop",{"width":1366,"height":900},1)):
       ctx,pg,errs=await page(b,vp,dsf); ev=pg.evaluate
       ok(name+" owner: App 12 is no longer Planned", await ev("!!document.querySelector('#side-nav .dm-a[data-go=\"pl\"]')") and not await ev("!!document.querySelector('[data-dm-planned=\"12\"]')"))

@@ -11,7 +11,7 @@ test('App 11 remains registered in the Projects & Services workspace', () => {
   assert.match(admin, /data-tab="ts"/);
   assert.match(admin, /data-panel="ts"/);
   assert.match(admin, /assets\/timesheets-app\.js/);
-  assert.match(admin, /\['Timesheets',\s*'clock'/);
+  assert.match(admin, /\[\s*11,\s*'Timesheets',\s*'clock'/);
 });
 
 test('staff can log, edit, remove and submit weekly time', () => {

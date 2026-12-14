@@ -3,7 +3,7 @@
 Run the dependency-free source checks with Node.js 20 or newer:
 
 ```sh
-npm test
+node --test tests/*.test.mjs
 ```
 
 These checks protect a few source-level contracts:

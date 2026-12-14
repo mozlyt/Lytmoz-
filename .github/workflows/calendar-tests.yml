@@ -5,6 +5,8 @@ on:
     paths:
       - 'apps/calendar/**'
       - 'tests/calendar-core.test.mjs'
+      - 'tests/calendar-migration.test.mjs'
+      - 'supabase/migrations/202612140001_hq_calendar_events.sql'
       - 'package.json'
       - '.github/workflows/calendar-tests.yml'
   push:

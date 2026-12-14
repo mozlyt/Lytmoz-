@@ -17,7 +17,9 @@ export function requiredUnits(requiredContribution, contribution) {
   return Math.ceil(target/unit);
 }
 export function requiredContribution(monthlyExpenses, targetProfit) {
-  return amount(cents(monthlyExpenses)+cents(targetProfit));
+  const total=cents(monthlyExpenses)+cents(targetProfit);
+  if(!Number.isSafeInteger(total)) throw new RangeError('Money total exceeds safe precision.');
+  return amount(total);
 }
 export function requiredPurchaseQuantity({plannedUnits, availableStock, confirmedIncoming=0, approvedSafetyStock=0}) {
   for(const [k,v] of Object.entries({plannedUnits,availableStock,confirmedIncoming,approvedSafetyStock})) {
@@ -31,6 +33,7 @@ export function staffingLadder({requiredUnits:units, weeklyUnitsPerPerson, worki
   if(!Number.isFinite(workingDays)||workingDays<=0||!Number.isFinite(weeks)||weeks<=0) throw new RangeError('Calendar capacity must be positive.');
   if(!Number.isFinite(maxUtilisation)||maxUtilisation<=0||maxUtilisation>1) throw new RangeError('maxUtilisation must be in (0, 1].');
   const perPerson=Math.floor(weeklyUnitsPerPerson*weeks*maxUtilisation);
+  if(units>0 && perPerson<1) throw new RangeError('Per-person period capacity must be at least one unit.');
   const needed=units===0?0:Math.ceil(units/perPerson);
   const count=Math.max(10,needed);
   return Array.from({length:count},(_,i)=>{

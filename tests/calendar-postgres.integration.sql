@@ -1,5 +1,5 @@
 -- Disposable PostgreSQL integration test for the Calendar migration.
--- This runs only inside the ephemeral PostgreSQL service started by GitHub Actions.
+-- Runs only in the ephemeral PostgreSQL service started by GitHub Actions.
 \set ON_ERROR_STOP on
 
 create schema if not exists auth;
@@ -11,85 +11,76 @@ begin
 end $$;
 
 create or replace function auth.uid()
-returns uuid
-language sql
-stable
+returns uuid language sql stable
+as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+
+create table public.profiles (id uuid primary key, role text not null default 'staff');
+create table public.staff (profile_id uuid primary key references public.profiles(id), status text not null);
+create or replace function public.is_staff()
+returns boolean language sql stable security definer set search_path = ''
 as $$
-  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+  select exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin')
+      or exists (select 1 from public.staff s where s.profile_id = (select auth.uid()) and s.status = 'active')
 $$;
-
-create table public.organizations (
-  id bigint primary key
-);
-create table public.profiles (
-  id uuid primary key
-);
-create table public.organization_members (
-  organization_id bigint not null references public.organizations(id),
-  profile_id uuid not null references public.profiles(id),
-  primary key (organization_id, profile_id)
-);
 grant usage on schema public, auth to authenticated;
-grant execute on function auth.uid() to authenticated;
-grant select on public.organizations, public.profiles, public.organization_members to authenticated;
+grant execute on function auth.uid(), public.is_staff() to authenticated;
+grant select on public.profiles, public.staff to authenticated;
 
-insert into public.organizations(id) values (10), (20);
-insert into public.profiles(id) values
-  ('00000000-0000-0000-0000-000000000001'),
-  ('00000000-0000-0000-0000-000000000002'),
-  ('00000000-0000-0000-0000-000000000003');
-insert into public.organization_members(organization_id, profile_id) values
-  (10, '00000000-0000-0000-0000-000000000001'),
-  (10, '00000000-0000-0000-0000-000000000002');
+insert into public.profiles(id, role) values
+  ('00000000-0000-0000-0000-000000000001','staff'),
+  ('00000000-0000-0000-0000-000000000002','staff'),
+  ('00000000-0000-0000-0000-000000000003','staff'),
+  ('00000000-0000-0000-0000-000000000004','admin');
+insert into public.staff(profile_id,status) values
+  ('00000000-0000-0000-0000-000000000001','active'),
+  ('00000000-0000-0000-0000-000000000002','active');
 
 \i supabase/migrations/202612140001_hq_calendar_events.sql
 
--- Creator A inserts one organisation event and one private event.
+-- Active staff member A creates a shared event and a private event.
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
 insert into public.hq_calendar_events
-  (id, organization_id, created_by, title, starts_at, ends_at, visibility)
+  (id, created_by, title, starts_at, ends_at, visibility)
 values
-  ('10000000-0000-0000-0000-000000000001', 10, auth.uid(), 'Team meeting',
+  ('10000000-0000-0000-0000-000000000001', auth.uid(), 'Team meeting',
    '2026-12-14 09:00:00+00', '2026-12-14 10:00:00+00', 'organisation'),
-  ('10000000-0000-0000-0000-000000000002', 10, auth.uid(), 'Private reminder',
+  ('10000000-0000-0000-0000-000000000002', auth.uid(), 'Private reminder',
    '2026-12-14 11:00:00+00', '2026-12-14 12:00:00+00', 'private');
 
--- Member B sees the organisation event, not A's private event, and cannot edit/delete A's rows.
+-- Active staff member B sees the shared event only and cannot edit/delete A's events.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 do $$
 declare visible_count integer; affected integer;
 begin
   select count(*) into visible_count from public.hq_calendar_events;
-  if visible_count <> 1 then raise exception 'Member B should see exactly one organisation event; saw %', visible_count; end if;
+  if visible_count <> 1 then raise exception 'Staff B should see exactly one shared event; saw %', visible_count; end if;
   update public.hq_calendar_events set title = 'unauthorised edit'
     where id = '10000000-0000-0000-0000-000000000001';
   get diagnostics affected = row_count;
-  if affected <> 0 then raise exception 'Member B unexpectedly updated another creator event'; end if;
+  if affected <> 0 then raise exception 'Staff B unexpectedly updated another creator event'; end if;
   delete from public.hq_calendar_events
     where id = '10000000-0000-0000-0000-000000000001';
   get diagnostics affected = row_count;
-  if affected <> 0 then raise exception 'Member B unexpectedly deleted another creator event'; end if;
+  if affected <> 0 then raise exception 'Staff B unexpectedly deleted another creator event'; end if;
 end $$;
 
--- An outsider cannot read or create events in organisation 10.
+-- Outsider cannot read or create events; owner/admin is recognized by the existing HQ staff helper.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
 do $$
 declare visible_count integer;
 begin
   select count(*) into visible_count from public.hq_calendar_events;
-  if visible_count <> 0 then raise exception 'Non-member unexpectedly read organisation events'; end if;
+  if visible_count <> 0 then raise exception 'Non-staff unexpectedly read HQ calendar events'; end if;
   begin
-    insert into public.hq_calendar_events
-      (organization_id, created_by, title, starts_at, ends_at)
-    values (10, auth.uid(), 'Outsider event', now(), now() + interval '1 hour');
-    raise exception 'Non-member unexpectedly inserted an event';
-  exception when insufficient_privilege then
-    null;
+    insert into public.hq_calendar_events (created_by,title,starts_at,ends_at)
+    values (auth.uid(),'Outsider event',now(),now()+interval '1 hour');
+    raise exception 'Non-staff unexpectedly inserted an event';
+  exception when insufficient_privilege then null;
   end;
 end $$;
 
--- Creator A can update their own event while still a member.
+-- Creator A can update their own event.
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
@@ -99,28 +90,35 @@ begin
   update public.hq_calendar_events set title = 'creator edit'
     where id = '10000000-0000-0000-0000-000000000001';
   get diagnostics affected = row_count;
-  if affected <> 1 then raise exception 'Creator should be able to update their own event'; end if;
+  if affected <> 1 then raise exception 'Creator should be able to update own event'; end if;
 end $body$;
 
--- After membership removal, A can no longer update/delete that event.
+-- Removing A from the staff table immediately removes access.
 reset role;
-delete from public.organization_members
-where organization_id = 10
-  and profile_id = '00000000-0000-0000-0000-000000000001';
+delete from public.staff where profile_id = '00000000-0000-0000-0000-000000000001';
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
 do $$
 declare affected integer;
 begin
-  update public.hq_calendar_events set title = 'former member edit'
+  select count(*) into affected from public.hq_calendar_events;
+  if affected <> 0 then raise exception 'Former staff unexpectedly retained calendar access'; end if;
+  update public.hq_calendar_events set title = 'former staff edit'
     where id = '10000000-0000-0000-0000-000000000001';
   get diagnostics affected = row_count;
-  if affected <> 0 then raise exception 'Former member unexpectedly updated an event'; end if;
-  delete from public.hq_calendar_events
-    where id = '10000000-0000-0000-0000-000000000001';
-  get diagnostics affected = row_count;
-  if affected <> 0 then raise exception 'Former member unexpectedly deleted an event'; end if;
+  if affected <> 0 then raise exception 'Former staff unexpectedly updated event'; end if;
+end $$;
+
+-- The admin/owner uses the same HQ helper and can read shared events.
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000004', false);
+do $$
+declare visible_count integer;
+begin
+  select count(*) into visible_count from public.hq_calendar_events;
+  if visible_count <> 1 then raise exception 'HQ admin should see the shared event'; end if;
 end $$;
 
 reset role;
-select 'Calendar PostgreSQL RLS integration tests passed' as result;
+select 'Calendar PostgreSQL HQ RLS integration tests passed' as result;

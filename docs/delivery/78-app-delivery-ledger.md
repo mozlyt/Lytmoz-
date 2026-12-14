@@ -108,6 +108,15 @@ These are evidence statuses, not a claim that all other apps are absent. They ha
 | 77 | Intelligence & System Control | System Monitoring | Scope approved; implementation not yet verified |
 | 78 | Intelligence & System Control | Data Import & Export | Scope approved; implementation not yet verified |
 
+## App 12 — Planning verification work (14 December 2026)
+
+- **Source evidence:** HQ panel and script are registered in `admin.html`; the working UI is `assets/planning-app.js`; the proposed database implementation is `supabase/proposals/app12-planning.sql`; disposable DB coverage is in `tests/db/app12_planning_test.sql`; phone/desktop browser scenarios are in `tests/ui/planning_ui.py`.
+- **Implemented workflow visible in source:** weekly staff planning board; personal planning; assigners can plan for staff; task-linked blocks; meeting/leave/other blocks; daily capacity and working-day settings; over-capacity warning; edit/remove; previous/next week; open-task visibility.
+- **Security design visible in proposal:** database-side planning/visibility checks, RLS on planning tables, restricted direct table writes, RPC-only writes, and activity-log triggers.
+- **Verification PR:** [PR #71](https://github.com/mozlyt/Lytmoz-/pull/71) adds App 12 source-contract regression tests. The tests are intended to verify registry wiring, RPC coverage, permissions, validation, audit logging and the existing phone/desktop test scenarios.
+- **Not yet evidenced:** disposable PostgreSQL execution of `tests/db/app12_planning_test.sql`, actual Playwright execution of `tests/ui/planning_ui.py`, and live authenticated browser review. The proposal has not been applied to production. No merge or deployment has been authorized.
+- **Current status:** existing implementation identified; verification package in review. Do not mark tested or accepted until the named test suites have actually run and results are recorded.
+
 ## Known current build candidate
 
 - **App 06 — Time Off:** [Draft PR #38](https://github.com/mozlyt/Lytmoz-/pull/38), branch `app06/time-off`. Latest PR description reports GitHub Actions run `48581098982` passed `npm test` with **39 passed, 0 failed**. This is source-level test evidence only. The database regression suite (`tests/db/time_off_test.sql`) has **not** been run against a disposable database; SQL/RLS/trigger behaviour remains unverified. No independent acceptance, merge, or release. No production migration or data change.

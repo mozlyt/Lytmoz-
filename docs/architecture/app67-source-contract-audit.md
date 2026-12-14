@@ -73,3 +73,35 @@ The contract requires:
 This is a contract validator and test fixture, not a live bridge or a security boundary by itself. The server-side bridge must enforce business authorisation, aggregate at source, apply the approved order/refund/discount policy, and return only this allowlisted shape. No customer-level order RPC is called by App 67. No production schema, bridge function, credential or data has been changed.
 
 The policy values in tests are illustrative and must be confirmed by the business before production reporting is enabled. The validator does not infer actual revenue treatment, landed unit cost, stock-on-hand or profit.
+
+
+## App 67 sales-quantity bridge increment
+
+The existing HQ `biz-bridge` already supplies the required security path: it checks the signed-in worker's `bz_ticket` permission for the selected business part, retrieves the business door secret from Vault server-side, and forwards only arguments described in `business_parts`. The source secret is not exposed to the browser. App 67 should reuse this path.
+
+### Source data checks
+
+A read-only schema and aggregate check on the mózlyt source found:
+- `orders.items` is a JSON array; the observed line-item shape uses `product_id`, `qty` and `price`.
+- The current order table has no currency, discount or refund columns.
+- The observed order population contains one cancelled, unpaid order and no paid orders.
+- Therefore there is no live paid sales sample with which to validate a financial projection. Do not infer that revenue, discounts, refunds or net sales are zero.
+
+### Draft quantity-only endpoint
+
+Draft SQL is stored in:
+- `supabase/bridges/mozlyt/app67-sales-quantities.sql` — source-side read-only `lytmoz_sales_quantities(p_key, p_from, p_to)`.
+- `supabase/bridges/hq/app67-mozlyt-sales-action.sql` — adds an `aggregate` action to the existing `mozlyt/orders` business-part descriptor, so the existing `biz-bridge` permission check is reused.
+- `assets/app67-sales-quantity-projection.mjs` and `tests/app67-sales-quantity-projection.test.mjs` — strict consumer validation and tests.
+
+The endpoint aggregates product quantities only for orders where `paid = true` and status is `paid` or `delivered`, within an inclusive date period capped at 366 days. It fails closed on malformed included line items and returns no order IDs, customer fields, names, contacts, addresses, notes, payment references, line prices or order totals. The policy is explicit in the response.
+
+### Deliberate blockers
+
+- The SQL files are reviewable integration drafts, not generated Supabase migration files and have not been applied to either live project.
+- The HQ business-part action has not been added to the live registry.
+- The current source contains no paid orders, so the live endpoint cannot yet be exercised against a real paid sales case.
+- Revenue remains disabled until business currency, discounts, refunds, delivery-fee treatment and order inclusion rules are established from authoritative source records.
+- Product cost and stock-on-hand remain separate gates. Quantity sold is not inventory available and is not profit.
+
+No production database, Vault secret, bridge deployment, business registry, sales record or order was changed.

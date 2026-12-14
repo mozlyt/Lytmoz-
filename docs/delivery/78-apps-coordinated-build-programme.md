@@ -6,6 +6,10 @@
 **Baseline:** main at 77ef20d9ba5445b2bede7454824647b02c26ce51 (2026-12-14).
 **Phase:** A — inventory, foundations and app implementation. No production changes are authorised by this document.
 
+## Catalogue reconciliation exception
+
+The approved catalogue remains 78 apps (53 original + 25 additions). A read of current `main/admin.html` found a separate planned launcher entry **App 79 — Partners & Franchises** under Sales, Marketing & Web. Its route list is empty, and the approved 78-app gap analysis does not include it. This programme does not silently add it to the 78. Owner confirmation is required before expanding scope; if confirmed, update the catalogue, counts and programme consistently. No evidence of an App 80 was found in the inspected launcher section.
+
 ## Owner's delivery order
 
 1. Inventory and build the full 78-app catalogue, preserving the original 53 and including all 25 additions.

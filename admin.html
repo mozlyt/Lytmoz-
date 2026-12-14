@@ -1576,6 +1576,10 @@
         put(wsList('Support conversations', order.map(function (id) { var c = by[id]; return '<button type="button" class="item" data-wss="' + id + '" style="width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;cursor:pointer"><div class="main"><strong>' + nm(m, id) + '</strong><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block">' + (c.last.from_admin ? 'Lytmoz: ' : '') + esc(c.last.text) + '</span></div>' + (c.unread ? '<span class="pill">' + c.unread + ' new</span>' : '<span class="muted" style="font-size:12px">' + when(c.last.created_at) + '</span>') + '</button>'; }), 'No support conversations yet.'));
       });
     }).catch(bad);
+    if (k === 'consult' && hasPerm('consultations.manage') && window.LZCRM) {
+      put('<div id="crm-staff-root" class="stack"></div>');
+      return LZCRM.open('crm-staff-root');
+    }
     if (k === 'consult') return sb.from('leads').select('*').order('id', { ascending: false }).limit(150).then(check).then(function (ls) {
       var can = hasPerm('consultations.manage');
       put(wsList('Consultation requests', ls.map(function (l) {

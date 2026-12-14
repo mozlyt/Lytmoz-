@@ -133,5 +133,6 @@ end $$;
 
 revoke all on function public.sync_appointment_projections(bigint),public.appointment_projection_trigger(),
  public.appointment_attendees_sync_projections() from public,anon,authenticated;
+revoke all on function public.pl_board_without_commitments(date) from public,anon,authenticated;
 grant execute on function public.pl_board(date),public.pl_save(bigint,uuid,date,integer,text,bigint,text,text) to authenticated;
 commit;

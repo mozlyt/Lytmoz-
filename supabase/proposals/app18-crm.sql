@@ -14,8 +14,7 @@ create table if not exists public.crm_lead_details (
   lost_reason text check (lost_reason is null or char_length(lost_reason) <= 1000),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  updated_by uuid references public.profiles(id) on delete set null,
-  check (stage <> 'lost' or nullif(btrim(lost_reason), '') is not null)
+  updated_by uuid references public.profiles(id) on delete set null
 );
 
 create index if not exists crm_lead_details_stage_idx on public.crm_lead_details(stage, updated_at desc);
@@ -127,7 +126,7 @@ begin
   if qualification_note_ is not null and char_length(qualification_note_) > 4000 then raise exception 'Qualification note is too long.'; end if;
   if stage_ = 'lost' and nullif(btrim(lost_reason_), '') is null then raise exception 'Record why this lead was lost.'; end if;
   if lost_reason_ is not null and char_length(lost_reason_) > 1000 then raise exception 'Lost reason is too long.'; end if;
-  if assigned_to_ is not null and not exists (select 1 from public.profiles p where p.id = assigned_to_ and p.role in ('admin','staff')) then
+  if assigned_to_ is not null and not exists (select 1 from public.profiles p where p.id = assigned_to_ and (p.role = 'admin' or (p.role = 'staff' and exists (select 1 from public.staff s where s.profile_id = p.id and s.status = 'active')))) then
     raise exception 'Assign this lead to an active Lytmoz team member.';
   end if;
   select * into old from public.crm_lead_details where lead_id = lead_id_ for update;
@@ -182,6 +181,7 @@ begin
     where a.lead_id = lead_id_ order by a.created_at desc limit 50;
 end $$;
 
+revoke all on function public.crm_lead_seed_details() from public, anon, authenticated;
 revoke all on function public.crm_leads_list(text,text,text) from public, anon;
 revoke all on function public.crm_lead_update(bigint,text,uuid,text,text,timestamptz,text,text) from public, anon;
 revoke all on function public.crm_lead_note(bigint,text) from public, anon;

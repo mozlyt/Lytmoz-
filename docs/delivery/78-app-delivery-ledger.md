@@ -2,7 +2,7 @@
 
 **Owner-approved scope:** 78 catalogue entries (53 original applications + 25 additions).  
 **Delivery order:** Build → outstanding repairs → integration → general audit and corrections.  
-**Last updated:** 10 December 2026 (owner reconfirmed build authorization).  
+**Last updated:** 14 December 2026 (repository status reconciliation).  
 **Source of truth:** [Master Delivery Programme, Issue #37](https://github.com/mozlyt/Lytmoz-/issues/37) and [approved catalogue/gap analysis](../enterprise-app-catalog-gap-analysis.md).
 
 ## Counting rules
@@ -18,10 +18,12 @@
 
 | Status | Count at ledger creation |
 |---|---:|
-| Draft PR under review | 1 |
-| Not yet verified / not yet implemented | 77 |
+| Merged implementation with verification still outstanding | 1 (App 06) |
+| Individually audited / evidenced across all other apps | Not yet established |
 | Accepted | 0 |
 | Released from this ledger | 0 |
+
+The original counts above were the ledger-creation snapshot, not a current completion count. App 06 PR #38 is now merged; its database regression suite remains outstanding, so it is not counted as fully tested, accepted or released. The remaining 77 entries have not yet been individually reconciled against all current branches, PRs, source files and live behaviour.
 
 These are evidence statuses, not a claim that all other apps are absent. They have not yet been individually audited against the full source and live system.
 
@@ -34,7 +36,7 @@ These are evidence statuses, not a claim that all other apps are absent. They ha
 | 03 | Governance & Human Resources | CEO & Executive Management | Not yet verified |
 | 04 | Governance & Human Resources | Departments & Teams | Not yet verified |
 | 05 | Governance & Human Resources | Recruitment | Not yet verified |
-| 06 | Governance & Human Resources | Time Off | Draft PR #38; review pending |
+| 06 | Governance & Human Resources | Time Off | Merged via PR #38; source tests 39/39 reported; disposable-DB regression and browser QA outstanding; not accepted/released |
 | 07 | Governance & Human Resources | Appraisals | Not yet verified |
 | 08 | Governance & Human Resources | Payroll | Not yet verified |
 | 09 | Governance & Human Resources | Fleet Management | Not yet verified |
@@ -108,12 +110,24 @@ These are evidence statuses, not a claim that all other apps are absent. They ha
 | 77 | Intelligence & System Control | System Monitoring | Scope approved; implementation not yet verified |
 | 78 | Intelligence & System Control | Data Import & Export | Scope approved; implementation not yet verified |
 
-## Known current build candidate
+## Verified repository status at 14 December 2026
 
-- **App 06 — Time Off:** [Draft PR #38](https://github.com/mozlyt/Lytmoz-/pull/38), branch `app06/time-off`. Latest PR description reports GitHub Actions run `48581098982` passed `npm test` with **39 passed, 0 failed**. This is source-level test evidence only. The database regression suite (`tests/db/time_off_test.sql`) has **not** been run against a disposable database; SQL/RLS/trigger behaviour remains unverified. No independent acceptance, merge, or release. No production migration or data change.
-- **Confirmed owner decisions:** Ghana's official national public-holiday calendar applies to all employees initially; public holidays are excluded from leave deductions. 2026 Christmas Day (25 Dec) and officially observed Boxing Day (28 Dec) are included from the Ministry of the Interior schedule. 2027 official dates are not yet published; estimated Eid/substitute dates must not be entered as confirmed.
-- **Still proposed / not confirmed:** starting allowances (Annual 15, Sick 10, Compassionate 5, Unpaid unlimited). The current cross-year rule requires separate requests per calendar year and is awaiting owner confirmation.
-- **Current phase control:** owner has reconfirmed authorization to build the approved 78-app scope in catalogue order. Keep Phase B repairs, cross-app integration, and general audit paused until the build gate is complete. Existing repair PR #35 is draft and must not be treated as an active Phase A build.
+- **App 06 — Time Off:** PR #38 is **merged** to main (merge commit `87264c37ee931013785ce6bf490086db65d85df0`). The PR reports GitHub Actions run `48581098982` with `npm test`: **39 passed, 0 failed**. The database regression suite (`tests/db/time_off_test.sql`) was explicitly not run against a disposable database. Desktop/mobile browser QA is not evidenced here. Therefore App 06 has merged implementation and source-test evidence, but SQL/RLS/trigger behaviour remains unverified; it is not accepted or released.
+- **App 11 — Timesheets:** open draft PR #68, branch `app11/timesheets-release-package`; adds a proposed migration and source-contract tests. The PR states that the disposable PostgreSQL suite and browser suite have not been run. Do not count as tested/accepted.
+- **App 12 — Planning:** open draft PR #71, branch `app12/planning-verification`; adds source-contract tests and ledger evidence. The PR states disposable PostgreSQL and Playwright suites have not been run; authenticated production UI has not been visually inspected.
+- **App 13 — Appointments:** open draft PR #72, branch `app13/appointments-verification-and-integrations`; adds source-contract and desktop/mobile Playwright checks. Calendar/Planning synchronisation remains explicitly unimplemented; verify actual workflow and CI before status promotion.
+- **App 67 — Budgets & Forecasting:** open draft PR #74, branch `app67/budgets-forecasting-workflow`; implementation and migration proposals require review. No successful CI run is claimed in its PR description.
+- **App 10 — Projects & Tasks:** open draft PR #75, branch `project-workflow/end-to-end-foundation`; architecture/workflow proposal is present, but the PR description says it is documentation only and no app code/schema/policies were changed.
+- **App 22 — Website Builder:** branch `app22/website-builder` exists; no implementation status is inferred from branch existence alone.
+- **App 23 — eCommerce:** branches `app23/ecommerce` and `app23/more` exist; no implementation status is inferred from branch existence alone.
+- **App 01 — Owner / Founder:** branches `app01-owner-phase1`, `app01-phase2-report-screen`, and `app01-phase2-screens` exist. PR #30 documents a functional baseline and known gaps, but no app implementation status is promoted from documentation alone.
+- **App 03 — CEO & Executive Management:** PR #30 says existing executive screens are shared organisation-structure features and do not yet prove a complete standalone app.
+
+Branch presence, PR existence, and PR narrative are discovery evidence only. Each candidate must be inspected at file, test and workflow level before being counted as implemented or tested.
+
+## Current phase control
+
+Continue Phase A in catalogue order, while preparing independent non-conflicting workstreams in parallel. Phase B repairs, cross-app integration and the general audit remain paused until the build gate is complete. Existing repair PR #35 is not an active Phase A app build.
 
 ## Required evidence per application
 

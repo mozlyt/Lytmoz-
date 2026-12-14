@@ -103,13 +103,13 @@ end $$;
 
 -- Linked Calendar projections cannot be directly edited by an authenticated user.
 reset role;
-set role authenticated;
-select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 insert into public.appointments(title,starts_at,ends_at,organizer,status)
 values('Read-only test','2026-12-16 09:00+00','2026-12-16 10:00+00','00000000-0000-0000-0000-000000000001','confirmed')
 returning id \gset
 \set aid2 :id
 select set_config('test.appointment_id_2', :'aid2', false);
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 do $$ declare n integer; begin
  update public.hq_calendar_events set title='tampered' where source_appointment_id=current_setting('test.appointment_id_2')::bigint;
  get diagnostics n=row_count;

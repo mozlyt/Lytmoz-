@@ -7,6 +7,7 @@ on:
       - 'tests/calendar-core.test.mjs'
       - 'tests/calendar-migration.test.mjs'
       - 'tests/calendar-postgres.integration.sql'
+      - 'tests/calendar-browser.html'
       - 'supabase/migrations/202612140001_hq_calendar_events.sql'
       - 'package.json'
       - '.github/workflows/calendar-tests.yml'
@@ -54,3 +55,14 @@ jobs:
         run: npm test
       - name: Apply Calendar migration and verify PostgreSQL RLS
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/calendar-postgres.integration.sql
+      - name: Run Calendar browser acceptance test at mobile width
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/calendar-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8765/tests/calendar-browser.html >/dev/null; then break; fi
+            sleep 1
+          done
+          google-chrome --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --window-size=390,844 --virtual-time-budget=10000 --dump-dom http://127.0.0.1:8765/tests/calendar-browser.html > /tmp/calendar-browser-result.html
+          grep -q 'BROWSER_TESTS_PASSED' /tmp/calendar-browser-result.html

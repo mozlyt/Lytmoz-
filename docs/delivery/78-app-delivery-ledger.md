@@ -1,20 +1,13 @@
-# Lytmoz HQ — 78-Application Delivery Ledger
+# Lytmoz HQ — 79-Application Delivery Ledger
 
-**Owner-approved scope:** 78 catalogue entries (53 original applications + 25 additions).  
+**Owner-approved scope:** 79 catalogue entries (53 original applications + 25 additions + App 79).  
 **Delivery order:** Build → outstanding repairs → integration → general audit and corrections.  
 **Last updated:** 14 December 2026 (repository status reconciliation).  
 **Source of truth:** [Master Delivery Programme, Issue #37](https://github.com/mozlyt/Lytmoz-/issues/37) and [approved catalogue/gap analysis](../enterprise-app-catalog-gap-analysis.md).
 
-## Catalogue reconciliation exception — App 79
+## Catalogue approval — App 79
 
-The approved catalogue/gap analysis defines 78 applications (53 original + 25 additions). However, the current `main` branch's HQ launcher contains an additional entry:
-
-- **App 79 — Partners & Franchises**, in Sales, Marketing & Web, with the description “Franchises, marketers & distributors”.
-- Evidence: `admin.html` in the current `main` branch contains `[79, 'Partners & Franchises', 'biz', [], ...]`; the surrounding source comment says this entry was added on 11 December 2026.
-- Its route list is empty, so the launcher marks it as planned; this is not evidence of an implemented workflow.
-- The approved 78-app catalogue does not include App 79.
-
-**Decision required:** preserve the approved 78-app scope unless the owner explicitly confirms App 79 as an approved 79th application. Do not silently renumber, delete, merge or count it as one of the 25 additions. If approved, update the catalogue, department count, delivery ledger, dependencies and programme title together. This explains the apparent 79-app count without assuming an 80th application.
+The owner explicitly approved **App 79 — Partners & Franchises** as the 79th application on 14 December 2026. It remains in Sales, Marketing & Web with its existing ID and description (“Franchises, marketers & distributors”). The existing `main/admin.html` launcher entry has an empty route list and is planned-only; approval does not imply implementation. Preserve IDs 01–79 and do not infer or add App 80.
 
 ## Counting rules
 
@@ -23,7 +16,7 @@ The approved catalogue/gap analysis defines 78 applications (53 original + 25 ad
 - Mark it **Tested** only with named automated tests and recorded results; browser QA must be reported separately.
 - Mark it **Accepted** only after evidence review and explicit acceptance. A draft PR is not accepted or released.
 - The estimate that about nine apps were previously built is unverified; this ledger deliberately does not assume it.
-- The 25 additions are included in the owner's 78-app delivery scope. Their distinct launcher/workflow boundaries must still be checked against the original 53 before implementation is accepted.
+- The 25 additions are included in the owner's 79-app delivery scope. Their distinct launcher/workflow boundaries must still be checked against the original 53 before implementation is accepted.
 
 ## Status summary
 
@@ -34,7 +27,7 @@ The approved catalogue/gap analysis defines 78 applications (53 original + 25 ad
 | Accepted | 0 |
 | Released from this ledger | 0 |
 
-The original counts above were the ledger-creation snapshot, not a current completion count. App 06 PR #38 is now merged; its database regression suite remains outstanding, so it is not counted as fully tested, accepted or released. The remaining 77 entries have not yet been individually reconciled against all current branches, PRs, source files and live behaviour.
+The original counts above were the ledger-creation snapshot, not a current completion count. App 06 PR #38 is now merged; its database regression suite remains outstanding, so it is not counted as fully tested, accepted or released. The remaining 78 entries have not yet been individually reconciled against all current branches, PRs, source files and live behaviour.
 
 These are evidence statuses, not a claim that all other apps are absent. They have not yet been individually audited against the full source and live system.
 
@@ -120,6 +113,7 @@ These are evidence statuses, not a claim that all other apps are absent. They ha
 | 76 | Intelligence & System Control | Backup & Recovery | Scope approved; implementation not yet verified |
 | 77 | Intelligence & System Control | System Monitoring | Scope approved; implementation not yet verified |
 | 78 | Intelligence & System Control | Data Import & Export | Scope approved; implementation not yet verified |
+| 79 | Sales, Marketing & Web | Partners & Franchises | Owner-approved 14 Dec 2026; planned launcher entry only; implementation not yet verified |
 
 ## Verified repository status at 14 December 2026
 

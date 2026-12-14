@@ -2,7 +2,7 @@
 -- Apply only after owner approval and a verified non-production migration test.
 create table if not exists public.hq_calendar_events (
   id uuid primary key default gen_random_uuid(),
-  organization_id uuid not null references public.organizations(id) on delete cascade,
+  organization_id bigint not null references public.organizations(id) on delete cascade,
   created_by uuid not null references public.profiles(id),
   title text not null check (char_length(trim(title)) between 1 and 160),
   description text check (description is null or char_length(description) <= 2000),
@@ -21,6 +21,8 @@ create index if not exists hq_calendar_events_creator_idx
   on public.hq_calendar_events (created_by, starts_at);
 alter table public.hq_calendar_events enable row level security;
 
+grant select, insert, update, delete on public.hq_calendar_events to authenticated;
+
 -- Members can view organisation events; private events are visible only to their creator.
 drop policy if exists hq_calendar_events_read on public.hq_calendar_events;
 create policy hq_calendar_events_read on public.hq_calendar_events
@@ -29,9 +31,9 @@ using (
   exists (
     select 1 from public.organization_members m
     where m.organization_id = hq_calendar_events.organization_id
-      and m.profile_id = auth.uid()
+      and m.profile_id = (select auth.uid())
   )
-  and (visibility = 'organisation' or created_by = auth.uid())
+  and (visibility = 'organisation' or created_by = (select auth.uid()))
 );
 
 -- Any current organisation member may create an event as themselves.

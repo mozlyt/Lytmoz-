@@ -27,4 +27,8 @@ test("Builder delivery contract distinguishes current prototype publishing from 
   assert.match(doc, /does not orchestrate two providers/);
   assert.match(doc, /distinct App mode/);
   assert.match(doc, /production deployment is a separate, authorised action/i);
+  assert.match(doc, /Separate public Website registration from eCommerce registration/);
+  assert.match(doc, /App 23 must not require a public Website registration/);
+  assert.match(doc, /same domain/);
+  assert.match(doc, /Website Builder \(App 22 creation workflow\)/);
 });

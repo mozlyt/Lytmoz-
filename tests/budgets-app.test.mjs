@@ -25,3 +25,10 @@ test('staffing ladder supports more than ten people and capacity assumptions',()
   assert.equal(staffingLadder({requiredUnits:233,weeklyUnitsPerPerson:30}).find(x=>x.meetsTarget).people,2);
   assert.ok(staffingLadder({requiredUnits:1200,weeklyUnitsPerPerson:24}).length>10);
 });
+
+test('staffing ladder rejects fractional capacity rounded below one unit',()=>{
+  assert.throws(()=>staffingLadder({requiredUnits:1,weeklyUnitsPerPerson:0.1,weeks:1}),/capacity must be at least one/);
+});
+test('required contribution rejects unsafe integer totals',()=>{
+  assert.throws(()=>requiredContribution(Number.MAX_SAFE_INTEGER/100,1),/safe precision/);
+});

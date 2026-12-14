@@ -147,3 +147,47 @@ This audit did not merge draft PRs, apply database migrations, write production 
 5. Complete cross-app integration and general audit only after the agreed app-build gate, then run the coordinated enterprise release gate.
 
 **Current conclusion:** the programme has meaningful shared infrastructure and a number of partially implemented applications, but the 79-app suite is not yet complete, accepted or released as one enterprise.
+
+
+## Second-pass evidence inspection (14 December 2026)
+
+This pass inspected the current `main` tree and the named source/test files. It strengthens the evidence notes for the following modules, but does not change any app to “complete” or “accepted”.
+
+| Application | Source evidence now confirmed in repository | What this evidence does **not** establish |
+|---|---|---|
+| 10 Projects & Tasks | Dedicated `assets/projects-app.js`; SQL proposal; `tests/db/app10_projects_tasks_test.sql`; Playwright UI script and desktop/phone evidence images under `docs/evidence/app10/`. | The browser script uses stubbed data/network; no proof here of current production migration, authenticated live-data QA, or final acceptance. |
+| 11 Timesheets | Dedicated `assets/timesheets-app.js`; SQL proposal; `tests/db/app11_timesheets_test.sql`; Playwright UI script and desktop/phone evidence under `docs/evidence/app11/`. | Stubbed UI evidence is not a live timesheet workflow or production migration verification. |
+| 12 Planning | Dedicated `assets/planning-app.js`; SQL proposal and Calendar/Planning integration test assets; DB test; Playwright UI script and desktop/phone evidence under `docs/evidence/app12/`. | Calendar integration and stubbed browser evidence do not prove all real-user cross-app paths or production acceptance. |
+| 13 Appointments | Dedicated `assets/appointments-app.js`; SQL proposal; DB test; source-contract test; Playwright UI script and desktop/phone evidence under `docs/evidence/app13/`. The source-contract test checks lifecycle RPCs, status values, conflict/leave checks, RLS and access helpers. | These repository tests are not equivalent to authenticated production browser QA; migration/live data status must be verified separately. |
+| 14 Field Service | Dedicated `assets/fieldservice-app.js`; SQL proposal; DB test; Playwright UI script and desktop/phone evidence under `docs/evidence/app14/`. | Stubbed browser scenarios do not establish production job execution or live integration acceptance. |
+| 15 Helpdesk | Dedicated `assets/helpdesk-app.js`; SQL proposal; DB test; Playwright UI script and desktop/phone evidence under `docs/evidence/app15/`. | The test harness uses stubbed Supabase responses; real ticket persistence, access and end-to-end customer channels still require live verification. |
+| 16 To-do | Dedicated `assets/todo-app.js`; SQL proposal; DB test; Playwright UI script and desktop/phone evidence under `docs/evidence/app16/`. | Stubbed UI evidence does not prove live task persistence, notifications or full acceptance. |
+| 17 Approvals | Dedicated `assets/approvals-app.js`; DB test; Playwright UI script and desktop/phone evidence under `docs/evidence/app17/`. The DB test includes negative policy cases (staff cannot change routing; invalid thresholds/steps rejected). | Current live policy configuration and complete production approval lifecycle are not established by repository tests alone. |
+| 22 Website Builder | Main branch contains `assets/websites-app.js`, SQL proposal and DB test; desktop/phone/public evidence images exist under `docs/evidence/app22/`. Draft PR #78 adds a project-to-builder handoff and clearer website/shop registration boundaries. | PR #78 remains open/draft. Its own description says repository creation/push, Cloudflare Pages project creation/deployment, Supabase provisioning, dual-provider AI orchestration and independent App 23 commerce-source registration are not implemented in that PR. |
+| 23 eCommerce | Main branch contains `assets/ecommerce-app.js`, SQL proposals and DB tests. | The App 22 website-verification dependency is explicitly identified as a coupling to remove; independent commerce-source registration, tenant entitlement and live commerce acceptance remain to be proven. |
+| 46 Calendar | Dedicated `apps/calendar/calendar-app.js`, migration `supabase/migrations/202612140001_hq_calendar_events.sql`, core/browser/Postgres/migration tests and a dedicated workflow are present. | Repository presence and CI do not by themselves prove the migration is applied to the intended live HQ database or that all roles/businesses passed live acceptance. |
+| 67 Budgets & Forecasting | Dedicated budgets UI and projection modules, unit tests, DB/source audit notes, and HQ↔MOZLYT bridge proposal files are present. | The source-data audit previously found missing fields/sample transactions; forecasts remain gated. Bridge proposal files are not proof that the full customer-order bridge is live. |
+| 73 Integration Registry & Oversight | Shared integration/connection foundations and Work Router are recorded in merged PR #51; the repository includes the business bridge route. | A shared registry/router is not proof that every planned connector is implemented, healthy, or independently accepted. |
+| 79 Partners & Franchises | Draft PR #77 adds an App 79 owner route/panel and staff navigation reusing the shared Work Router. | PR #77 is still open/draft. Its stated scope excludes partner agreements, commission calculation, franchise tenant provisioning and franchise subscription management. |
+
+### Test-evidence interpretation
+
+- The App 10–17 browser scripts explicitly use stubbed data/network responses. Their screenshots and scripts are useful UI/workflow evidence, not authenticated live-system acceptance.
+- The corresponding database test files exercise database behavior under simulated authenticated roles in a test transaction. They are stronger than a static mock, but their presence does not prove the tests were run against the current production database.
+- The dedicated Appointments source-contract test checks the expected RPC lifecycle and key conflict/access-control contracts. This is source-contract evidence, not a substitute for live end-to-end testing.
+- Calendar has a more complete repository-level verification footprint (migration, Postgres, browser and CI workflow) than most other apps; the actual target database and production rollout still need confirmation.
+- The latest repository tree contains only one dedicated `apps/` module directory (`apps/calendar/`); most of the other inspected app implementations are currently under `assets/`. This is a structural observation, not a quality verdict.
+
+### PR state correction
+
+- PR #77 (App 79) is open and draft.
+- PR #78 (App 22 project-to-builder handoff) is open and draft.
+- PR #81 (this evidence register) is open and draft.
+- A non-null `merge_commit_sha` field in a GitHub PR payload is not, by itself, proof that a PR is merged; the authoritative `merged` flag and `merged_at` fields remain false/null for these three PRs.
+
+### Immediate audit sequence
+
+1. Finish checking the App 10–17 database tests and browser scripts against their SQL proposals and current shared permissions.
+2. Reconcile App 22 and App 79 draft PR heads, checks and review feedback before either is considered for merge.
+3. Audit the remaining modules in dependency groups: governance/people; commerce and supply chain; finance; communication; intelligence/system control.
+4. For every module, record separately: implementation, database migration state, authorization, automated test result, stubbed browser result, authenticated live browser result, integration result, acceptance and release.

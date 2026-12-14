@@ -212,3 +212,30 @@ The mapped entries include genuinely dedicated panels (for example Projects, Tim
 **App 79 is especially clear:** the current `main` catalogue still maps it to no screen (therefore Planned); draft PR #77 proposes the first dedicated owner/staff routed-work screen but is not merged. Its draft scope also expressly excludes partner agreements, commissions, franchise tenant provisioning and franchise subscription management.
 
 This menu audit is a separate classification from the earlier “partial evidence / not verified” inventory. It is more direct evidence of which apps HQ itself currently labels Planned, while the app-by-app evidence tables still determine how much real implementation exists behind each mapped screen.
+
+
+## Third-pass findings: platform launcher, builder/commerce and Calendar (14 December 2026)
+
+### Current launcher wiring
+
+The current `admin.html` references 23 local application JavaScript modules, including shared platform scripts. The dedicated app modules wired directly into the HQ page include Time Off, Projects, Timesheets, Planning, Budgets, Appointments, Calendar, Field Service, Helpdesk, eCommerce, To-do, Approvals and Website Builder, alongside shared owner/governance/connection modules.
+
+The page contains 43 distinct `data-panel` identifiers. This is a useful route/panel inventory, but it must not be counted as 43 complete apps: several panels are navigation destinations, legacy areas, shared owner surfaces or generic functions. The 23 script references also include shared infrastructure rather than 23 independently complete business apps.
+
+### Additional source-level evidence
+
+| Application / foundation | Newly inspected evidence | Remaining verification |
+|---|---|---|
+| 01 Owner / Founder and governance foundation | `assets/owner.js`, `assets/owner-gov.js` and `assets/owner-ctl.js` contain owner inbox, security/MFA status, monthly report, staff, delegations and succession/recovery workflows using Supabase RPCs and table reads. | Need map each workflow to its deployed SQL function, current RLS/role policies, live owner-only browser verification and recovery/approval acceptance. |
+| 22 Website Builder | `assets/websites-app.js` is wired into `admin.html`; `supabase/proposals/app22-website-builder.sql` defines platform creation, questions/specifications/checks/pages/events with RLS; `tests/db/app22_website_builder_test.sql` exercises builder/prototype approval scenarios. Existing desktop/phone/public evidence images are present. | Proposal file is not proof of migration application. PR #78 remains draft; its described project creation/push and Cloudflare/Supabase provisioning work is incomplete. |
+| 23 eCommerce | `assets/ecommerce-app.js` is wired into HQ; `supabase/proposals/app23-ecommerce.sql` defines marketplace categories/sources/items and RPCs with RLS; `tests/db/app23_ecommerce_test.sql` exists. | Need verify proposal/migration status, independent commerce-source registration, entitlement/RLS behavior and end-to-end live product/order lifecycle. |
+| 46 Calendar | Dedicated module reads/writes `public.hq_calendar_events`; migration `202612140001_hq_calendar_events.sql` creates the table, enables RLS and defines read/insert/update/delete policies. `.github/workflows/calendar-tests.yml` includes a PostgreSQL RLS verification step on PR and push. | Workflow definition is present; its current run result and successful application to the intended production database must be checked independently. |
+| Shared HQ platform | `assets/api.js` initializes the Supabase client and shared API; `assets/connected-work.js` calls the `biz-bridge` edge function and shared Work Router RPCs. | Shared client/router infrastructure does not prove each business connector or each consuming app is fully integrated and accepted. |
+
+### Documentation conflict requiring reconciliation
+
+The older `docs/delivery/78-app-delivery-ledger.md` still describes a 78-app scope and an earlier phase gate that says to pause general audit/integration work until the build gate completes. The current approved programme and this register cover 79 apps, including App 79 as a separate application. The older ledger must be explicitly reconciled rather than silently treated as the current source of truth. Its statement that production migrations/data changes are prohibited in that earlier build phase also remains a safety boundary unless the owner separately authorizes a specific production change.
+
+### Evidence classification remains conservative
+
+No status was promoted to “Accepted as complete” in this pass. A source module, SQL proposal, database test, screenshot, route/panel or workflow definition proves that work exists; it does not alone prove the current production database is migrated, all roles are authorized correctly, real data flows through the complete workflow, or the owner has accepted the application.

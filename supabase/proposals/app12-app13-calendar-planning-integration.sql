@@ -3,6 +3,10 @@ begin;
 alter table public.hq_calendar_events add column if not exists source_appointment_id bigint references public.appointments(id) on delete cascade;
 create unique index if not exists hq_calendar_events_appointment_uq on public.hq_calendar_events(source_appointment_id) where source_appointment_id is not null;
 
+drop policy if exists hq_calendar_events_insert on public.hq_calendar_events;
+create policy hq_calendar_events_insert on public.hq_calendar_events for insert to authenticated
+with check ((select public.is_staff()) and created_by=(select auth.uid()) and source_appointment_id is null);
+
 drop policy if exists hq_calendar_events_update on public.hq_calendar_events;
 create policy hq_calendar_events_update on public.hq_calendar_events for update to authenticated
 using ((select public.is_staff()) and created_by=(select auth.uid()) and source_appointment_id is null)

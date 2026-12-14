@@ -24,7 +24,7 @@ create table if not exists public.crm_lead_activities (
   id bigint generated always as identity primary key,
   lead_id bigint not null references public.leads(id) on delete cascade,
   actor uuid references public.profiles(id) on delete set null default auth.uid(),
-  activity_type text not null check (activity_type in ('note','stage_changed','assigned','follow_up_changed','qualification_updated')),
+  activity_type text not null check (activity_type in ('note','stage_changed','assigned','follow_up_changed','qualification_updated','source_updated')),
   body text not null check (char_length(btrim(body)) between 1 and 4000),
   created_at timestamptz not null default now()
 );
@@ -145,7 +145,7 @@ begin
   if auth.uid() is null or not (public.is_admin() or public.has_permission('consultations.manage')) then
     raise exception 'You do not have permission to manage CRM leads.';
   end if;
-  if stage_ not in ('new_prospect','contacted','engaged','qualified','proposal_requested','proposal_sent','won','lost','nurture') then
+  if stage_ is null or stage_ not in ('new_prospect','contacted','engaged','qualified','proposal_requested','proposal_sent','won','lost','nurture') then
     raise exception 'Choose a valid lead stage.';
   end if;
   if source_ is null or char_length(btrim(source_)) not between 1 and 80 then raise exception 'Enter a source (up to 80 characters).'; end if;
@@ -163,6 +163,10 @@ begin
     qualification_note = nullif(btrim(qualification_note_), ''), lost_reason = nullif(btrim(lost_reason_), ''),
     updated_at = now(), updated_by = auth.uid()
   where lead_id = lead_id_;
+  if old.source is distinct from btrim(source_) then
+    insert into public.crm_lead_activities(lead_id, activity_type, body)
+    values (lead_id_, 'source_updated', 'Lead source changed to ' || btrim(source_) || '.');
+  end if;
   if old.stage is distinct from stage_ then
     insert into public.crm_lead_activities(lead_id, activity_type, body)
     values (lead_id_, 'stage_changed', 'Stage changed from ' || old.stage || ' to ' || stage_);
@@ -203,7 +207,7 @@ begin
     raise exception 'You do not have permission to view CRM notes.';
   end if;
   if not exists (select 1 from public.crm_lead_details where lead_id = lead_id_) then raise exception 'Lead not found.'; end if;
-  return query select a.id, a.activity_type, a.body, p.name, a.created_at
+  return query select a.id, a.activity_type, a.body, p.name::text, a.created_at
     from public.crm_lead_activities a left join public.profiles p on p.id = a.actor
     where a.lead_id = lead_id_ order by a.created_at desc limit 50;
 end $$;

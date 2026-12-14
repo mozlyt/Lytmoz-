@@ -299,3 +299,29 @@ The earlier first-pass row described PR #38 as draft/unmerged. That was stale: t
 - **Not verified:** Apps 05 Recruitment, 07 Appraisals, 08 Payroll, 09 Fleet Management, 54 Employees & Contracts, 55 Attendance & Shifts and 56 Learning & Skills.
 - **Important distinction:** employee/position administration, staff invitation and onboarding are foundations; they do not substitute for candidate recruitment, employment contracts, attendance, payroll, appraisals or learning workflows.
 - **Safety boundary:** no production migration, staff record write, permission change, merge or deployment was performed during this audit pass.
+
+
+## Sixth-pass findings: Supply Chain & Operations (14 December 2026)
+
+This pass searched the complete current `main` file tree for inventory, stock, manufacturing, shop-floor, procurement, barcode, maintenance, product-quality, kitchen-display, repair/returns and shipping/delivery implementation assets. It inspected the eCommerce module and proposal, the product implementation backlog, the sales/delivery playbook and the `quality.sql` note. It did not run database tests or inspect production migration history.
+
+| Application | Newly confirmed repository evidence | Classification and remaining boundary |
+|---|---|---|
+| 23 eCommerce (cross-department dependency) | `assets/ecommerce-app.js` provides marketplace management, listing/source/category/settings/history screens and calls database RPCs plus the `market-sync` Edge Function. `supabase/proposals/app23-ecommerce.sql` defines marketplace categories, sources and items with RLS and RPCs; `tests/db/app23_ecommerce_test.sql` and UI stub assets exist. | **Partial evidence.** The proposal explicitly states that the marketplace displays products/services but does not own stock; inventory remains App 26, orders remain Sales (App 19), and enquiries feed CRM (App 18). The proposal is not proof of production migration, and the full live source-sync/order lifecycle remains unverified. |
+| 26 Inventory | No dedicated inventory module, authoritative stock ledger, stock movement/reconciliation implementation or inventory-specific database proposal/test was identified in the current tree search. App 23 explicitly treats stock as belonging to Inventory, but that dependency is not itself an implementation. | **Not verified.** |
+| 27 Manufacturing | No production order, bill-of-materials, routing, work-centre or manufacturing execution workflow was identified. | **Not verified.** |
+| 28 Shop Floor | No operator terminal, work-order execution, production reporting or shop-floor workflow was identified. | **Not verified.** |
+| 29 Purchase | The operating playbook describes procurement/commercial controls at a policy level, but no dedicated supplier, requisition, purchase-order, receipt or vendor-bill workflow was identified. | **Not verified.** |
+| 30 Barcode | No barcode label, scanning, device workflow or barcode-linked stock movement implementation was identified. | **Not verified.** |
+| 31 Maintenance | No equipment register, preventive maintenance schedule, work order or maintenance history workflow was identified. | **Not verified.** |
+| 32 Quality | `supabase/quality.sql` is a short note describing project delivery reviews and client project feedback (quality checks before delivery); it is not a product/manufacturing quality-management application. No product inspection, non-conformance, batch/lot or corrective-action workflow was identified. | **Not verified.** The similarly named delivery-review foundation must not be misclassified as App 32. |
+| 33 Kitchen Display | No kitchen order queue, preparation status, station routing or kitchen display workflow was identified. | **Not verified.** |
+| 65 Repairs & Returns | No return authorisation, warranty, repair job, inspection/disposition or customer return lifecycle was identified. | **Not verified.** |
+| 66 Shipping & Delivery | The sales/delivery playbook describes operational handoff and project completion principles, but no dedicated dispatch, carrier, shipment tracking or proof-of-delivery workflow was identified. | **Not verified.** Field Service (App 14) is not proof of a shipping/delivery application. |
+
+### Supply Chain & Operations group conclusion
+
+- **Partial evidence in this dependency group:** none of Apps 26–33, 65 or 66. App 23 eCommerce has partial evidence but is a separate Sales/Marketing & Web app.
+- **Not verified:** Apps 26–33, 65 and 66.
+- **Key dependency gap:** App 23's own architecture expects Inventory (26) to own stock and Sales (19) to own orders. Until those owner apps exist and expose trusted interfaces, marketplace listing visibility cannot be treated as inventory accuracy, order fulfilment or end-to-end commerce acceptance.
+- **Safety boundary:** no production migration, stock/finance write, permission change, merge or deployment was performed during this audit pass.

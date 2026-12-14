@@ -6,6 +6,7 @@ on:
       - 'apps/calendar/**'
       - 'tests/calendar-core.test.mjs'
       - 'tests/calendar-migration.test.mjs'
+      - 'tests/calendar-postgres.integration.sql'
       - 'supabase/migrations/202612140001_hq_calendar_events.sql'
       - 'package.json'
       - '.github/workflows/calendar-tests.yml'
@@ -16,6 +17,7 @@ on:
       - 'apps/calendar/**'
       - 'tests/calendar-core.test.mjs'
       - 'tests/calendar-migration.test.mjs'
+      - 'tests/calendar-postgres.integration.sql'
       - 'supabase/migrations/202612140001_hq_calendar_events.sql'
       - 'package.json'
       - '.github/workflows/calendar-tests.yml'
@@ -26,6 +28,21 @@ permissions:
 jobs:
   calendar-tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: calendar_test
+          POSTGRES_DB: calendar_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d calendar_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:calendar_test@localhost:5432/calendar_test
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -35,3 +52,5 @@ jobs:
           node-version: '20'
       - name: Run repository tests
         run: npm test
+      - name: Apply Calendar migration and verify PostgreSQL RLS
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/calendar-postgres.integration.sql

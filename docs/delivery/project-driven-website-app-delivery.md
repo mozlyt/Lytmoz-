@@ -43,6 +43,18 @@ The workflow must be usable by a programmer without making them manually coordin
    - Record the final commit, Pages deployment ID/URL, backend migration version and release actor in project history.
    - Rollback must point to a known previous deployment/commit. Never overwrite a connected client-owned website silently.
 
+## Separate public Website registration from eCommerce registration
+
+These are distinct HQ business-connection jobs and must not be collapsed into the Website Builder:
+
+- **Website registration (public/service website):** registers a company's already-built public corporate/service website. Example: the public MOZLYT website at `mozlyt.com`. Its purpose is company identity, public pages, services, contact details and other non-commerce public information. Registration verifies ownership and records the public website; it does not mean the site is being rebuilt.
+- **eCommerce registration (commerce/shop source):** independently registers the company's commerce website or shop as a product/service catalogue source. Example: the MOZLYT shop/catalogue at `mozlyt.com` if that same domain also hosts commerce. This connection is owned by App 23 and is used for product/service catalogue discovery and sync.
+- **Website Builder (App 22 creation workflow):** creates a new website for a client from an assigned project, or manages a separately authorised build. It is not the generic registration form for every existing website.
+- A single company may have both a public Website registration and an eCommerce registration for the same domain. They are separate connection records with separate permissions, verification/sync status, source purpose and audit history. A domain appearing in one area must not automatically create or imply a record in the other.
+- App 23 must not require a public Website registration in order to register a shop. Conversely, registering a public Website must not automatically import its catalogue into eCommerce. An explicit authorised link may be offered when the same verified domain is used, but the two records remain distinct.
+- App 22's existing-site connection flow currently serves as the public Website registration foundation. App 23 currently discovers Shopify/WooCommerce shops by selecting a verified App 22 website record (`site_platform_id`). That is the existing coupling to remove: App 23 needs its own shop/domain registration and verification/sync lifecycle, while retaining connected-business catalogue sources and manual listings.
+- Preserve the public website and commerce source as separate business assets even when their hostname is identical. Never treat the public corporate pages as a product catalogue merely because the domain has a shop plugin.
+
 ## Website and App modes
 
 ### Website
@@ -74,6 +86,8 @@ The workflow must be usable by a programmer without making them manually coordin
 - The AI function can test the configured OpenAI, Anthropic, GitHub, Supabase and Cloudflare connections. Those tests only establish that credentials respond; they do not create repositories, write source files, create Pages projects, deploy builds or provision Supabase backends.
 - The current `ai-build` generate/revise path calls one configured AI provider per build and stores the resulting HTML in `ai_builds`. It does not orchestrate two providers.
 - The current App 22 database model supports `website` and `marketplace`, not a distinct `app` build kind.
+- The HQ catalogue currently has App 22 Website Builder and App 23 eCommerce; it does not yet expose a separately named Website Registry app. The public Website registration responsibility must remain distinct from the builder workflow in the app architecture, and its catalogue placement should be resolved without reusing the eCommerce registration record.
+- App 23's current shop-source model depends on an App 22 verified website record through `market_sources.site_platform_id`. This must be replaced with an independently verified commerce-source record so the same company/domain can be registered separately in both areas.
 - The current website publish function serves approved HTML through `lytmoz.com/site/?p=...`; it is not a GitHub-to-Cloudflare Pages deployment.
 - The project-to-builder handoff is being added in this change. The builder still needs its GitHub/Cloudflare/Supabase project-setup and deployment lifecycle, plus the distinct App mode.
 

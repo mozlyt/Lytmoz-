@@ -142,3 +142,45 @@ App 67 must keep its reporting inputs source-aware:
 4. The two public-site acquisition channels may both create client, project, service, support, employee or commerce work; their parts must be routed to the owning HQ apps through accepted registry descriptions. App 67 must not become the intake system for all that work.
 
 No production registry, website connection, source record, database schema, bridge, secret or deployment was changed during this clarification.
+
+
+## Owner correction: public domains, franchise sales and HQ-only commerce connector (2026-12-14)
+
+This section supersedes any earlier wording that treated mozlyt.com and lytmoz.com as two equivalent public storefronts or assumed that the franchise website was simply another customer-order channel.
+
+### The two public domains have distinct commercial roles
+
+- **mozlyt.com — mózlyt franchise acquisition and sales channel.** This public site markets the opportunity to join/subscribe to the mózlyt business. Franchise applications, subscriptions, franchise sales and the resulting franchise relationship are a revenue-generating business line for Lytmoz. The Franchise entry/button is a deliberate acquisition and sales path. HQ must record the prospect/customer, application or subscription, sale/payment, onboarding, franchise account and all subsequent franchise-related work in the appropriate owning apps.
+- **lytmoz.com — Lytmoz public business/service channel.** This public site is open to the public to discover and request Lytmoz products, services and other offerings. It is an intake channel for client enquiries, orders, service requests and delivery work. Lytmoz employees process and fulfil that work through HQ, with tasks shared across the responsible teams and apps.
+
+These domains are not interchangeable and should not be collapsed into a single generic storefront or lead source. Each event must retain its source domain/channel and its commercial purpose.
+
+### E-commerce connector is privileged Lytmoz-operated capability
+
+The HQ E-commerce connection that brings the mózlyt shop and service catalogue into the Lytmoz operation is controlled by authorised HQ users. It is not a default self-service entitlement for every franchise that buys or subscribes to the platform.
+
+- The central Lytmoz operation may connect and manage its shop/service catalogue through the HQ-controlled E-commerce capability.
+- A franchise receives access to that connector only if Lytmoz intentionally provisions a suitable Lytmoz dashboard/tenant and grants that capability. Do not infer entitlement merely from franchise ownership or platform purchase.
+- Franchise users should otherwise receive their own scoped franchise workspace and the franchise-specific capabilities assigned to them, not the central Lytmoz commerce administration surface.
+- Enforce this distinction in server-side roles, tenant/business scope and capability grants; hiding a menu item alone is not access control.
+
+### Recommended HQ routing model
+
+Keep the source channel, commercial line, customer relationship and work type as separate dimensions:
+
+| Incoming event | Source / commercial line | Primary HQ ownership | Typical downstream work |
+|---|---|---|---|
+| Franchise enquiry/application | mozlyt.com / franchise sales | Leads or CRM + Franchise Management | Qualification, follow-up, application review, onboarding |
+| Franchise subscription or sale | mozlyt.com / franchise revenue | Sales + Invoicing/Finance | Payment verification, contract/entitlement, franchise account |
+| Franchise operational request | Franchise workspace / franchise account | Franchise Management + relevant job app | Support, training, inventory, purchasing or service delivery |
+| Lytmoz product purchase | lytmoz.com / Lytmoz commerce | Sales + Invoicing | Fulfilment, delivery, customer support |
+| Lytmoz service enquiry/request | lytmoz.com / Lytmoz services | CRM/Helpdesk + relevant service/project app | Quote or booking, assignment, execution, completion and feedback |
+| Lytmoz marketing or website project | lytmoz.com / Lytmoz services | CRM + Projects/Marketing/Website apps | Discovery, scope, assignment, production, approval and delivery |
+
+The Integration Registry should preserve each source domain/channel and its capability map, then route individual work types to job-based HQ apps. The Work Router should not turn either domain into one monolithic HQ module. App 73 remains the registry/routing layer; App 22 remains the website creation/connection capability; E-commerce remains a restricted central operating capability unless explicitly provisioned to a franchise tenant.
+
+### Delivery and concurrency principle
+
+Different requests should progress simultaneously in their owning workstreams. A client requesting a website, another requesting marketing, and a franchise prospect completing onboarding should not wait in one shared queue. HQ should create or update the correct records, assign work to the appropriate teams, expose dependencies and deadlines, and track delivery through completion. Shared visibility must not mean shared or unrestricted access to every business's data.
+
+No production registry, tenant permission, website connection, customer record, franchise record, source data, bridge or deployment was changed by this clarification.

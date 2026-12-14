@@ -894,3 +894,16 @@ select:not([multiple]):not([disabled]){cursor:pointer}
 .lz-pick .lz-dlg-btns{margin-top:0}
 @media (max-width:640px){.lz-pick{max-width:none;max-height:80vh}.lz-pick-in{padding:16px 14px calc(14px + env(safe-area-inset-bottom))}.lz-pick-in:before{content:'';align-self:center;width:40px;height:4px;border-radius:4px;background:var(--line2);margin:-4px 0 2px}}
 
+
+/* Consistent data tables for operational records */
+.table-wrap{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);-webkit-overflow-scrolling:touch}
+.data-table{width:100%;min-width:760px;border-collapse:separate;border-spacing:0;font-size:13px}
+.data-table th{position:sticky;top:0;background:var(--panel);z-index:1;padding:12px 14px;text-transform:uppercase;letter-spacing:.06em;font-size:10px;white-space:nowrap;border-bottom:1px solid var(--line2)}
+.data-table td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.data-table tbody tr:last-child td{border-bottom:0}
+.data-table tbody tr:hover{background:rgba(201,138,94,.055)}
+.data-table tfoot th{padding:12px 14px;border-top:1px solid var(--line2);font-size:12px;color:var(--text);text-transform:none;letter-spacing:0}
+.data-table .table-sub{display:block;margin-top:4px;font-size:11px}
+.data-table .table-actions{flex-wrap:nowrap;gap:5px}
+.data-table [data-hd-row]{cursor:default}
+@media(max-width:640px){.data-table{min-width:700px}.data-table th,.data-table td{padding:10px 11px}.data-table .btn.small{padding:7px 10px}}

@@ -520,7 +520,6 @@
 
   document.addEventListener('change', function (e) {
     var t = e.target;
-    if (t.dataset.lead) sb.from('leads').update({ status: t.value }).eq('id', t.dataset.lead).then(check).catch(fail);
     if (t.dataset.stage) sb.from('projects').update({ stage: +t.value }).eq('id', t.dataset.stage).then(check).then(load).catch(fail);
   });
   document.addEventListener('submit', function (e) {

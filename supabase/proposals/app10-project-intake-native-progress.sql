@@ -34,7 +34,7 @@ alter table public.service_requests
 create or replace function public.project_requests_list()
 returns json
 language plpgsql stable security definer set search_path to ''
-as $
+as $requests$
 begin
   if not (public.is_admin() or public.has_permission('projects.manage')) then
     raise exception 'You cannot review service requests.' using errcode = '42501';

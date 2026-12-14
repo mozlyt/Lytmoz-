@@ -50,7 +50,7 @@ begin
  location=excluded.location,updated_at=now();
  delete from public.plan_commitments where appointment_id=aid;
  mins:=greatest(1,ceil(extract(epoch from(a.ends_at-a.starts_at))/60)::integer);
- d:=(a.starts_at at time zone 'UTC')::date;
+ d:=(a.starts_at at time zone 'Africa/Accra')::date;
  insert into public.plan_commitments(appointment_id,profile_id,day,minutes,title,starts_at,ends_at)
  select aid,x.profile_id,d,mins,a.title,a.starts_at,a.ends_at from
  (select a.organizer profile_id union select aa.profile_id from public.appointment_attendees aa where aa.appointment_id=aid)x
@@ -111,7 +111,7 @@ begin
  if person is null or not public.pl_can_plan(person) then raise exception 'You cannot plan work for this person.' using errcode='42501'; end if;
  if day_ is null or day_<current_date-30 or day_>current_date+365 then raise exception 'Choose a day within the planning range.'; end if;
  if minutes_ is null or minutes_<15 or minutes_>960 then raise exception 'Plan between 15 minutes and 16 hours.'; end if;
- if kind_ not in('task','meeting','leave','other') then raise exception 'Choose what kind of time this is.'; end if;
+ if kind_ is null or kind_ not in('task','meeting','leave','other') then raise exception 'Choose what kind of time this is.'; end if;
  if n is not null and char_length(n)>500 then raise exception 'Keep the note under 500 characters.'; end if;
  if kind_='task' then
   select * into w from public.work_items where id=task;

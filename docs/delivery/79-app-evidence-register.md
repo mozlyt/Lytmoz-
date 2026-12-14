@@ -16,8 +16,8 @@ After the Finance, Governance & HR, Supply Chain & Operations, Communication & K
 
 | Evidence status | Applications |
 |---|---:|
-| Partial evidence | 29 |
-| Not verified | 50 |
+| Partial evidence | 30 |
+| Not verified | 49 |
 | Accepted as complete | 0 |
 
 These are conservative repository-evidence classifications, not production readiness scores. “Not verified” does not mean no related code exists; it means the required app-specific workflow/persistence/authorization/test/acceptance evidence was not established. No app is promoted to accepted or released by this audit.
@@ -52,7 +52,7 @@ These are conservative repository-evidence classifications, not production readi
 | 15 | Projects & Services | Helpdesk | Partial evidence | App code, SQL proposal and tests exist; full persistence, permission and workflow acceptance remains outstanding. |
 | 16 | Projects & Services | To-do | Partial evidence | App code, SQL proposal and tests exist; full acceptance remains outstanding. |
 | 17 | Projects & Services | Approvals | Partial evidence | App code and tests exist; confirm the complete app workflow and current permission/approval coverage. |
-| 18 | Sales, Marketing & Web | CRM — Customer Relationship Management | Not verified | Shared work and contact functions are not sufficient proof of a complete CRM lifecycle. |
+| 18 | Sales, Marketing & Web | CRM — Customer Relationship Management | Partial evidence | App 18 CRM foundation is in open draft PR #82: nine-stage lead pipeline, assignment/follow-up, qualification notes, activity history and permission-checked RPC proposal. Source-level tests are being checked; SQL regression execution, migration application and authenticated live acceptance remain outstanding. |
 | 19 | Sales, Marketing & Web | Sales | Partial evidence | Shared Connected Work/Sales surface and routed order work exist; full sales pipeline, quotations and commercial lifecycle need verification. |
 | 20 | Sales, Marketing & Web | Point of Sale (POS) | Not verified | No independently verified POS workflow. |
 | 21 | Sales, Marketing & Web | Subscriptions | Partial evidence | HQ has a client subscription register with plan, amount, currency, interval, renewal date and active/paused/cancelled status; recurring billing execution and app acceptance remain unverified. |
@@ -422,3 +422,8 @@ This pass inspected the HQ page's lead, subscription, payment, reporting and sit
 - **Important distinctions:** consultation intake is not CRM; routed orders are not the full Sales lifecycle; a subscription register is not recurring billing; connecting a website is not blog management; and a project rating is not a survey system.
 - **Draft PRs:** PR #78 (App 22) and PR #77 (App 79) are still open and draft; neither is merged or released.
 - **Safety boundary:** no production migration, commercial record write, permission change, merge or deployment was performed during this audit pass.
+
+
+## App 18 implementation update (14 December 2026)
+
+App 18 CRM has moved from unverified to partial evidence because a first implementation is now proposed in [PR #82](https://github.com/mozlyt/Lytmoz-/pull/82). The PR adds a CRM browser module mounted in the HQ Leads workspace, nine playbook stages, follow-up/assignment/qualification fields, activity history, RLS-protected detail tables and permission-checked RPCs, plus source-contract and disposable-database regression tests. PR #82 remains open and draft. The SQL remains a proposal; the database regression suite has not been executed, and no production migration, live browser acceptance or owner acceptance has been recorded. The consolidated evidence tally is now 30 partial / 49 not verified / 0 accepted as complete.

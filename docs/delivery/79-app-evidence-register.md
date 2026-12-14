@@ -191,3 +191,24 @@ This pass inspected the current `main` tree and the named source/test files. It 
 2. Reconcile App 22 and App 79 draft PR heads, checks and review feedback before either is considered for merge.
 3. Audit the remaining modules in dependency groups: governance/people; commerce and supply chain; finance; communication; intelligence/system control.
 4. For every module, record separately: implementation, database migration state, authorization, automated test result, stubbed browser result, authenticated live browser result, integration result, acceptance and release.
+
+
+## Launcher/menu audit — direct HQ source finding
+
+The current `admin.html` defines all 79 catalogue entries in a `DEPTS` array. Its adjacent source comment states: **“no screens yet = Planned (owner menu only; staff see only working apps).”** Parsing the 79 entries on the audited `main` commit gives:
+
+- **47 applications have an empty screen-mapping array and are explicitly Planned by the HQ source comment.**
+- **32 applications map to one or more existing screen identifiers.** This is evidence of an existing HQ screen being assigned to the app, not proof that the app has its own complete workflow.
+- **0 applications are accepted as complete by this menu mapping alone.**
+
+### The 47 explicitly Planned menu entries
+
+Recruitment (05), Appraisals (07), Payroll (08), Fleet Management (09), Employees & Contracts (54), Attendance & Shifts (55), Learning & Skills (56), Service Contracts & SLAs (57), Point of Sale (20), Blog (24), Forum (25), Email Marketing (58), Social Media (59), Marketing Automation (60), Events (61), Surveys & Feedback (62), Loyalty & Gift Cards (63), Partners & Franchises (79), Inventory (26), Manufacturing (27), Shop Floor (28), Purchase (29), Barcode (30), Maintenance (31), Kitchen Display (33), Product Lifecycle (PLM) (64), Repairs & Returns (65), Shipping & Delivery (66), Expenses (36), Sign (37), Equity (38), ESG (39), Fixed Assets (68), WhatsApp (41), Documents (43), Email & Inbox (69), Meetings & Video (70), Notifications Center (71), Data Cleaning (49), Databases (50), Studio (52), Workflow Automation (72), Security & Access Control (74), Audit & Compliance (75), Backup & Recovery (76), System Monitoring (77), and Data Import & Export (78).
+
+### Interpretation of the 32 mapped entries
+
+The mapped entries include genuinely dedicated panels (for example Projects, Timesheets, Planning, Appointments, Field Service, Helpdesk, To-do, Approvals, Calendar, Budgets, eCommerce and Website Builder), but also reuse broader/shared screens. Examples include Board of Directors → `co:board`, CRM → `leads`, Sales → `sl`, Accounting → `billx:bal`/ `billx:adj`, Invoicing → `payments`, Contacts → `members`/ `orgs`, Reports & Analytics → existing dashboard/report panels, and Organization Settings → settings subpanels. Those mappings must not be interpreted as a separate, finished app without checking the mapped screen's own scope and workflow.
+
+**App 79 is especially clear:** the current `main` catalogue still maps it to no screen (therefore Planned); draft PR #77 proposes the first dedicated owner/staff routed-work screen but is not merged. Its draft scope also expressly excludes partner agreements, commissions, franchise tenant provisioning and franchise subscription management.
+
+This menu audit is a separate classification from the earlier “partial evidence / not verified” inventory. It is more direct evidence of which apps HQ itself currently labels Planned, while the app-by-app evidence tables still determine how much real implementation exists behind each mapped screen.

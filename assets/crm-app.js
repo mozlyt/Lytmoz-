@@ -65,7 +65,7 @@
     var wa = String(l.whatsapp || '').replace(/[^\d]/g,'');
     var contact = wa ? '<a href="https://wa.me/'+esc(wa)+'" target="_blank" rel="noopener">WhatsApp</a>' : '';
     var site = l.website && !/\s/.test(l.website) ? '<a href="'+esc(/^https?:\/\//i.test(l.website)?l.website:'https://'+l.website)+'" target="_blank" rel="noopener">Website</a>' : '';
-    var panel = open ? '<div class="crm-detail"><div class="crm-fields">' +
+    var panel = open ? '<div class="crm-detail"><form class="crm-edit" data-crm-save="'+l.lead_id+'"><div class="crm-fields">' +
       '<label>Pipeline stage<select name="stage">'+stageOptions(l.stage)+'</select></label>' +
       '<label>Lead owner<select name="owner"><option value="keep">Keep current owner</option><option value="me">Assign to me</option><option value="none">Unassign</option></select><small>'+(l.assigned_name?'Currently: '+esc(l.assigned_name):'Currently unassigned')+'</small></label>' +
       '<label>Lead source<input name="source" maxlength="80" value="'+esc(l.source||'website')+'"></label>' +
@@ -73,7 +73,7 @@
       '<label>Follow-up date and time<input type="datetime-local" name="next_action_at" value="'+dateValue(l.next_action_at)+'"></label>' +
       '<label class="wide">Qualification notes<textarea name="qualification_note" rows="3" maxlength="4000" placeholder="Need, urgency, decision-maker, budget/timing fit">'+esc(l.qualification_note||'')+'</textarea></label>' +
       '<label class="wide">Reason lost <input name="lost_reason" maxlength="1000" value="'+esc(l.lost_reason||'')+'" placeholder="Required when stage is Lost"></label>' +
-      '</div><div class="row crm-actions"><button class="btn" type="submit" data-crm-save="'+l.lead_id+'">Save lead</button><button class="btn ghost" type="button" data-crm-close="'+l.lead_id+'">Close</button></div>' +
+      '</div><div class="row crm-actions"><button class="btn" type="submit">Save lead</button><button class="btn ghost" type="button" data-crm-close="'+l.lead_id+'">Close</button></div></form>' +
       '<form class="crm-note" data-crm-note="'+l.lead_id+'"><label>Add activity note<textarea name="note" rows="2" maxlength="4000" required placeholder="Record a call, decision or important update"></textarea></label><button class="btn small ghost" type="submit">Add note</button></form>' +
       '<div class="crm-history"><strong>Recent activity</strong>'+(M.notes.length?M.notes.map(function(n){return '<div class="crm-event"><span>'+esc(n.activity_type.replace(/_/g,' '))+'</span><p>'+esc(n.body)+'</p><small>'+esc(n.actor_name||'Team member')+' · '+esc(new Date(n.created_at).toLocaleString())+'</small></div>';}).join(''):'<p class="muted">No activity recorded yet.</p>')+'</div></div>' : '';
     return '<article class="crm-card" data-crm-card="'+l.lead_id+'"><div class="crm-card-top"><div class="crm-person"><span class="crm-avatar">'+esc((l.name||'?').trim().charAt(0).toUpperCase())+'</span><div><strong>'+esc(l.name||'Unnamed prospect')+'</strong><small>'+esc(l.whatsapp||'No WhatsApp number')+' · Added '+day(l.created_at)+'</small></div></div><span class="pill">'+esc(stageName(l.stage))+'</span></div>' +

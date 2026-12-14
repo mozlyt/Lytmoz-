@@ -3,12 +3,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { Script } from 'node:vm';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(join(here, '..', p), 'utf8');
 const ui = read('assets/crm-app.js');
 const sql = read('supabase/proposals/app18-crm.sql');
 const hq = read('admin.html');
+
+test('CRM browser module parses as valid JavaScript', () => {
+  assert.doesNotThrow(() => new Script(ui));
+});
 
 test('App 18 exposes the agreed sales playbook stages', () => {
   for (const stage of ['new_prospect','contacted','engaged','qualified','proposal_requested','proposal_sent','won','lost','nurture']) {

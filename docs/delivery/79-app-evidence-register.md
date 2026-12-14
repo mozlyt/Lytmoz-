@@ -43,7 +43,7 @@ This register is a **first-pass source inventory**, not final acceptance. “Par
 | 18 | Sales, Marketing & Web | CRM — Customer Relationship Management | Not verified | Shared work and contact functions are not sufficient proof of a complete CRM lifecycle. |
 | 19 | Sales, Marketing & Web | Sales | Partial evidence | Shared Connected Work/Sales surface and routed order work exist; full sales pipeline, quotations and commercial lifecycle need verification. |
 | 20 | Sales, Marketing & Web | Point of Sale (POS) | Not verified | No independently verified POS workflow. |
-| 21 | Sales, Marketing & Web | Subscriptions | Not verified | Franchise subscription/revenue routing is described, but a dedicated subscription-management app is not verified. |
+| 21 | Sales, Marketing & Web | Subscriptions | Partial evidence | HQ has a client subscription register with plan, amount, currency, interval, renewal date and active/paused/cancelled status; recurring billing execution and app acceptance remain unverified. |
 | 22 | Sales, Marketing & Web | Website Builder | Partial evidence | Existing website app and proposal; PR #78 project handoff/cloud-build work remains draft and unmerged. |
 | 23 | Sales, Marketing & Web | eCommerce | Partial evidence | App code and database proposals exist; central connector, tenant entitlement and live commerce workflow require further verification. |
 | 24 | Sales, Marketing & Web | Blog | Not verified | Public website content is not proof of a dedicated HQ blog-management app. |
@@ -70,7 +70,7 @@ This register is a **first-pass source inventory**, not final acceptance. “Par
 | 45 | Communication & Knowledge | Contacts | Not verified | Contact records exist in the wider system; standalone Contacts app workflow and acceptance are not established. |
 | 46 | Communication & Knowledge | Calendar | Partial evidence | Calendar app, HQ registration, event workflows and tests are merged; live migration/deployment and full integrated acceptance must be separately verified. |
 | 47 | Intelligence & System Control | AI Studio | Partial evidence | AI Studio/prototype and provider-integration foundations exist; full production workflow, cost controls and acceptance need verification. |
-| 48 | Intelligence & System Control | Reports & Analytics | Not verified | Owner reports and operational summaries do not prove the complete Reports & Analytics app. |
+| 48 | Intelligence & System Control | Reports & Analytics | Partial evidence | HQ has a six-month revenue/request/project/client reporting panel; broader report catalogue, analytics controls and acceptance remain unverified. |
 | 49 | Intelligence & System Control | Data Cleaning | Not verified | No independently verified data-cleaning workflow. |
 | 50 | Intelligence & System Control | Databases | Not verified | Database administration tools or project access are not proof of a safe, complete HQ database app. |
 | 51 | Intelligence & System Control | Organization Settings | Partial evidence | Existing organization/settings functionality exists; full settings ownership and acceptance need verification. |
@@ -379,3 +379,34 @@ This pass inspected the current AI Studio, connected-work, governance and backup
 - **Not verified:** Apps 48 Reports & Analytics, 49 Data Cleaning, 50 Databases, 52 Studio as a separate app, 53 General Settings, 72 Workflow Automation, 77 System Monitoring and 78 Data Import & Export.
 - **Important distinctions:** the governance engine proposal is not deployed; the keep-alive ping is not monitoring; backup/export infrastructure is not a user-facing data portability app; and App 47 AI Studio cannot be counted twice as App 52 Studio.
 - **Safety boundary:** no production migration, secret change, database write, permission change, merge or deployment was performed during this audit pass.
+
+
+## Ninth-pass findings: Sales, Marketing & Web (14 December 2026)
+
+This pass inspected the HQ page's lead, subscription, payment, reporting and site panels; the Website Builder module and proposal; the eCommerce module/proposals; the connected-work router; and the current App 22/App 79 draft PRs. It did not run the database suites, verify production schema state or perform authenticated live browser acceptance.
+
+| Application | Newly confirmed repository evidence | Classification and remaining boundary |
+|---|---|---|
+| 18 CRM — Customer Relationship Management | HQ has consultation-request intake and client/project records, and the sales/delivery playbook describes a desired lead pipeline. The connected-work foundation routes customer conversations and orders to their owning apps. | **Not verified as a CRM app.** This pass did not identify a dedicated prospect/lead pipeline with qualification, owner/next-action controls, stage history, duplicate handling and conversion into approved proposals/clients. |
+| 19 Sales | The merged Connections/Work Router foundation maps customer orders to App 19. `assets/connected-work.js` provides routed work queues, assignment, escalation and history across connected businesses. | **Partial evidence.** This is an operational order queue/routing foundation, not a complete sales pipeline, quotation/offer approval, order-to-cash or revenue lifecycle. |
+| 20 Point of Sale (POS) | No till, cashier session, cart/checkout, receipt, cash drawer, shift close or POS-specific stock/payment reconciliation workflow was identified. | **Not verified.** |
+| 21 Subscriptions | HQ has a Subscriptions panel with client/project, plan name, amount, currency, billing interval and next-renewal fields; it lists subscriptions and allows active/paused/cancelled status updates through the `subscriptions` table. | **Partial evidence.** The inspected workflow is a subscription register; it does not establish automated recurring invoice generation, payment retries, proration, customer self-service, cancellation/refund lifecycle or accepted end-to-end billing. |
+| 22 Website Builder | `assets/websites-app.js` provides create/connect flows, structured questions/specifications, AI prototype handoff, checks, client approval, publish status and existing-site ownership verification/connection. `supabase/proposals/app22-website-builder.sql` defines the platform engine, history and access controls; DB/UI test assets exist. PR #78 remains open and draft, adding a project-to-builder handoff. | **Partial evidence.** The SQL proposal says it is tested only on a disposable private copy; its production application is unverified. PR #78 is not merged. Repository creation/push and Cloudflare/Supabase provisioning described as future work are not established by this PR. |
+| 23 eCommerce | Dedicated marketplace module and SQL proposals support marketplace creation, listing/source/category management, sync history and public listing/enquiry flows; DB/UI test assets exist. | **Partial evidence.** It depends on separate Inventory (26), Sales (19) and CRM (18) owner workflows. Production schema, live source sync and complete order/fulfilment acceptance remain unverified. |
+| 24 Blog | No dedicated HQ blog editor, post lifecycle, authoring/review/publishing schedule or blog analytics workflow was identified. Website Builder can connect to existing websites but does not establish blog management. | **Not verified.** |
+| 25 Forum | No forum categories, topics, membership/moderation, replies or community workflow was identified. | **Not verified.** |
+| 58 Email Marketing | The HQ Email panel hands the user to Gmail and lists client email addresses; no consent-aware campaign/list/template/send/delivery-report workflow was identified. | **Not verified.** |
+| 59 Social Media | AI Studio/other publishing concepts are described in the wider programme, but this pass did not find an HQ social-account governance app with connected accounts, publishing calendar, approvals and performance reporting. | **Not verified.** Keep this distinct from any specialist Studio publishing workflow. |
+| 60 Marketing Automation | No trigger-based customer journey, segmentation, automation builder, execution log or campaign workflow was identified. | **Not verified.** |
+| 61 Events | Calendar supports organisation events and meeting-type events, but no public event page, registration, ticketing/attendance or follow-up workflow was identified. | **Not verified.** |
+| 62 Surveys & Feedback | The `quality.sql` note describes a client project rating/comment after delivery, but no survey builder, distribution, structured response collection or survey reporting workflow was identified. | **Not verified.** Project feedback is not a full Surveys & Feedback app. |
+| 63 Loyalty & Gift Cards | No points ledger, reward rules, coupon/gift-card issuance, stored balance or redemption controls were identified. | **Not verified.** |
+| 79 Partners & Franchises | PR #77 remains open and draft. It proposes an owner/staff routed-work screen reusing Work Router for partner queues, assignment, notes, escalation and history. | **Partial evidence.** The proposed screen is not merged and does not include partner agreements, commissions, franchise tenant provisioning or franchise subscription management. |
+
+### Sales, Marketing & Web group conclusion
+
+- **Partial evidence:** Apps 19 Sales, 21 Subscriptions, 22 Website Builder and 23 eCommerce. App 79 is a separate partial-evidence addition outside this department in the approved catalogue.
+- **Not verified:** Apps 18 CRM, 20 POS, 24 Blog, 25 Forum, 58 Email Marketing, 59 Social Media, 60 Marketing Automation, 61 Events, 62 Surveys & Feedback and 63 Loyalty & Gift Cards.
+- **Important distinctions:** consultation intake is not CRM; routed orders are not the full Sales lifecycle; a subscription register is not recurring billing; connecting a website is not blog management; and a project rating is not a survey system.
+- **Draft PRs:** PR #78 (App 22) and PR #77 (App 79) are still open and draft; neither is merged or released.
+- **Safety boundary:** no production migration, commercial record write, permission change, merge or deployment was performed during this audit pass.

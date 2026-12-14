@@ -54,32 +54,28 @@
   function inbox() {
     var items = (A.data && A.data.items) || [];
     if (!items.length) return '<div class="card"><p class="muted" style="margin:0">Nothing is waiting for your decision.</p></div>';
-    return '<div class="stack" style="gap:8px">' + items.map(function (x) {
-      var sub = x.source === 'approval' ? (KIND[x.kind] || 'Approval') + ' · step ' + x.step + ' of ' + x.steps + ' · you decide as ' + x.as : SRC[x.source];
-      return '<button type="button" class="card" data-av-item="' + x.source + '" data-av-id="' + x.id + '" style="text-align:left;color:var(--text);font:inherit;width:100%;display:flex;flex-direction:column;gap:4px;cursor:pointer;padding:12px 14px">' +
-        '<span class="row between" style="gap:8px;flex-wrap:wrap"><strong style="overflow-wrap:anywhere;min-width:0">' + esc(x.title) + '</strong><span>' + (x.amount_cents != null ? pill(money(x.amount_cents, x.currency), ' amber') : '') + '</span></span>' +
-        '<small class="muted">' + esc(sub) + (x.who ? ' · from ' + esc(x.who) : '') + (x.since ? ' · ' + when(x.since) : '') + '</small></button>';
-    }).join('') + '</div>';
+    return '<div class="table-wrap data-table-wrap"><table class="data-table"><thead><tr><th>Request</th><th>Type / route</th><th>Requested by</th><th>Amount</th><th>Waiting since</th><th></th></tr></thead><tbody>' +
+      items.map(function (x) {
+        var sub = x.source === 'approval' ? (KIND[x.kind] || 'Approval') + ' · step ' + x.step + ' of ' + x.steps + ' · ' + x.as : SRC[x.source];
+        return '<tr><td><strong>' + esc(x.title) + '</strong></td><td>' + esc(sub || '') + '</td><td>' + esc(x.who || '—') + '</td><td>' + (x.amount_cents != null ? money(x.amount_cents, x.currency) : '—') + '</td><td>' + (x.since ? when(x.since) : '—') + '</td><td><button type="button" class="btn small ghost" data-av-item="' + x.source + '" data-av-id="' + x.id + '">Review</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
   }
   function mine() {
     var l = A.data || [];
     var top = (A.inboxMeta || {}).can_request ? '<div><button type="button" class="btn" data-av-tab="new">New request</button></div>' : '';
     if (!l.length) return top + '<div class="card"><p class="muted" style="margin:0">You have not sent any requests.</p></div>';
-    return top + '<div class="stack" style="gap:8px">' + l.map(function (x) {
-      return '<button type="button" class="card" data-av-open="' + x.id + '" style="text-align:left;color:var(--text);font:inherit;width:100%;display:flex;flex-direction:column;gap:4px;cursor:pointer;padding:12px 14px">' +
-        '<span class="row between" style="gap:8px;flex-wrap:wrap"><strong style="overflow-wrap:anywhere;min-width:0">' + esc(x.title) + '</strong><span>' + pill(STATUS[x.status] || x.status, tone(x.status)) + '</span></span>' +
-        '<small class="muted">' + esc(KIND[x.kind] || x.kind) + (x.amount_cents != null ? ' · ' + money(x.amount_cents, x.currency) : '') + ' · ' + when(x.created_at) + '</small>' +
-        '<small class="muted">' + x.steps_done + ' of ' + x.steps_total + ' approved' + (x.waiting_on ? ' · waiting on ' + esc(x.waiting_on) : '') + '</small></button>';
-    }).join('') + '</div>';
+    return top + '<div class="table-wrap data-table-wrap"><table class="data-table"><thead><tr><th>Request</th><th>Type</th><th>Status</th><th>Approval progress</th><th>Submitted</th><th></th></tr></thead><tbody>' +
+      l.map(function (x) {
+        return '<tr><td><strong>' + esc(x.title) + '</strong></td><td>' + esc(KIND[x.kind] || x.kind) + '</td><td>' + pill(STATUS[x.status] || x.status, tone(x.status)) + '</td><td>' + x.steps_done + ' of ' + x.steps_total + (x.waiting_on ? '<small class="muted table-sub">Waiting on ' + esc(x.waiting_on) + '</small>' : '') + '</td><td>' + when(x.created_at) + '</td><td><button type="button" class="btn small ghost" data-av-open="' + x.id + '">Details</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
   }
   function history() {
     var l = A.data || [];
     if (!l.length) return '<div class="card"><p class="muted" style="margin:0">You have not decided anything in the last six months.</p></div>';
-    return '<div class="stack" style="gap:8px">' + l.map(function (x) {
-      return '<button type="button" class="card" data-av-open="' + x.id + '" style="text-align:left;color:var(--text);font:inherit;width:100%;display:flex;flex-direction:column;gap:4px;cursor:pointer;padding:12px 14px">' +
-        '<span class="row between" style="gap:8px;flex-wrap:wrap"><strong style="overflow-wrap:anywhere;min-width:0">' + esc(x.title) + '</strong><span>' + pill(x.decision === 'approve' ? 'You approved' : 'You rejected', x.decision === 'approve' ? ' green' : ' red') + '</span></span>' +
-        '<small class="muted">' + esc(KIND[x.kind] || x.kind) + ' from ' + esc(x.requester || '') + ' · ' + when(x.decided_at) + ' · now ' + (STATUS[x.status] || x.status).toLowerCase() + (x.note ? ' · "' + esc(x.note) + '"' : '') + '</small></button>';
-    }).join('') + '</div>';
+    return '<div class="table-wrap data-table-wrap"><table class="data-table"><thead><tr><th>Request</th><th>Type</th><th>Your decision</th><th>Current status</th><th>Decision date</th><th>Note</th><th></th></tr></thead><tbody>' +
+      l.map(function (x) {
+        return '<tr><td><strong>' + esc(x.title) + '</strong></td><td>' + esc(KIND[x.kind] || x.kind) + '</td><td>' + pill(x.decision === 'approve' ? 'Approved' : 'Rejected', x.decision === 'approve' ? ' green' : ' red') + '</td><td>' + esc(STATUS[x.status] || x.status) + '</td><td>' + when(x.decided_at) + '</td><td>' + esc(x.note || '—') + '</td><td><button type="button" class="btn small ghost" data-av-open="' + x.id + '">Details</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
   }
   function routeFor(kind, cents) {
     var rows = (A.policies || []).filter(function (p) { return p.kind === kind && p.min_amount_cents <= (cents || 0); });

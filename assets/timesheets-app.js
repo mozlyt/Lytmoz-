@@ -72,16 +72,14 @@
       : '<button type="button" class="btn ghost small" data-ts-back style="align-self:flex-start">Back to approvals</button><h3 style="margin:0">' + esc(d.person_name || '') + ' · week of ' + day(mon) + '</h3>';
     var head = '<div class="card stack" style="gap:8px">' + nav + '<div class="row" style="gap:8px;flex-wrap:wrap">' + pill(STATUS[st] || st, tone(st)) + pill('Total ' + hm(total)) + pill('Billable ' + hm(bill), ' green') + '</div>' +
       (sh && sh.decision_note ? '<p style="margin:0"><small class="muted">' + esc(sh.decided_by_name || '') + ':</small> ' + esc(sh.decision_note) + '</p>' : '') + '</div>';
-    var days = DAYS.map(function (n, i) {
-      var ds = addDays(mon, i), list = entries.filter(function (e) { return e.entry_date === ds; }), sum = list.reduce(function (t, e) { return t + e.minutes; }, 0);
-      if (!list.length && (!mine || ds > today())) return '';
-      return '<div class="card" style="padding:12px 14px;display:flex;flex-direction:column;gap:6px"><div class="row between"><strong>' + n + ' ' + day(ds) + '</strong><span class="muted">' + hm(sum) + '</span></div>' +
-        (list.length ? list.map(function (e) {
-          return '<div class="row between" style="gap:8px;border-top:1px solid var(--line);padding-top:6px;flex-wrap:wrap"><div style="flex:1;min-width:160px"><div>' + esc(e.task_title || 'Other work') + (e.project_name ? ' <small class="muted">· ' + esc(e.project_name) + '</small>' : '') + '</div>' +
-            (e.note ? '<small class="muted">' + esc(e.note) + '</small>' : '') + '</div><span class="row" style="gap:6px">' + (e.billable ? pill('Billable', ' green') : '') + '<b>' + hm(e.minutes) + '</b>' +
-            (edit ? '<button type="button" class="btn small ghost" data-ts-edit="' + e.id + '">Edit</button><button type="button" class="btn small ghost" data-ts-del="' + e.id + '">Remove</button>' : '') + '</span></div>';
-        }).join('') : '<small class="muted">Nothing logged.</small>') + '</div>';
-    }).join('');
+    var days = '<div class="table-wrap data-table-wrap"><table class="data-table"><thead><tr><th>Day</th><th>Work item</th><th>Project / note</th><th>Time</th><th>Type</th>' + (edit ? '<th>Actions</th>' : '') + '</tr></thead><tbody>' +
+      (entries.length ? entries.map(function (e) {
+        return '<tr><td><strong>' + esc(DAYS[(parse(e.entry_date).getDay() + 6) % 7]) + '</strong><small class="muted table-sub">' + day(e.entry_date) + '</small></td>' +
+          '<td>' + esc(e.task_title || 'Other work') + '</td><td>' + esc(e.project_name || 'Internal work') + (e.note ? '<small class="muted table-sub">' + esc(e.note) + '</small>' : '') + '</td>' +
+          '<td><strong>' + hm(e.minutes) + '</strong></td><td>' + (e.billable ? pill('Billable', ' green') : pill('Internal', ' grey')) + '</td>' +
+          (edit ? '<td><div class="row table-actions"><button type="button" class="btn small ghost" data-ts-edit="' + e.id + '">Edit</button><button type="button" class="btn small ghost" data-ts-del="' + e.id + '">Remove</button></div></td>' : '') + '</tr>';
+      }).join('') : '<tr><td colspan="' + (edit ? 6 : 5) + '" class="muted">No time entries recorded for this week.</td></tr>') +
+      '</tbody><tfoot><tr><th colspan="3">Week total</th><th>' + hm(total) + '</th><th>' + hm(bill) + ' billable</th>' + (edit ? '<th></th>' : '') + '</tr></tfoot></table></div>';
     var formHtml = edit ? form(d, mon) : '';
     var actions = mine && edit ? (entries.length ? '<button type="button" class="btn" data-ts-submit style="align-self:flex-start">Submit week for approval</button>' : '')
       : mine ? '<p class="muted" style="margin:0">' + (st === 'submitted' ? 'Submitted. It is locked until it is approved or returned.' : st === 'approved' ? 'Approved and locked. Ask the owner if something must change.' : '') + '</p>'
@@ -109,10 +107,10 @@
   }
   function queue() {
     if (!T.queue.length) return '<div class="card"><p class="muted" style="margin:0">No timesheets are waiting for you.</p></div>';
-    return '<div class="stack" style="gap:8px">' + T.queue.map(function (q) {
-      return '<button type="button" class="card" data-ts-open="' + esc(q.person) + '|' + q.week_start + '" style="text-align:left;color:var(--text);font:inherit;width:100%;display:flex;flex-direction:column;gap:4px;cursor:pointer">' +
-        '<span class="row between"><strong>' + esc(q.person_name) + '</strong>' + pill('Week of ' + day(q.week_start)) + '</span><small class="muted">' + hm(q.minutes) + ' total · ' + hm(q.billable_minutes) + ' billable · submitted ' + new Date(q.submitted_at).toLocaleDateString() + '</small></button>';
-    }).join('') + '</div>';
+    return '<div class="table-wrap data-table-wrap"><table class="data-table"><thead><tr><th>Staff member</th><th>Week</th><th>Total hours</th><th>Billable</th><th>Submitted</th><th></th></tr></thead><tbody>' +
+      T.queue.map(function (q) {
+        return '<tr><td><strong>' + esc(q.person_name) + '</strong></td><td>' + day(q.week_start) + '</td><td>' + hm(q.minutes) + '</td><td>' + hm(q.billable_minutes) + '</td><td>' + new Date(q.submitted_at).toLocaleDateString() + '</td><td><button type="button" class="btn small ghost" data-ts-open="' + esc(q.person) + '|' + q.week_start + '">Review</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
   }
   function report() {
     var r = T.rep || { by_project: [], by_person: [] };

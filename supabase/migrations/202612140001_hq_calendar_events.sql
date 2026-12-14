@@ -49,12 +49,19 @@ with check (
   )
 );
 
--- Creators may update their own events. Organisation events are visible to all members,
--- but ownership is retained: edits are limited to the creator until role permissions are wired.
+-- Creators may update their own events only while they remain organisation members.
+-- Ownership is retained: edits are limited to the creator until role permissions are wired.
 drop policy if exists hq_calendar_events_update on public.hq_calendar_events;
 create policy hq_calendar_events_update on public.hq_calendar_events
 for update to authenticated
-using (created_by = (select auth.uid()))
+using (
+  created_by = (select auth.uid())
+  and exists (
+    select 1 from public.organization_members m
+    where m.organization_id = hq_calendar_events.organization_id
+      and m.profile_id = (select auth.uid())
+  )
+)
 with check (
   created_by = (select auth.uid())
   and exists (
@@ -64,7 +71,15 @@ with check (
   )
 );
 
+-- Deletion also requires current membership, so a former member cannot act on old events.
 drop policy if exists hq_calendar_events_delete on public.hq_calendar_events;
 create policy hq_calendar_events_delete on public.hq_calendar_events
 for delete to authenticated
-using (created_by = (select auth.uid()));
+using (
+  created_by = (select auth.uid())
+  and exists (
+    select 1 from public.organization_members m
+    where m.organization_id = hq_calendar_events.organization_id
+      and m.profile_id = (select auth.uid())
+  )
+);

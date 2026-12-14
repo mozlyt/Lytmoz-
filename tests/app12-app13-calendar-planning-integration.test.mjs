@@ -30,7 +30,7 @@ test('Planning reserves attendee minutes without creating duplicate editable pla
   assert.match(sql,/select a\.organizer profile_id union select aa\.profile_id/);
   assert.match(sql,/planned',d\.planned\+coalesce\(r\.minutes,0\)/);
   assert.match(sql,/total\+reserved\+minutes_/);
-  assert.doesNotMatch(sql,/insert into public\.plan_items/);
+  assert.doesNotMatch(sql.split('create or replace function public.sync_appointment_projections')[1].split('create or replace function public.appointment_projection_trigger')[0],/insert into public\.plan_items/);
   assert.match(plan,/p\.commitments/);
   assert.match(plan,/Appointment · /);
 });

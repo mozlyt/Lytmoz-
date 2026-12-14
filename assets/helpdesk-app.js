@@ -45,11 +45,10 @@
     return H.open ? detail() : queue();
   }
   function card(t) {
-    return '<button type="button" class="card" data-hd-open="' + t.id + '" style="text-align:left;color:var(--text);font:inherit;width:100%;display:flex;flex-direction:column;gap:4px;cursor:pointer;padding:12px 14px">' +
-      '<span class="row between" style="gap:8px;flex-wrap:wrap"><strong style="min-width:0;overflow-wrap:anywhere">' + esc(t.subject) + (+t.unread ? ' <span class="pill red">' + t.unread + ' new</span>' : '') + '</strong>' +
-      '<span>' + pill(STATUS[t.status], tone(t.status)) + prio(t.priority) + esc2(t) + '</span></span>' +
-      '<small class="muted">#' + t.id + ' · ' + esc(t.client || '') + ' · ' + esc(CAT[t.category] || '') + ' · ' + (t.assignee_name ? esc(t.assignee_name) : 'Unassigned') + '</small>' +
-      '<small class="muted">' + (t.last_at ? 'Last message ' + when(t.last_at) : 'Opened ' + when(t.opened_at)) + ' ' + due(t) + '</small></button>';
+    return '<tr data-hd-row="' + t.id + '"><td><strong>' + esc(t.subject) + '</strong>' + (+t.unread ? '<small class="pill red table-sub">' + t.unread + ' new</small>' : '') + '</td>' +
+      '<td>' + pill(STATUS[t.status], tone(t.status)) + '</td><td>' + prio(t.priority) + '</td><td>#' + t.id + ' · ' + esc(t.client || '') + '</td>' +
+      '<td>' + esc(CAT[t.category] || '') + '</td><td>' + esc(t.assignee_name || 'Unassigned') + '</td><td>' + (t.last_at ? when(t.last_at) : when(t.opened_at)) + ' ' + due(t) + '</td>' +
+      '<td><button type="button" class="btn small ghost" data-hd-open="' + t.id + '">Open</button></td></tr>';
   }
   function queue() {
     var d = H.data || { tickets: [], counts: {} }, c = d.counts || {}, s = H.stats || {};
@@ -62,7 +61,7 @@
       var n = c[v[0]]; return '<button type="button" role="tab" data-hd-view="' + v[0] + '" aria-selected="' + (H.view === v[0]) + '">' + v[1] + (n ? ' (' + n + ')' : '') + '</button>'; }).join('') + '</div>';
     var tools = '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><form id="hd-search" class="row" style="gap:6px;flex:1;min-width:200px" novalidate><input name="q" value="' + esc(H.q) + '" placeholder="Search subject, client or #number" style="flex:1;min-width:0"><button class="btn small ghost" type="submit">Search</button></form>' +
       (d.can_reply ? '<button type="button" class="btn small" data-hd-new>Log a phone request</button>' : '') + '</div>';
-    var list = d.tickets.length ? d.tickets.map(card).join('') : '<div class="card"><p class="muted" style="margin:0">' + ({ inbox: 'No active tickets. Every client has an answer.', mine: 'No tickets assigned to you.', unassigned: 'Every active ticket has someone on it.', overdue: 'Nothing overdue.', escalated: 'Nothing escalated.', done: 'No tickets resolved in the last 90 days.', all: 'No tickets found.' }[H.view] || 'No tickets.') + (H.q ? ' (search: ' + esc(H.q) + ')' : '') + '</p></div>';
+    var list = d.tickets.length ? '<div class="table-wrap data-table-wrap"><table class="data-table"><thead><tr><th>Subject</th><th>Status</th><th>Priority</th><th>Ticket / client</th><th>Category</th><th>Assigned to</th><th>Last activity / SLA</th><th></th></tr></thead><tbody>' + d.tickets.map(card).join('') + '</tbody></table></div>' : '<div class="card"><p class="muted" style="margin:0">' + ({ inbox: 'No active tickets. Every client has an answer.', mine: 'No tickets assigned to you.', unassigned: 'Every active ticket has someone on it.', overdue: 'Nothing overdue.', escalated: 'Nothing escalated.', done: 'No tickets resolved in the last 90 days.', all: 'No tickets found.' }[H.view] || 'No tickets.') + (H.q ? ' (search: ' + esc(H.q) + ')' : '') + '</p></div>';
     return figs + tabs + tools + '<p id="hd-msg" class="msg" role="status" hidden></p>' + (H.form === 'new' ? newForm() : '') + '<div class="stack" style="gap:8px">' + list + '</div>';
   }
   function newForm() {

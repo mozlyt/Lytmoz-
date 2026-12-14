@@ -57,7 +57,7 @@
   const supabase = { from: () => query() };
   window.confirm = () => true;
   const root = document.getElementById('calendar');
-  window.LZCalendar.mount(root, { supabase, organizationId: 10, userId: 'user-a' });
+  window.LZCalendar.mount(root, { supabase, userId: 'user-a' });
 
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   async function until(fn, label) {

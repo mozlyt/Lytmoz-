@@ -14,10 +14,10 @@ function policyBody(name) {
   return sql.slice(start, next + 1);
 }
 
-test('Calendar migration uses the existing HQ organization and profile key types', () => {
-  assert.match(sql, /organization_id bigint not null references public\.organizations\(id\)/);
+test('Calendar schema is scoped to Lytmoz HQ profiles, not client business organisations', () => {
   assert.match(sql, /created_by uuid not null references public\.profiles\(id\)/);
-  assert.match(sql, /public\.organization_members m/);
+  assert.doesNotMatch(sql, /organization_id|organization_members|references public\.organizations/);
+  assert.match(sql, /public\.is_staff\(\)/);
 });
 
 test('Calendar events enforce valid date ranges and allowed categories', () => {
@@ -26,26 +26,23 @@ test('Calendar events enforce valid date ranges and allowed categories', () => {
   assert.match(sql, /visibility in \('organisation','private'\)/);
 });
 
-test('Calendar table enables RLS and limits reads to current organisation members', () => {
+test('Calendar table enables RLS and limits reads to active HQ staff', () => {
   assert.match(sql, /alter table public\.hq_calendar_events enable row level security/);
   const read = policyBody('hq_calendar_events_read');
-  assert.match(read, /m\.organization_id = hq_calendar_events\.organization_id/);
-  assert.match(read, /m\.profile_id = \(select auth\.uid\(\)\)/);
+  assert.match(read, /public\.is_staff\(\)/);
   assert.match(read, /visibility = 'organisation' or created_by = \(select auth\.uid\(\)\)/);
 });
 
-test('Calendar inserts require the authenticated creator to be a current member', () => {
+test('Calendar inserts require active HQ staff and authenticated creator identity', () => {
   const insert = policyBody('hq_calendar_events_insert');
+  assert.match(insert, /public\.is_staff\(\)/);
   assert.match(insert, /created_by = \(select auth\.uid\(\)\)/);
-  assert.match(insert, /m\.organization_id = hq_calendar_events\.organization_id/);
-  assert.match(insert, /m\.profile_id = \(select auth\.uid\(\)\)/);
 });
 
-test('Calendar updates and deletes both require creator identity and current membership', () => {
+test('Calendar updates and deletes are restricted to the event creator', () => {
   for (const name of ['hq_calendar_events_update', 'hq_calendar_events_delete']) {
     const body = policyBody(name);
+    assert.match(body, /public\.is_staff\(\)/, name + ' requires active staff');
     assert.match(body, /created_by = \(select auth\.uid\(\)\)/, name + ' checks creator');
-    assert.match(body, /m\.organization_id = hq_calendar_events\.organization_id/, name + ' checks organisation');
-    assert.match(body, /m\.profile_id = \(select auth\.uid\(\)\)/, name + ' checks current membership');
   }
 });

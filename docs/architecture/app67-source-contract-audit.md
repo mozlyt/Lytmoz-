@@ -105,3 +105,8 @@ The endpoint aggregates product quantities only for orders where `paid = true` a
 - Product cost and stock-on-hand remain separate gates. Quantity sold is not inventory available and is not profit.
 
 No production database, Vault secret, bridge deployment, business registry, sales record or order was changed.
+
+
+### Verification update
+
+The source RPC definition was compiled against the live MOZLYT schema inside a transaction that was explicitly rolled back. PostgreSQL accepted the function signature and body. This verifies SQL syntax and referenced source objects only; it does not install the function or exercise a real paid order. The HQ descriptor SQL has not been applied. GitHub returned no Actions workflow runs for the latest PR commit, so the Node test suite remains unverified in CI.

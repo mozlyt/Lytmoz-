@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateSalesQuantityProjection} from '../assets/app67-sales-quantity-projection.mjs';
+const valid=()=>({schema_version:'1',business_id:'mozlyt',period_start:'2026-12-01',period_end:'2026-12-31',generated_at:'2026-12-14T16:00:00Z',policy:{id:'paid-delivered-quantities-v1',version:'1',included_order_states:['paid','delivered'],excludes_customer_data:true},rows:[{product_id:'123',units_sold:4,as_of:'2026-12-14T16:00:00Z'}]});
+test('accepts the scoped quantity-only projection',()=>assert.equal(validateSalesQuantityProjection(valid(),{businessId:'mozlyt'}).rows[0].units_sold,4));
+test('rejects a projection from another business',()=>assert.throws(()=>validateSalesQuantityProjection(valid(),{businessId:'other'}),/business scope/));
+test('rejects customer fields at every row level',()=>{const x=valid();x.rows[0].customer_phone='private';assert.throws(()=>validateSalesQuantityProjection(x),/unsupported fields/);});
+test('requires explicit customer-data exclusion and order-state policy',()=>{const x=valid();x.policy.excludes_customer_data=false;assert.throws(()=>validateSalesQuantityProjection(x),/customer data is excluded/);const y=valid();y.policy.included_order_states=[];assert.throws(()=>validateSalesQuantityProjection(y),/included order states/);});
+test('rejects invalid quantities and duplicate product aggregates',()=>{const x=valid();x.rows[0].units_sold=0;assert.throws(()=>validateSalesQuantityProjection(x),/positive finite/);const y=valid();y.rows.push({...y.rows[0]});assert.throws(()=>validateSalesQuantityProjection(y),/one aggregate row/);});
+test('rejects unapproved monetary or order-level fields',()=>{const x=valid();x.rows[0].revenue=500;assert.throws(()=>validateSalesQuantityProjection(x),/unsupported fields/);const y=valid();y.rows[0].order_id='99';assert.throws(()=>validateSalesQuantityProjection(y),/unsupported fields/);});
+test('rejects impossible calendar dates and timestamps',()=>{const x=valid();x.period_start='2026-02-30';assert.throws(()=>validateSalesQuantityProjection(x),/period is invalid/);const y=valid();y.generated_at='2026-13-01T16:00:00.000Z';assert.throws(()=>validateSalesQuantityProjection(y),/UTC timestamp/);});

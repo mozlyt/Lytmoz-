@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { validateSalesProjection } from '../assets/app67-sales-projection.mjs';
+const valid=()=>({schema_version:'1',business_id:'biz_123',period_start:'2026-12-01',period_end:'2026-12-31',currency:'GHS',generated_at:'2026-12-14T16:00:00Z',policy:{id:'paid-completed-v1',version:'1',included_order_states:['paid','completed'],excludes_customer_data:true},rows:[{product_id:'prod_1',units_sold:4,gross_sales_minor:40000,discounts_minor:2000,refunds_minor:0,net_sales_minor:38000,currency:'GHS',as_of:'2026-12-14T15:59:00Z'}]});
+test('accepts a scoped, aggregate, PII-free sales projection',()=>{assert.equal(validateSalesProjection(valid(),{businessId:'biz_123',periodStart:'2026-12-01',periodEnd:'2026-12-31'}).rows[0].units_sold,4);});
+test('rejects cross-business projections',()=>assert.throws(()=>validateSalesProjection(valid(),{businessId:'another'}),/business scope/));
+test('rejects customer-identifying fields rather than silently passing them through',()=>{const x=valid();x.rows[0].customer_email='private@example.com';assert.throws(()=>validateSalesProjection(x),/unsupported fields/);});
+test('requires an explicit customer-data exclusion guarantee',()=>{const x=valid();x.policy.excludes_customer_data=false;assert.throws(()=>validateSalesProjection(x),/customer data is excluded/);});
+test('requires a declared order inclusion policy',()=>{const x=valid();x.policy.included_order_states=[];assert.throws(()=>validateSalesProjection(x),/included order states/);});
+test('rejects unreconciled net sales',()=>{const x=valid();x.rows[0].net_sales_minor=40000;assert.throws(()=>validateSalesProjection(x),/reconcile/);});
+test('rejects mixed currencies and duplicate product aggregates',()=>{const x=valid();x.rows[0].currency='USD';assert.throws(()=>validateSalesProjection(x),/currency/);const y=valid();y.rows.push({...y.rows[0]});assert.throws(()=>validateSalesProjection(y),/one aggregate row/);});

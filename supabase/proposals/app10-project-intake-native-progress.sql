@@ -182,6 +182,6 @@ revoke all on function public.project_create_native(text,text,uuid,date,date),
   public.project_publish_update(bigint,text) from public, anon;
 grant execute on function public.project_create_native(text,text,uuid,date,date),
   public.project_convert_service_request(bigint,uuid,date,date),
-  public.project_publish_update(bigint,text), public.project_requests_list() to authenticated;
+  public.project_publish_update(bigint,text) to authenticated;
 
 commit;

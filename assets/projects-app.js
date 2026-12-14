@@ -138,7 +138,7 @@
       [['Client', p.client_name], ['Accountable owner', p.owner_name || 'Not set'], ['Starts', day(p.starts_on) || 'Not set'], ['Due', p.due_on ? (late ? 'Overdue · ' : '') + day(p.due_on) : 'Not set'], ['Client stage', (LZ.stages && LZ.stages[(p.stage || 1) - 1]) || p.stage]]
         .map(function (x) { return '<div><small class="muted">' + x[0] + '</small><div>' + esc(String(x[1] || '')) + '</div></div>'; }).join('') + '</div>' +
       (p.description ? '<p style="margin:0;white-space:pre-wrap">' + esc(p.description) + '</p>' : '') +
-      (!closed ? '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-pt-website>Build website or app</button><small class="muted">Opens the Website Builder with this project attached. Access is checked there.</small></div>' : '') + '</div>' +
+      (!closed ? '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-pt-website>Open builder for this project</button><small class="muted">Starts a build from this project; builder access is checked before opening.</small></div>' : '') + '</div>' +
       '<p id="pt-msg" class="msg" role="status" hidden></p>' + (P.form === 'edit' ? form(p) : '');
     var tasks = d.tasks || [];
     var add = closed ? '<p class="muted" style="margin:0">This project is ' + esc(STATUS[p.status].toLowerCase()) + ' and takes no new tasks.</p>' :

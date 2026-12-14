@@ -297,7 +297,7 @@
     openForProject: function (projectId) {
       if (!(Number(projectId) > 0)) return Promise.reject(new Error('Open a saved project first.'));
       return rpc('pf_who').then(function (who) {
-        if (!who || !who.websites) throw new Error('You need Website Builder access to start a website or app build. Ask your manager to grant it.');
+        if (!who || !who.websites) throw new Error('You need Website Builder access to start a website build. Ask your manager to grant it.');
         W.prefillProjectId = Number(projectId);
         W.mode = 'create';
         var nav = document.querySelector('.hq-nav .nav-i[data-tab="wb"]');

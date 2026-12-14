@@ -67,7 +67,7 @@ create trigger crm_lead_seed_details after insert on public.leads
 for each row execute function public.crm_lead_seed_details();
 
 create or replace function public.crm_lead_sync_legacy_status()
-returns trigger language plpgsql security definer set search_path = '' as $
+returns trigger language plpgsql security definer set search_path = '' as $$
 declare mapped text;
 begin
   mapped := case new.status
@@ -86,7 +86,7 @@ begin
     values (new.id, 'stage_changed', 'Stage updated from the consultation workspace to ' || mapped || '.');
   end if;
   return new;
-end $;
+end $$;
 
 drop trigger if exists crm_lead_sync_legacy_status on public.leads;
 create trigger crm_lead_sync_legacy_status after update of status on public.leads

@@ -28,7 +28,7 @@ This register is a **first-pass source inventory**, not final acceptance. “Par
 | 03 | Governance & HR | CEO & Executive Management | Not verified | Do not count Owner app or HQ home as a separate executive-management app without its own accepted workflows. |
 | 04 | Governance & HR | Departments & Teams | Partial evidence | Existing organisation/people structures and screens; full app-specific lifecycle and acceptance not established. |
 | 05 | Governance & HR | Recruitment | Not verified | No independently verified recruitment workflow. |
-| 06 | Governance & HR | Time Off | Partial evidence | UI, proposal SQL and tests exist; PR #38 is draft/unmerged; DB regression and acceptance remain outstanding. |
+| 06 | Governance & HR | Time Off | Partial evidence | Dedicated UI, proposal SQL and DB regression suite exist; PR #38 merged 10 Dec 2026 and its source-check run succeeded (39 passed, 0 failed). The SQL proposal explicitly remains unapplied; disposable DB-suite execution and live browser acceptance remain unverified. |
 | 07 | Governance & HR | Appraisals | Not verified | No independently verified appraisal workflow. |
 | 08 | Governance & HR | Payroll | Not verified | No independently verified payroll workflow and financial controls. |
 | 09 | Governance & HR | Fleet Management | Not verified | No independently verified fleet workflow. |
@@ -266,3 +266,36 @@ The current HQ page has a Payments navigation surface and a shared staff workspa
 - **Not verified:** Apps 34 Accounting, 36 Expenses, 37 Sign, 38 Equity and 39 ESG.
 - **Not established:** successful execution of the payment separation-of-duties database test, current production migration state, live authenticated finance-role QA, or owner acceptance of any finance app.
 - **Safety boundary:** no production migration, finance record write, permission change, merge or deployment was performed during this audit pass.
+
+
+## Fifth-pass findings: Governance & Human Resources (14 December 2026)
+
+This pass inspected the current people/position SQL, Time Off module and proposal, staff invitation Edge Function, recruitment guidance, owner-control source and position-authority test assets. It did not execute SQL against a disposable database or inspect live production migration history.
+
+| Application | Newly confirmed repository evidence | Classification and remaining boundary |
+|---|---|---|
+| 01 Owner / Founder | `assets/owner.js`, `assets/owner-gov.js` and `assets/owner-ctl.js` contain owner inbox, security/MFA status, reports, staff/delegation/succession controls and continuity workflows using Supabase reads/RPCs. | **Partial evidence.** Strong owner/governance foundation, but the full app acceptance and live role/RLS/recovery verification remain outstanding. |
+| 04 Departments & Teams | `supabase/people_centre.sql` and `supabase/positions_milestone1.sql` define staff status, reporting relationships, departments/teams, position catalogue and assignment history, workspace permissions and invitation requests. HQ contains related member/department/position management screens. | **Partial evidence.** This is meaningful shared people/organisation infrastructure; separate complete department/team lifecycle acceptance and verified deployment of the SQL changes remain outstanding. |
+| 05 Recruitment | `docs/operations/roles-and-recruitment.md` documents role scorecards and a recruitment process. The people SQL provides invite requests, owner decisions and staff invitation controls; `supabase/functions/staff-join/index.ts` accepts a valid invitation and creates/onboards the staff account. | **Not verified as a Recruitment app.** These assets support recruitment policy and post-selection staff onboarding, but this pass did not find a candidate pipeline with applications, screening, interviews, assessments, offers and candidate disposition. |
+| 06 Time Off | `assets/timeoff.js` implements staff requests, balances, cancellation, manager/HR/owner decisions, team visibility and leave-type/calendar management. `supabase/proposals/app06-time-off.sql` defines the leave tables, rules, RLS and audit behaviour. PR #38 is merged (10 Dec 2026); its linked source-check run #48581098982 completed successfully. | **Partial evidence.** The proposal itself says it is not applied anywhere and requires owner approval. The DB regression suite exists as a disposable-copy test but was not executed in this pass; live migration state and authenticated browser acceptance remain unverified. |
+| 07 Appraisals | No dedicated appraisal cycle, review form, goals/competencies, manager feedback or appraisal history workflow was identified in the inspected source tree. | **Not verified.** |
+| 08 Payroll | No dedicated payroll calculation, payslip, deductions, payroll approval or payroll disbursement workflow was identified in the inspected source tree. Finance/payment controls do not constitute payroll. | **Not verified.** |
+| 09 Fleet Management | No dedicated vehicle register, assignment, maintenance, fuel, trip or fleet-cost workflow was identified in the inspected source tree. | **Not verified.** |
+| 54 Employees & Contracts | Staff profiles, positions, responsibilities, reporting relationships, invitation and member-history structures exist in the people foundation. This pass did not identify a contract repository, employment terms, contract lifecycle, renewal or signature workflow. | **Not verified as Employees & Contracts.** The employee directory/position foundation is not a complete contract-management app. |
+| 55 Attendance & Shifts | No clock-in/out, attendance exception, shift roster or working-hours workflow was identified in the inspected source tree. | **Not verified.** |
+| 56 Learning & Skills | No learning catalogue, onboarding course, skills matrix, competency assessment or training-progress workflow was identified in the inspected source tree. | **Not verified.** |
+
+### People and authority controls
+
+The position-authority assets include `tests/position-authority-ui.test.mjs` and `tests/db/position_authority_fix_test.sql`. The SQL suite is explicitly described as a private disposable-copy test with authenticated-role/RLS scenarios. The UI test is source-level inspection of the HQ code. Their presence demonstrates intentional control design; it does not prove that the suite was executed successfully against a disposable database or that the related SQL is currently deployed in production.
+
+### Time Off status correction
+
+The earlier first-pass row described PR #38 as draft/unmerged. That was stale: the current GitHub PR record confirms it was merged on 10 Dec 2026. The linked GitHub Actions run `48581098982` is completed with a successful conclusion. This does not change the app to accepted or released: the App 06 SQL remains explicitly marked as a proposed migration, and production application/live workflow acceptance were not established here.
+
+### Governance & HR group conclusion
+
+- **Partial evidence:** Apps 01 Owner / Founder, 04 Departments & Teams, and 06 Time Off.
+- **Not verified:** Apps 05 Recruitment, 07 Appraisals, 08 Payroll, 09 Fleet Management, 54 Employees & Contracts, 55 Attendance & Shifts and 56 Learning & Skills.
+- **Important distinction:** employee/position administration, staff invitation and onboarding are foundations; they do not substitute for candidate recruitment, employment contracts, attendance, payroll, appraisals or learning workflows.
+- **Safety boundary:** no production migration, staff record write, permission change, merge or deployment was performed during this audit pass.

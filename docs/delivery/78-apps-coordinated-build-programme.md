@@ -1,18 +1,18 @@
-# Lytmoz HQ — Coordinated 78-App Build Programme
+# Lytmoz HQ — Coordinated 79-App Build Programme
 
-**Programme scope:** 78 approved applications (53 original + 25 additions).
-**Source authority:** Issue #37, docs/delivery/78-app-delivery-ledger.md, and docs/enterprise-app-catalog-gap-analysis.md.
-**Execution branch:** delivery/78-apps-coordinated-build.
+**Programme scope:** 79 approved applications (53 original + 25 additions + App 79).
+**Source authority:** Issue #37, docs/delivery/79-app-delivery-ledger.md, and docs/enterprise-app-catalog-gap-analysis.md.
+**Execution branch:** delivery/79-apps-coordinated-build.
 **Baseline:** main at 77ef20d9ba5445b2bede7454824647b02c26ce51 (2026-12-14).
 **Phase:** A — inventory, foundations and app implementation. No production changes are authorised by this document.
 
 ## Catalogue reconciliation exception
 
-The approved catalogue remains 78 apps (53 original + 25 additions). A read of current `main/admin.html` found a separate planned launcher entry **App 79 — Partners & Franchises** under Sales, Marketing & Web. Its route list is empty, and the approved 78-app gap analysis does not include it. This programme does not silently add it to the 78. Owner confirmation is required before expanding scope; if confirmed, update the catalogue, counts and programme consistently. No evidence of an App 80 was found in the inspected launcher section.
+The approved catalogue remains 79 apps (53 original + 25 additions). A read of current `main/admin.html` found a separate planned launcher entry **App 79 — Partners & Franchises** under Sales, Marketing & Web. Its route list is empty, and the approved 79-app gap analysis does not include it. This programme does not silently add it to the 78. Owner confirmation is required before expanding scope; if confirmed, update the catalogue, counts and programme consistently. No evidence of an App 80 was found in the inspected launcher section.
 
 ## Owner's delivery order
 
-1. Inventory and build the full 78-app catalogue, preserving the original 53 and including all 25 additions.
+1. Inventory and build the full 79-app catalogue, preserving the original 53 and including all 25 additions plus App 79.
 2. Complete outstanding repairs only after the build gate.
 3. Integrate applications and shared enterprise services after build and repairs.
 4. Run one comprehensive cross-system audit and correction pass after integration.
@@ -51,6 +51,10 @@ Discuss & Channels owns internal conversation spaces; WhatsApp owns its channel 
 ### G — intelligence and system control (47–53, plus shared platform services)
 AI Studio owns specialist creative/provider integrations. Reports & Analytics owns governed reporting. Data Cleaning owns quality/normalisation operations. Databases owns data administration interfaces. Organization Settings owns business-wide configuration. Studio owns internal build/extension workspace. General Settings owns user-level/system preferences. Workflow Automation and Integration Registry remain governed platform capabilities, not a second credential vault.
 
+### App 79 — Partners & Franchises
+
+Owns the operational workflow for partner/franchise relationships, including marketer and distributor relationships. It must support scoped records, relationship status, onboarding handoffs and authorised coordination with CRM, Sales, Subscriptions, Invoicing and franchise workspace provisioning. The exact lifecycle, data ownership and permissions must be reconciled against existing CRM/Franchise capabilities before implementation; do not duplicate prospect, order, invoice or tenant records.
+
 ## Critical cross-app contracts to implement during app build
 
 1. Identity and scope: actor, role, organisation, business/tenant, client, staff membership and permissions are explicit.
@@ -88,8 +92,8 @@ Build in coordinated batches where code and schema ownership are independent; do
 1. Foundations: 01–05, 10, 18, 40, 43–46, 51, 53, 74–76.
 2. Core execution: 06–17, 19–23, 26, 29, 34–36, 48, 71.
 3. Operations expansion: 24–33, 37–39, 41–42, 47, 49–50, 52.
-4. Approved additions: 54–70, 72–73, 77–78.
-5. Verify every app against LAFOK and the 78-row ledger; document overlaps/blockers and preserve separate ownership.
+4. Approved additions: 54–70, 72–73, 77–79.
+5. Verify every app against LAFOK and the 79-row ledger; document overlaps/blockers and preserve separate ownership.
 
 This is a dependency guide, not a change to approved catalogue order or department ownership. Issue #37's phase gate remains authoritative.
 
@@ -116,7 +120,7 @@ For each app, record exact ID/name/department; source-of-truth responsibility; r
 
 ## Release gates
 
-- Gate A: all 78 inventoried and implemented or explicitly blocked with evidence.
+- Gate A: all 79 inventoried and implemented or explicitly blocked with evidence.
 - Gate B: outstanding repairs completed and verified.
 - Gate C: cross-app integration and end-to-end contracts tested.
 - Gate D: complete regression, permissions, data integrity, browser/mobile, accessibility, failure/recovery and performance audit.

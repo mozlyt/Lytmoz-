@@ -10,6 +10,18 @@ The repository and prior approved programme establish a 79-application target, b
 
 This register is a **first-pass source inventory**, not final acceptance. “Partial evidence” means identifiable application-specific code, a proposal, a workflow, or a foundation exists; it does not mean the app is production-ready. “Not verified” means this pass did not establish sufficient app-specific workflow and persistence evidence; it is not proof that no related code exists.
 
+## Current consolidated source-evidence tally (14 December 2026)
+
+After the Finance, Governance & HR, Supply Chain & Operations, Communication & Knowledge, Intelligence & System Control, and Sales/Marketing source passes, the 79 catalogue rows currently classify as:
+
+| Evidence status | Applications |
+|---|---:|
+| Partial evidence | 29 |
+| Not verified | 50 |
+| Accepted as complete | 0 |
+
+These are conservative repository-evidence classifications, not production readiness scores. “Not verified” does not mean no related code exists; it means the required app-specific workflow/persistence/authorization/test/acceptance evidence was not established. No app is promoted to accepted or released by this audit.
+
 ## Evidence rules
 
 - **Complete** requires real user workflows, persistence, server-side authorization, tests, responsive browser verification, and explicit acceptance.

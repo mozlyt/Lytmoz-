@@ -1,0 +1,57 @@
+# App 67 source-contract audit
+
+Read-only audit performed against the HQ project and the separate mózlyt business project. This document records what exists today; it does not authorise or apply schema changes.
+
+## Ownership and boundaries
+
+- HQ project: `rfcyjjtujrgzneokjfmd`. Its public schema contains Planning, Appointments, Calendar, invoices/payments and the business-connection registry. It does not currently contain first-class product catalogue, stock ledger, purchasing ledger, or sales ledger tables.
+- mózlyt business project: `ziaoopnwhmmrtnmeotia`. This is a separate project and must not be treated as the HQ database. It owns the mózlyt catalogue, seller offers, orders, franchise stock-order requests and related business operations.
+- App 67 must be business-scoped. A connected business can supply a projection, but App 67 must not copy source records into new shadow tables or assume every connected business uses mózlyt's schema.
+
+## Verified mózlyt source records
+
+| Concern | Existing source | What it supports | What it does not prove |
+|---|---|---|---|
+| Catalogue | `products` | Product identity, category, description, media, optional wholesale/suggested price fields | `products.wholesale_price` is null on all 675 current product rows; suggested price is present on only 2 |
+| Wholesale price | `product_wholesale` | Product-keyed wholesale prices; 89 rows currently have a price | Coverage is only 89 products; it is not a universal cost feed for the 675-product catalogue, and its freshness/landed-cost meaning needs a business rule |
+| Seller offer price | `seller_products` | Seller-specific selling price and active flag | This is a sale price, not a verified unit cost |
+| Supplier research | `product_drafts` | Supplier price, supplier currency, shipping/other cost, draft wholesale/suggested prices | Draft/research rows are not necessarily approved live product costs |
+| Customer sales | `orders` | Order status, paid flag, total, timestamps and line items stored as JSON | No separate normalised sales-line table or audited cost-of-goods snapshot was identified in this schema |
+| Franchise stock supply | `franchise_product_orders`, `franchise_product_order_items` | Requested quantities, unit prices, amount and pending/confirmed/rejected supply-order lifecycle | A supply order is not a stock-on-hand ledger; confirmed order quantity cannot safely be treated as available inventory |
+| Selected catalogue items | `franchise_selected_products` | Franchise-to-product selection and a quantity field | The meaning of `qty` as current sellable stock versus selection/planning quantity is not established |
+| Cash ledger | `admin_ledger()`, `seller_ledger()`, `franchise_ledger()` | Subscription receipts, stock-order payments, customer payments and seller/franchise/platform payout splits | These are cash movements/payouts, not a full accrual P&L, operating-expense ledger, or gross-margin ledger |
+| Service delivery | `bookings` | Service, date, status, amount/price and provider/franchise shares | Does not provide a complete labour-cost, direct-expense or overhead allocation ledger |
+
+## Existing Lytmoz bridge contract
+
+The mózlyt database already contains an HQ bridge guarded by `lytmoz_link` and `lytmoz_open(p_key)`.
+
+Read-only bridge functions verified:
+- `lytmoz_summary(p_key)`: operational counts only.
+- `lytmoz_orders(p_key, p_status)`: order rows, including customer contact/address fields; this is too broad for App 67 and must not be called just to calculate a forecast.
+- `lytmoz_stock_orders(p_key, p_status)`: stock-order summary (reference, amount, state, franchise, line count and pieces), not item-level stock-on-hand.
+- `lytmoz_order_row` includes customer-identifying fields. App 67 should receive a dedicated aggregate projection that omits those fields.
+
+Mutation functions exist for order-state and stock-order decisions. App 67 must not call them. Forecasting is read-only; any approved task, purchase request, or price change must be handed off to its owning app and require that app's normal authorisation.
+
+## App 67 integration gates
+
+1. **Business identity and connection:** use the HQ connected-business mapping and the existing per-business bridge. Do not put the mózlyt key or credentials in browser code, logs, or a client-side query.
+2. **Product cost:** require a business-approved, effective-dated unit-cost definition. It must state whether the amount includes supplier price, shipping, duties, local transport and other landed costs. Until then, show missing/unverified cost and withhold product quantity and margin recommendations.
+3. **Sales:** add a narrowly scoped, read-only sales aggregate/projection returning business-scoped product IDs, quantities, gross sales, currency, sale date and status; exclude customer PII. Define whether refunds, cancellations, unpaid orders and discounts are included.
+4. **Inventory:** do not use `franchise_selected_products.qty` or confirmed supply orders as on-hand stock until their semantics are confirmed. Require a stock ledger or an owner-approved stock snapshot with timestamp and location.
+5. **Purchasing:** treat pending/confirmed stock orders as commitments or inbound supply according to their actual state; do not auto-create or confirm an order from a forecast.
+6. **Finance:** current ledgers describe cash receipts and payout splits, not all operating expenses. App 67 must distinguish cash movement, revenue, contribution and net profit. Expenses entered manually must remain clearly labelled estimates until an authoritative Finance expense feed is available.
+7. **Planning:** proposals can be routed to Planning as draft workload only after explicit user approval. App 67 does not own staff availability or appointments.
+
+## Current implementation decision
+
+The present App 67 branch remains a safe foundation:
+- Owner-entered monthly expense assumptions and target profit are explicitly labelled.
+- Service cost estimates are local calculations, not saved accounting entries or published quotes.
+- Product-level sales quantities, purchase capital and price recommendations remain gated.
+- No production schema changes, purchasing actions, price writes, staff assignments or deployment are part of this audit.
+
+## Next engineering increment
+
+Build and test a business-scoped, PII-free read-only projection contract for App 67 after the mózlyt source semantics are confirmed. In parallel, establish the authoritative landed-cost and stock-on-hand rules. Only then connect product-level calculations. Keep each connected business's source contract separate and versioned.

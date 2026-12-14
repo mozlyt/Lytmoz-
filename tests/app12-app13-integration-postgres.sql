@@ -69,17 +69,17 @@ do $$ begin
  if (select count(*) from public.plan_commitments where appointment_id=current_setting('test.appointment_id')::bigint) <> 1 then
   raise exception 'organiser reservation missing';
  end if;
- if (select minutes from public.plan_commitments where appointment_id=:aid) <> 90 then
+ if (select minutes from public.plan_commitments where appointment_id=current_setting('test.appointment_id')::bigint) <> 90 then
   raise exception 'reservation duration is not 90 minutes';
  end if;
 end $$;
 
 -- Attendee changes add/remove their own reservation; the Calendar projection stays singular.
-insert into public.appointment_attendees values(:aid,'00000000-0000-0000-0000-000000000002');
+insert into public.appointment_attendees values(current_setting('test.appointment_id')::bigint,'00000000-0000-0000-0000-000000000002');
 do $$ begin
  if (select count(*) from public.plan_commitments where appointment_id=current_setting('test.appointment_id')::bigint) <> 2 then raise exception 'attendee reservation missing'; end if;
 end $$;
-delete from public.appointment_attendees where appointment_id=:aid and profile_id='00000000-0000-0000-0000-000000000002';
+delete from public.appointment_attendees where appointment_id=current_setting('test.appointment_id')::bigint and profile_id='00000000-0000-0000-0000-000000000002';
 do $$ begin
  if (select count(*) from public.plan_commitments where appointment_id=current_setting('test.appointment_id')::bigint) <> 1 then raise exception 'removed attendee reservation remains'; end if;
 end $$;
@@ -87,16 +87,16 @@ end $$;
 -- Reschedule/title updates refresh the projection rather than duplicating it.
 update public.appointments set title='Rescheduled review',starts_at='2026-12-15 11:00+00',ends_at='2026-12-15 12:00+00' where id=current_setting('test.appointment_id')::bigint;
 do $$ begin
- if (select count(*) from public.hq_calendar_events where source_appointment_id=:aid) <> 1 then raise exception 'reschedule duplicated Calendar projection'; end if;
- if (select title from public.hq_calendar_events where source_appointment_id=:aid) <> 'Rescheduled review' then raise exception 'Calendar title not refreshed'; end if;
+ if (select count(*) from public.hq_calendar_events where source_appointment_id=current_setting('test.appointment_id')::bigint) <> 1 then raise exception 'reschedule duplicated Calendar projection'; end if;
+ if (select title from public.hq_calendar_events where source_appointment_id=current_setting('test.appointment_id')::bigint) <> 'Rescheduled review' then raise exception 'Calendar title not refreshed'; end if;
  if (select minutes from public.plan_commitments where appointment_id=current_setting('test.appointment_id')::bigint) <> 60 then raise exception 'Planning duration not refreshed'; end if;
 end $$;
 
 -- Cancelled appointments release future capacity without deleting appointment history.
-update public.appointments set status='cancelled' where id=:aid;
+update public.appointments set status='cancelled' where id=current_setting('test.appointment_id')::bigint;
 do $$ begin
- if exists(select 1 from public.hq_calendar_events where source_appointment_id=:aid) then raise exception 'cancelled appointment still blocks Calendar'; end if;
- if exists(select 1 from public.plan_commitments where appointment_id=:aid) then raise exception 'cancelled appointment still blocks Planning'; end if;
+ if exists(select 1 from public.hq_calendar_events where source_appointment_id=current_setting('test.appointment_id')::bigint) then raise exception 'cancelled appointment still blocks Calendar'; end if;
+ if exists(select 1 from public.plan_commitments where appointment_id=current_setting('test.appointment_id')::bigint) then raise exception 'cancelled appointment still blocks Planning'; end if;
  if not exists(select 1 from public.appointments where id=current_setting('test.appointment_id')::bigint) then raise exception 'appointment history was deleted'; end if;
 end $$;
 

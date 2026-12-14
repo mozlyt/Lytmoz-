@@ -5,6 +5,17 @@
 **Last updated:** 14 December 2026 (repository status reconciliation).  
 **Source of truth:** [Master Delivery Programme, Issue #37](https://github.com/mozlyt/Lytmoz-/issues/37) and [approved catalogue/gap analysis](../enterprise-app-catalog-gap-analysis.md).
 
+## Catalogue reconciliation exception — App 79
+
+The approved catalogue/gap analysis defines 78 applications (53 original + 25 additions). However, the current `main` branch's HQ launcher contains an additional entry:
+
+- **App 79 — Partners & Franchises**, in Sales, Marketing & Web, with the description “Franchises, marketers & distributors”.
+- Evidence: `admin.html` in the current `main` branch contains `[79, 'Partners & Franchises', 'biz', [], ...]`; the surrounding source comment says this entry was added on 11 December 2026.
+- Its route list is empty, so the launcher marks it as planned; this is not evidence of an implemented workflow.
+- The approved 78-app catalogue does not include App 79.
+
+**Decision required:** preserve the approved 78-app scope unless the owner explicitly confirms App 79 as an approved 79th application. Do not silently renumber, delete, merge or count it as one of the 25 additions. If approved, update the catalogue, department count, delivery ledger, dependencies and programme title together. This explains the apparent 79-app count without assuming an 80th application.
+
 ## Counting rules
 
 - A launcher tile, menu entry, static screen, mock-data view, specification or successful compile does **not** count as a built application.

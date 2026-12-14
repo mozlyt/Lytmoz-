@@ -93,14 +93,14 @@ end $$;
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
-do $
+do $body$
 declare affected integer;
 begin
   update public.hq_calendar_events set title = 'creator edit'
     where id = '10000000-0000-0000-0000-000000000001';
   get diagnostics affected = row_count;
   if affected <> 1 then raise exception 'Creator should be able to update their own event'; end if;
-end $;
+end $body$;
 
 -- After membership removal, A can no longer update/delete that event.
 reset role;

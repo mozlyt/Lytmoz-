@@ -3,13 +3,13 @@
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;
-  var root = function () { return document.getElementById('leads'); };
+  var root = function () { return document.getElementById(M.target || 'leads'); };
   var stages = [
     ['new_prospect','New prospect'],['contacted','Contacted'],['engaged','Engaged'],
     ['qualified','Qualified'],['proposal_requested','Proposal requested'],
     ['proposal_sent','Proposal sent'],['won','Won'],['lost','Lost'],['nurture','Nurture']
   ];
-  var M = { rows: [], q: '', stage: 'all', due: 'all', open: null, notes: [], busy: false, err: null, user: null, loaded: false };
+  var M = { rows: [], q: '', stage: 'all', due: 'all', open: null, notes: [], busy: false, err: null, user: null, loaded: false, target: 'leads' };
   function rpc(name, args) { return sb.rpc(name, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
   function msg(t, kind) { var e = document.getElementById('crm-msg'); if (e) { LZ.setMsg(e, t, kind); e.hidden = !t; } }
   function friendly(e) {
@@ -93,7 +93,7 @@
       '<p id="crm-msg" class="msg" role="status" hidden></p><div class="crm-list">'+(list.length?list.map(card).join(''):'<div class="crm-empty">No leads match this view. Try another stage or search.</div>')+'</div></div>';
   }
   function refresh() { return load().then(function(){ M.open=null; M.notes=[]; render(); }); }
-  function open() { var b=root(); if(!b)return; if(!M.loaded)b.innerHTML='<p class="muted">Loading CRM…</p>'; return load().then(render); }
+  function open(target) { if(target) M.target=target; var b=root(); if(!b)return; if(!M.loaded)b.innerHTML='<p class="muted">Loading CRM…</p>'; return load().then(render); }
   function notes(id) { return rpc('crm_lead_notes',{lead_id_:id}).then(function(n){M.notes=n||[];render();},function(e){msg(friendly(e),'err');}); }
   function update(id, form) {
     if(M.busy)return; M.busy=true;

@@ -52,14 +52,14 @@ grant execute on all functions in schema pg_temp to authenticated, anon, service
 -- OWNER: owner can list existing consultation leads; intake data is preserved.
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
 select pg_temp.assert_value('ACCESS','owner can see CRM intake','select count(*)::text from public.crm_leads_list(null,null,null) where name=''CRM Test Prospect''','1');
-select pg_temp.assert_value('BACKFILL','new consultation gets CRM stage','select stage from public.crm_lead_details where lead_id=(select id from public.leads where name=''CRM Test Prospect'' limit 1)','new_prospect');
+select pg_temp.assert_value('BACKFILL','new consultation gets CRM stage','select stage from public.crm_leads_list(null,null,null) where name=''CRM Test Prospect''','new_prospect');
 
 -- STAFF: explicit CRM permission allows pipeline work and activity history.
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1');
 select pg_temp.record('ACCESS','permitted manager can update a qualified lead',
  $q$select public.crm_lead_update((select id from public.leads where name='CRM Test Prospect' limit 1),'qualified',auth.uid(),'referral','Prepare discovery call',now()+interval '1 day','Decision maker identified; budget and timing fit',null)$q$,true);
 select pg_temp.assert_value('PIPELINE','stage and assignee saved',
- $q$select stage||'|'||(assigned_to=auth.uid())::text from public.crm_lead_details where lead_id=(select id from public.leads where name='CRM Test Prospect' limit 1)$q$,'qualified|true');
+ $q$select stage||'|'||(assigned_to=auth.uid())::text from public.crm_leads_list(null,null,null) where name='CRM Test Prospect'$q$,'qualified|true');
 select pg_temp.record('VALIDATION','lost stage without a reason is rejected',
  $q$select public.crm_lead_update((select id from public.leads where name='CRM Test Prospect' limit 1),'lost',auth.uid(),'referral',null,null,null,null)$q$,false);
 select pg_temp.record('ACTIVITY','manager can add a note',

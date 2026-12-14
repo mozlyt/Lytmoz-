@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendar browser acceptance test</title>
+<style>body{font:14px system-ui;margin:0;padding:12px}#results{white-space:pre-wrap}</style>
+</head>
+<body>
+<div id="calendar"></div>
+<pre id="results">BROWSER_TESTS_RUNNING</pre>
+<script src="../apps/calendar/calendar-app.js"></script>
+<script>
+(function () {
+  const rows = [];
+  let nextId = 1;
+  function query() {
+    let mode = 'select', payload = null, filters = {};
+    function matches(row) { return Object.keys(filters).every(k => String(row[k]) === String(filters[k])); }
+    function execute(single) {
+      if (mode === 'select') {
+        const data = rows.filter(matches);
+        return { data: single ? (data[0] || null) : data, error: null };
+      }
+      if (mode === 'insert') {
+        const row = { ...payload, id: String(nextId++) };
+        rows.push(row);
+        return { data: single ? row : [row], error: null };
+      }
+      if (mode === 'update') {
+        const row = rows.find(matches);
+        if (!row) return { data: null, error: { message: 'No matching event' } };
+        Object.assign(row, payload);
+        return { data: single ? row : [row], error: null };
+      }
+      if (mode === 'delete') {
+        const before = rows.length;
+        for (let i = rows.length - 1; i >= 0; i--) if (matches(rows[i])) rows.splice(i, 1);
+        return { data: null, error: null, count: before - rows.length };
+      }
+      return { data: null, error: null };
+    }
+    const chain = {
+      select() { return this; },
+      eq(k, v) { filters[k] = v; return this; },
+      gte() { return this; },
+      lt() { return this; },
+      order() { return this; },
+      insert(v) { mode = 'insert'; payload = v; return this; },
+      update(v) { mode = 'update'; payload = v; return this; },
+      delete() { mode = 'delete'; return this; },
+      single() { return Promise.resolve(execute(true)); },
+      then(resolve, reject) { return Promise.resolve(execute(false)).then(resolve, reject); }
+    };
+    return chain;
+  }
+  const supabase = { from: () => query() };
+  window.confirm = () => true;
+  const root = document.getElementById('calendar');
+  window.LZCalendar.mount(root, { supabase, organizationId: 10, userId: 'user-a' });
+
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  async function until(fn, label) {
+    for (let i = 0; i < 100; i++) { if (fn()) return; await wait(25); }
+    throw new Error('Timed out: ' + label);
+  }
+  async function run() {
+    await until(() => root.querySelector('[data-status]')?.textContent === '0 events loaded', 'initial load');
+    root.querySelector('[data-action="new"]').click();
+    const form = root.querySelector('[data-event-form]');
+    const day = new Date();
+    const date = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    form.elements.title.value = 'Browser acceptance meeting';
+    form.elements.starts_at.value = date(day) + 'T09:00';
+    form.elements.ends_at.value = date(day) + 'T10:00';
+    form.requestSubmit();
+    await until(() => rows.length === 1 && root.querySelector('[data-status]')?.textContent === '1 events loaded', 'create event');
+    if (!root.querySelector('[data-edit]')) throw new Error('Created event was not rendered');
+
+    root.querySelector('[data-edit]').click();
+    form.elements.title.value = 'Updated browser meeting';
+    form.requestSubmit();
+    await until(() => rows[0].title === 'Updated browser meeting' && root.querySelector('[data-status]')?.textContent === '1 events loaded', 'edit event');
+
+    root.querySelector('[data-edit]').click();
+    root.querySelector('[data-action="delete"]').click();
+    await until(() => rows.length === 0 && root.querySelector('[data-status]')?.textContent === '0 events loaded', 'delete event');
+
+    root.querySelector('[data-action="new"]').click();
+    form.elements.title.value = 'Invalid range';
+    form.elements.starts_at.value = date(day) + 'T11:00';
+    form.elements.ends_at.value = date(day) + 'T10:00';
+    form.requestSubmit();
+    if (!root.querySelector('[data-error]').textContent.includes('after')) throw new Error('Invalid date range was not rejected');
+    root.querySelector('dialog').close();
+
+    root.querySelector('[data-view="week"]').click();
+    if (!root.querySelector('[data-view="week"]').classList.contains('active')) throw new Error('Week view did not activate');
+    root.querySelector('[data-view="agenda"]').click();
+    if (!root.querySelector('[data-view="agenda"]').classList.contains('active')) throw new Error('Agenda view did not activate');
+    root.querySelector('[data-view="month"]').click();
+    if (!root.querySelector('[data-view="month"]').classList.contains('active')) throw new Error('Month view did not activate');
+
+    const columns = getComputedStyle(root.querySelector('.lzcal-layout')).gridTemplateColumns.split(' ').length;
+    if (window.innerWidth <= 760 && columns !== 1) throw new Error('Mobile layout is not a single column: ' + columns);
+    document.getElementById('results').textContent = 'BROWSER_TESTS_PASSED: create, edit, delete, invalid date, month/week/agenda and mobile layout';
+  }
+  run().catch(error => { document.getElementById('results').textContent = 'BROWSER_TESTS_FAILED: ' + error.stack; });
+})();
+</script>
+</body>
+</html>

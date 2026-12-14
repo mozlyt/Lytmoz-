@@ -31,9 +31,9 @@ using (
   exists (
     select 1 from public.organization_members m
     where m.organization_id = hq_calendar_events.organization_id
-      and m.profile_id = (select (select auth.uid()))
+      and m.profile_id = (select auth.uid())
   )
-  and (visibility = 'organisation' or created_by = (select (select auth.uid())))
+  and (visibility = 'organisation' or created_by = (select auth.uid()))
 );
 
 -- Any current organisation member may create an event as themselves.

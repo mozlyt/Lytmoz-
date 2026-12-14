@@ -110,3 +110,35 @@ No production database, Vault secret, bridge deployment, business registry, sale
 ### Verification update
 
 The source RPC definition was compiled against the live MOZLYT schema inside a transaction that was explicitly rolled back. PostgreSQL accepted the function signature and body. This verifies SQL syntax and referenced source objects only; it does not install the function or exercise a real paid order. The HQ descriptor SQL has not been applied. GitHub returned no Actions workflow runs for the latest PR commit, so the Node test suite remains unverified in CI.
+
+
+## Public-site intake and franchise-workflow clarification (2026-12-14)
+
+The owner clarified the operating model: the public websites are acquisition and transaction entry points, while HQ is the shared work-coordination environment. A registered website/business should describe the operational parts it exposes; the Integration Registry maps those parts to job-based HQ apps, and the Work Router presents and assigns the resulting work. Do not create one monolithic business panel or duplicate each website's operational system inside HQ apps.
+
+### What the current code and live registry establish
+
+- App 73 (Integration Registry & Oversight) is the business-level connection and routing layer. It accepts a business description, records its parts, and routes each part to an HQ app kind.
+- The shared Work Router reads the accepted parts and sends each app only the work belonging to its app number. It uses the existing `biz-bridge` and database permission functions.
+- App 22 (Website Builder) separately supports creating a new client website or connecting an existing client-owned site. For an existing site, it verifies ownership and inspects the site's technology, pages, blog and shop integrations; it does not silently take over or modify the site.
+- The live HQ registry currently contains one enabled business record, `mozlyt` / `MOZLYT`, with three parts: `orders` (Customer orders), `stock_orders` (Franchise stock orders), and `support` (Customer chats). This read-only check does not establish that two public websites are separately registered as distinct sources.
+- The HQ registry record is business/API-oriented (door URL and accepted business description), while App 22 stores website connections. Do not assume that connecting a website in App 22 automatically creates a business-registry entry or routes its events; verify that handoff before claiming it is live.
+
+### Keep the two commerce streams separate
+
+The mózlyt source schema distinguishes:
+- `orders`: customer-facing orders from the public commerce flow. This is the candidate source for customer sales reporting, subject to paid/completed-state, currency, discount, refund and delivery-fee rules.
+- `franchise_product_orders` and `franchise_product_order_items`: franchise product supply requests, with separate order state, confirmed timestamp, amount and item quantities/prices. These are procurement / replenishment commitments, not automatically retail sales.
+- `franchise_stock`: a franchise/product quantity record. Its operational meaning and reconciliation with stock movements still need verification before treating it as authoritative stock-on-hand.
+
+A read-only status count found one cancelled, unpaid customer order and two franchise product supply orders (one confirmed, one rejected). There is no paid customer-order sample in the current source data. The existence of a confirmed franchise supply order must not be counted as a customer sale or as stock physically received.
+
+### App 67 consequence
+
+App 67 must keep its reporting inputs source-aware:
+1. Customer sales reporting reads customer orders only, through a PII-free aggregate.
+2. Franchise procurement / inbound commitments read franchise product supply orders separately, with their own state policy.
+3. Inventory availability reads a verified stock ledger or reconciled snapshot, not the supply-order queue.
+4. The two public-site acquisition channels may both create client, project, service, support, employee or commerce work; their parts must be routed to the owning HQ apps through accepted registry descriptions. App 67 must not become the intake system for all that work.
+
+No production registry, website connection, source record, database schema, bridge, secret or deployment was changed during this clarification.

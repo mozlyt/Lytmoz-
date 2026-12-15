@@ -71,13 +71,14 @@
       ? '<form id="ec-register-shop" class="card stack" style="gap:8px"><strong>Register an independent shop</strong><small class="muted">This is separate from Website Builder. You can use the same domain for a website and a shop.</small>' +
         '<label>Shop name<input name="name" maxlength="120" required placeholder="e.g. Ama Fashion"></label><label>Shop link name<input name="slug" maxlength="40" required placeholder="ama-fashion"></label>' +
         '<label>Shop domain<input name="domain" maxlength="253" required placeholder="shop.example.com" autocapitalize="off"><small class="muted">Enter the domain only, without a path.</small></label>' +
-        '<label>Catalogue type<select name="catalog_provider"><option value="manual">Manage listings in HQ</option><option value="shopify">Shopify public catalogue</option><option value="woocommerce">WooCommerce public catalogue</option></select></label>' +
+        '<label>Catalogue type<select name="catalog_provider"><option value="shopify">Shopify public catalogue</option><option value="woocommerce">WooCommerce public catalogue</option></select></label>' +
         '<small class="muted">The shop starts pending. Domain ownership must be verified before automatic catalogue sync or publication.</small><p id="ec-register-shop-msg" class="msg" hidden></p>' +
         '<div class="row" style="gap:8px"><button class="btn small" type="submit">Register shop</button><button class="btn small ghost" type="button" data-ec-form="">Cancel</button></div></form>'
       : '<button type="button" class="btn small" data-ec-form="new-shop">Register a shop</button>';
     var shopRows = (S.shops || []).map(function (s) {
       var status = s.status === 'verified' ? pill('Verified', 'green') : pill(s.status === 'pending_verification' ? 'Awaiting verification' : s.status, 'amber');
-      return '<div class="row between" style="gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)"><span><strong>' + esc(s.name) + '</strong><br><small class="muted">' + esc(s.domain) + ' · ' + esc(s.catalog_provider) + '</small></span>' + status + '</div>';
+      return '<div class="stack" style="gap:5px;padding:8px 0;border-bottom:1px solid var(--line)"><div class="row between" style="gap:8px;flex-wrap:wrap"><span><strong>' + esc(s.name) + '</strong><br><small class="muted">' + esc(s.domain) + ' · ' + esc(s.catalog_provider) + '</small></span>' + status + '</div>' +
+        (s.status === 'pending_verification' ? '<small class="muted">Add this DNS TXT record to prove domain ownership:</small><small><strong>Name:</strong> <code>' + esc(s.dns_name || '') + '</code></small><small><strong>Value:</strong> <code>' + esc(s.dns_value || '') + '</code></small><div><button type="button" class="btn small ghost" data-ec-verify="' + s.id + '">Check domain verification</button></div>' : '') + '</div>';
     }).join('');
     var shopPanel = (S.who && S.who.marketplaces) ? '<section class="card stack" style="gap:8px"><div class="row between" style="gap:8px;flex-wrap:wrap"><strong>Registered shops</strong>' + shopForm + '</div>' +
       (S.shopErr ? '<small class="msg err">' + esc(S.shopErr) + '</small>' : '') + (shopRows || '<small class="muted">No independent shops registered yet.</small>') + '</section>' : '';
@@ -233,6 +234,12 @@
   function order(ids, id, dir) { var a = ids.slice(), i = a.indexOf(id), j = i + dir; if (i < 0 || j < 0 || j >= a.length) return null; a[i] = a[j]; a[j] = id; return a; }
   document.addEventListener('click', function (e) {
     var t = e.target; if (!t.closest || !t.closest('#ec-root')) return; var x;
+    if ((x = t.closest('[data-ec-verify]'))) {
+      x.disabled = true; x.textContent = 'Checking DNS…';
+      return void act(callFn('commerce-shop-verify', { shop_id: +x.dataset.ecVerify })).then(function (r) {
+        return go().then(function () { msg(r.verified ? 'Domain verified. This shop can now be added as a catalogue source.' : (r.error || 'DNS record not found yet.'), r.verified ? 'ok' : 'err'); });
+      }).catch(function (er) { go().then(function () { msg(friendly(er), 'err'); }); });
+    }
     if ((x = t.closest('[data-ec-retry]'))) return void go();
     if ((x = t.closest('[data-ec-open]'))) return void open(+x.dataset.ecOpen);
     if ((x = t.closest('[data-ec-back]'))) return void open(null);

@@ -173,6 +173,7 @@
 <section data-panel="budget" class="stack" hidden><div id="budget-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="fixedassets" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Fixed Assets</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Asset register, depreciation estimates and asset status history.</p></div></div><div id="fa-root" class="stack" style="gap:14px"><p class="muted">Loading fixed assets…</p></div></section>
 <section data-panel="meetings" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Meetings &amp; Video</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Meeting schedules, attendees, minutes, decisions and follow-up actions.</p></div></div><div id="mv-root" class="stack" style="gap:14px"><p class="muted">Loading meetings…</p></div></section>
+<section data-panel="workflowautomation" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-flow"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Workflow Automation</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Design operational rules, map event-to-action routing and safely test workflows.</p></div></div><div id="wa-root" class="stack" style="gap:14px"><p class="muted">Loading workflow rules…</p></div></section>
 <section data-panel="notifications" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Notifications Center</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Your in-app alerts, important updates and internal announcements.</p></div></div><div id="nc-root" class="stack" style="gap:14px"><p class="muted">Loading notifications…</p></div></section>
 <section data-panel="ap" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-cal-check"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Appointments</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Client meetings: who, when, where, and how they went.</p></div></div><div id="ap-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="fs" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Field Service</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Work at clients' sites: who goes, when, what was done and signed off.</p></div></div><div id="fs-root" class="stack" style="gap:14px"></div></section>
@@ -411,6 +412,7 @@
 <script src="assets/fixed-assets-app.js?v=1"></script>
 <script src="assets/meetings-video-app.js?v=1"></script>
 <script src="assets/notifications-center-app.js?v=1"></script>
+<script src="assets/workflow-automation-app.js?v=1"></script>
 <script src="assets/appointments-app.js?v=2"></script>
 <script src="apps/calendar/calendar-app.js?v=2"></script>
 <script src="assets/fieldservice-app.js?v=2"></script>
@@ -1529,6 +1531,7 @@ if (hasPerm('socialmedia.view') || hasPerm('socialmedia.manage')) html = '<butto
     if (hasPerm('fixedassets.view') || hasPerm('fixedassets.manage') || hasPerm('fixedassets.dispose')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="fixedassets">' + IC('box') + '<span>Fixed Assets</span></button>' + html;
     if (hasPerm('meetings.view') || hasPerm('meetings.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="meetings">' + IC('calendar') + '<span>Meetings &amp; Video</span></button>' + html;
     if (hasPerm('notifications.view') || hasPerm('notifications.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="notifications">' + IC('bell') + '<span>Notifications Center</span></button>' + html;
+    if (hasPerm('workflowautomation.view') || hasPerm('workflowautomation.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="workflowautomation">' + IC('flow') + '<span>Workflow Automation</span></button>' + html;
     if (hasPerm('loyalty.view') || hasPerm('loyalty.manage') || hasPerm('loyalty.redeem')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="loyalty">' + IC('tag') + '<span>Loyalty &amp; Gift Cards</span></button>' + html;
     if (hasPerm('surveys.view') || hasPerm('surveys.respond') || hasPerm('surveys.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="surveys">' + IC('star') + '<span>Surveys &amp; Feedback</span></button>' + html;
     if (hasPerm('events.view') || hasPerm('events.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="events">' + IC('calendar') + '<span>Events</span></button>' + html;
@@ -3016,6 +3019,7 @@ if (tab === 'socialmedia' && window.LZSocialMedia) LZSocialMedia.open(sub);
     if (tab === 'fixedassets' && window.LZFixedAssets) LZFixedAssets.open(sub);
     if (tab === 'meetings' && window.LZMeetings) LZMeetings.open(sub);
     if (tab === 'notifications' && window.LZNotifications) LZNotifications.open(sub);
+    if (tab === 'workflowautomation' && window.LZWorkflowAutomation) LZWorkflowAutomation.open(sub);
     if (tab === 'loyalty' && window.LZLoyalty) LZLoyalty.open(sub);
     if (tab === 'surveys' && window.LZSurveys) LZSurveys.open(sub);
     if (tab === 'events' && window.LZEvents) LZEvents.open(sub);

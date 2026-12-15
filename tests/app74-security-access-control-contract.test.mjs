@@ -36,7 +36,7 @@ test("administrator removal requires a reason and is handled by the database", a
   const js = await read("../assets/governance.js");
   const sql = await read("../supabase/proposals/governance-engine.sql");
   assert.match(js, /gov_revoke_admin/);
-  assert.match(js, /Reason', type: 'textarea', required: true/);
+  assert.match(js, /label: 'Reason', type: 'textarea', required: true/);
   assert.match(sql, /create or replace function public\.gov_revoke_admin/);
   assert.match(sql, /perform public\.gov_log\('admin_role\.revoke'/);
 });

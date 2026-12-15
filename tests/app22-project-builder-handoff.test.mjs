@@ -32,3 +32,11 @@ test("Builder delivery contract distinguishes current prototype publishing from 
   assert.match(doc, /same domain/);
   assert.match(doc, /Website Builder \(App 22 creation workflow\)/);
 });
+
+test("Connected-site scanner validates every redirect before following it", async () => {
+  const scan = await read("../supabase/functions/platform-connect/scan.ts");
+  assert.match(scan, /redirect:\s*"manual"/);
+  assert.match(scan, /next\.origin\s*!==\s*start\.origin/);
+  assert.match(scan, /Too many website redirects/);
+  assert.doesNotMatch(scan, /redirect:\s*"follow"/);
+});

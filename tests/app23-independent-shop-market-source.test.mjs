@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const sql = readFileSync(new URL('../supabase/proposals/app23-independent-shop-market-source.sql', import.meta.url), 'utf8');
+const verifySql = readFileSync(new URL('../supabase/proposals/app23-independent-shop-verification.sql', import.meta.url), 'utf8');
+const ui = readFileSync(new URL('../assets/ecommerce-app.js', import.meta.url), 'utf8');
+const edge = readFileSync(new URL('../supabase/functions/commerce-shop-verify/index.ts', import.meta.url), 'utf8');
+
+test('verified independent shops can become catalogue sources without Website Builder records', () => {
+  assert.match(sql, /commerce_shop_id bigint/);
+  assert.match(sql, /kind in \('shop', 'registered_shop', 'connected', 'manual'\)/);
+  assert.match(sql, /cs\.status <> 'verified'/);
+  assert.match(sql, /'site', 'https:\/\/' \|\| cs\.domain/);
+  assert.match(sql, /registered_shops/);
+});
+
+test('market sync reuses the existing public Shopify and WooCommerce reader', () => {
+  assert.match(sql, /'kind', 'shop', 'type', cs\.catalog_provider/);
+  assert.match(sql, /'site', 'https:\/\/' \|\| cs\.domain/);
+  assert.match(ui, /kind: 'registered_shop'/);
+});
+
+test('the interface registers shops independently and shows DNS proof instructions', () => {
+  assert.match(ui, /ec_shop_register/);
+  assert.match(ui, /This is separate from Website Builder/);
+  assert.match(ui, /dns_name/);
+  assert.match(ui, /data-ec-verify/);
+});
+
+test('domain verification checks a fixed DNS-over-HTTPS resolver for the exact TXT value', () => {
+  assert.match(verifySql, /_lytmoz-shop-verification\./);
+  assert.match(verifySql, /grant execute on function public\.ec_shop_mark_verified\(bigint, uuid\) to service_role/);
+  assert.match(edge, /https:\/\/cloudflare-dns\.com\/dns-query/);
+  assert.match(edge, /Number\(answer\.type\) === 16/);
+  assert.match(edge, /ec_shop_mark_verified/);
+  assert.doesNotMatch(edge, /fetch\(.*challenge\.domain/);
+});
+
+test('the public client cannot directly mark a shop verified', () => {
+  assert.match(verifySql, /revoke all on function public\.ec_shop_verification_info\(bigint\), public\.ec_shop_mark_verified\(bigint, uuid\), public\.ec_shop_list\(\) from public, anon, authenticated/);
+  assert.match(verifySql, /grant execute on function public\.ec_shop_verification_info\(bigint\), public\.ec_shop_list\(\) to authenticated/);
+});

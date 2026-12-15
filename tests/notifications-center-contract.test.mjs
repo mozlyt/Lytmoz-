@@ -37,7 +37,7 @@ test('read and archive actions are restricted to the signed-in recipient',()=>{
 });
 
 test('notification validation constrains content, category, priority and source metadata',()=>{
- for(const v of ['announcement','operations','system','security','normal','high','urgent','char_length(trim(coalesce(title_')]) assert.ok(sql.includes(v));
+ for(const v of ['announcement','operations','system','security','normal','high','urgent','char_length(trim(coalesce(title_']) assert.ok(sql.includes(v));
 });
 
 test('UI supports inbox filters, read/archive actions and manager announcements without external-delivery claims',()=>{

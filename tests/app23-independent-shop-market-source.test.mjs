@@ -18,6 +18,13 @@ test('verified independent shops can become catalogue sources without Website Bu
   assert.match(sql, /registered_shops/);
 });
 
+test('registered shops are scoped to the marketplace client and organization', () => {
+  assert.match(sql, /cs\.client_id is distinct from p\.client_id/);
+  assert.match(sql, /cs\.organization_id is distinct from p\.organization_id/);
+  assert.match(sql, /cs\.client_id is not distinct from p\.client_id/);
+  assert.match(sql, /cs\.organization_id is not distinct from p\.organization_id/);
+});
+
 test('market sync reuses the existing public Shopify and WooCommerce reader', () => {
   assert.match(sql, /'kind', 'shop', 'type', cs\.catalog_provider/);
   assert.match(sql, /'site', 'https:\/\/' \|\| cs\.domain/);

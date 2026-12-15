@@ -1,7 +1,7 @@
 // App 64 — Product Lifecycle Management: product revisions, BOMs and engineering changes.
 (function(){
  if(!window.LZ)return;
- var LZ=window.LZ,sb=LZ.sb,esc=LZ.esc,UI=LZ.ui.for('Product Lifecycle (PLM)','blocks');
+ var LZ=window.LZ,sb=LZ.sb,esc=LZ.esc,UI=LZ.ui.for('Product Lifecycle (PLM)', 'blocks');
  var S={data:null,error:null,tab:'products',reviewId:null};
  function rpc(fn,args){return sb.rpc(fn,args||{}).then(function(r){if(r.error)throw r.error;return r.data;});}
  function friendly(e){var m=e&&e.message||'Something went wrong.';if(/schema cache|PGRST202|Could not find the function/i.test(m))return 'Product Lifecycle needs its database migration before it can be used.';if(/42501|permission/i.test(m))return 'Your account does not have permission to perform that action.';return m;}

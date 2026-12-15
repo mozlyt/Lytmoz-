@@ -31,6 +31,10 @@ test('SLA targets, coverage and renewal constraints are enforced',()=>{
  assert.match(sql,/ends_on>=starts_on/);
  assert.match(sql,/renewal_date>=starts_on/);
 });
+test('migration validates ISO currency codes and has no trailing SQL',()=>{
+ assert.match(sql,/!~ '\^\[A-Z\]\{3\}\$' or/);
+ assert.ok(sql.trimEnd().endsWith('commit;'));
+});
 test('contract event history is append-only and tables are not directly exposed',()=>{
  assert.match(sql,/service_contract_events_no_edit/);
  assert.match(sql,/before update or delete on public\.service_contract_events/);

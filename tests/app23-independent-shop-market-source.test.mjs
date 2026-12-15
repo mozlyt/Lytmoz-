@@ -12,6 +12,8 @@ test('verified independent shops can become catalogue sources without Website Bu
   assert.match(sql, /commerce_shop_id bigint/);
   assert.match(sql, /kind in \('shop', 'registered_shop', 'connected', 'manual'\)/);
   assert.match(sql, /cs\.status <> 'verified'/);
+  assert.match(sql, /cs\.client_id <> p\.client_id/);
+  assert.match(sql, /cs\.organization_id <> p\.organization_id/);
   assert.match(sql, /'site', 'https:\/\/' \|\| cs\.domain/);
   assert.match(sql, /registered_shops/);
 });

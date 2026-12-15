@@ -1488,6 +1488,7 @@
       return '<button type="button" class="nav-i ws-b" role="tab" aria-selected="' + (ws.tab === 'b:' + b) + '" data-tab="ws" data-ws-tab="b:' + b + '">' + IC(BLOCKS[b][0]) + '<span>' + BLOCKS[b][1] + '</span></button>';
     }).join('');
     if (hasPerm('employees.view') || hasPerm('employees.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="employees">' + IC('case') + '<span>Employees &amp; Contracts</span></button>' + html;
+    if (hasPerm('attendance.view') || hasPerm('attendance.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="attendance">' + IC('clock') + '<span>Attendance &amp; Shifts</span></button>' + html;
     if (hasPerm('work.assign') || hasPerm('work.review')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="' + (ws.tab === 'team') + '" data-tab="ws" data-ws-tab="team">' + IC('team') + '<span>Team Work</span><span class="nb" hidden></span></button>' + html;
     anchor.insertAdjacentHTML('afterend', html);
   }

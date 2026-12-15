@@ -53,8 +53,8 @@ test('the public client cannot directly mark a shop verified', () => {
 });
 
 test('global shop registry is owner-only and staff use the marketplace-scoped result', () => {
-  assert.match(verifySql, /if not public\\.is_admin\\(\\) then raise exception 'Use the marketplace-scoped shop list\\.'/);
-  assert.match(ui, /S\\.who && S\\.who\\.owner\\) tasks\\.push\\(rpc\\('ec_shop_list'/);
-  assert.match(ui, /var shopPanel = \\(S\\.who && S\\.who\\.owner\\)/);
-  assert.doesNotMatch(ui, /S\\.who && S\\.who\\.marketplaces\\) tasks\\.push\\(rpc\\('ec_shop_list'/);
+  assert.ok(verifySql.includes("if not public.is_admin() then raise exception 'Use the marketplace-scoped shop list.'"));
+  assert.ok(ui.includes("S.who && S.who.owner) tasks.push(rpc('ec_shop_list'"));
+  assert.ok(ui.includes("var shopPanel = (S.who && S.who.owner)"));
+  assert.ok(!ui.includes("S.who && S.who.marketplaces) tasks.push(rpc('ec_shop_list'"));
 });

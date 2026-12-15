@@ -21,7 +21,7 @@ create table public.commerce_shops (
   created_by uuid references public.profiles(id) on delete set null default auth.uid(),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check (verified_at is null or verified_at <= now())
+  check (status <> 'verified' or verified_at is not null)
 );
 -- Domain uniqueness is scoped to commerce shops only. It does not conflict with platforms.connected_url.
 create unique index commerce_shops_domain_key on public.commerce_shops (lower(domain)) where status <> 'archived';
@@ -30,7 +30,7 @@ create index commerce_shops_status_idx on public.commerce_shops (status, created
 
 create table public.commerce_shop_events (
   id bigint generated always as identity primary key,
-  shop_id bigint not null references public.commerce_shops(id) on delete cascade,
+  shop_id bigint not null references public.commerce_shops(id) on delete restrict,
   actor uuid references public.profiles(id) on delete set null default auth.uid(),
   kind text not null check (kind in ('registered', 'details_updated', 'verification_requested', 'verified', 'paused', 'resumed', 'archived')),
   detail jsonb not null default '{}'::jsonb,

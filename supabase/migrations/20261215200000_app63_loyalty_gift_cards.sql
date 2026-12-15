@@ -44,8 +44,9 @@ create table public.hq_gift_cards(
 create table public.hq_giftcard_ledger(
  id bigint generated always as identity primary key,
  card_id bigint not null references public.hq_gift_cards(id) on delete restrict,
- amount numeric(12,2) not null check(amount>0),
+ amount numeric(12,2) not null check(amount<>0),
  kind text not null check(kind in ('issue','redeem','adjustment')),
+ check((kind='redeem' and amount<0) or (kind in ('issue','adjustment') and amount>0)),
  reference text not null check(char_length(trim(reference)) between 2 and 160),
  actor uuid references public.profiles(id) on delete set null default auth.uid(),
  created_at timestamptz not null default now()

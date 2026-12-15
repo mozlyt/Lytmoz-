@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const sql = readFileSync(new URL('../supabase/proposals/app23-independent-shop-market-source.sql', import.meta.url), 'utf8');
+const registrySql = readFileSync(new URL('../supabase/proposals/app23-independent-shop-registry.sql', import.meta.url), 'utf8');
 const verifySql = readFileSync(new URL('../supabase/proposals/app23-independent-shop-verification.sql', import.meta.url), 'utf8');
 const ui = readFileSync(new URL('../assets/ecommerce-app.js', import.meta.url), 'utf8');
 const edge = readFileSync(new URL('../supabase/functions/commerce-shop-verify/index.ts', import.meta.url), 'utf8');

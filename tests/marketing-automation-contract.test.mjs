@@ -11,7 +11,7 @@ test('App 60 is registered in HQ with its own panel, script, route and permissio
 test('journeys validate supported triggers, statuses and bounded step actions',()=>{
  assert.match(sql,/trigger_type in \('manual','contact_subscribed','tag_added','campaign_ready'\)/);
  assert.match(sql,/status in \('draft','testing','active','paused','archived'\)/);
- assert.match(sql,/step->>'type' not in \('wait','add_tag','create_task','prepare_email'\)/);
+ assert.match(sql,/coalesce(step->>'type','') not in \('wait','add_tag','create_task','prepare_email'\)/);
  assert.match(sql,/jsonb_array_length\(steps_\) not between 1 and 20/);
 });
 test('simulation is explicitly non-executing and records immutable previews',()=>{

@@ -37,8 +37,9 @@
       var tasks = [S.view === 'detail'
         ? rpc('mk_get', { pid: S.id }).then(function (x) { S.data = x; })
         : rpc('pf_list', { kind_: 'marketplace', q_: S.q || null }).then(function (x) { S.list = x; })];
-      // Registered shops are returned by mk_get(pid), already scoped to this marketplace's
-      // exact client and organization. Never fetch a global shop list into a tenant view.
+      // Only the owner may see the global registry. Tenant managers receive their
+      // own registered shops from mk_get(pid), scoped to that marketplace.
+      if (S.who && S.who.owner) tasks.push(rpc('ec_shop_list').then(function (x) { S.shops = Array.isArray(x) ? x : []; }).catch(function (e) { S.shopErr = friendly(e); S.shops = []; }));
       return Promise.all(tasks);
     }).catch(function (e) { S.err = friendly(e); });
   }
@@ -81,7 +82,7 @@
       return '<div class="stack" style="gap:5px;padding:8px 0;border-bottom:1px solid var(--line)"><div class="row between" style="gap:8px;flex-wrap:wrap"><span><strong>' + esc(s.name) + '</strong><br><small class="muted">' + esc(s.domain) + ' · ' + esc(s.catalog_provider) + '</small></span>' + status + '</div>' +
         (s.status === 'pending_verification' ? '<small class="muted">Add this DNS TXT record to prove domain ownership:</small><small><strong>Name:</strong> <code>' + esc(s.dns_name || '') + '</code></small><small><strong>Value:</strong> <code>' + esc(s.dns_value || '') + '</code></small><div><button type="button" class="btn small ghost" data-ec-verify="' + s.id + '">Check domain verification</button></div>' : '') + '</div>';
     }).join('');
-    var shopPanel = (S.who && S.who.marketplaces) ? '<section class="card stack" style="gap:8px"><div class="row between" style="gap:8px;flex-wrap:wrap"><strong>Registered shops</strong>' + shopForm + '</div>' +
+    var shopPanel = (S.who && S.who.owner) ? '<section class="card stack" style="gap:8px"><div class="row between" style="gap:8px;flex-wrap:wrap"><strong>Registered shops</strong>' + shopForm + '</div>' +
       (S.shopErr ? '<small class="msg err">' + esc(S.shopErr) + '</small>' : '') + (shopRows || '<small class="muted">No independent shops registered yet.</small>') + '</section>' : '';
     var rows = (S.list || []).length ? (S.list || []).map(function (p) {
       return '<button type="button" class="card" data-ec-open="' + p.id + '" style="text-align:left;color:var(--text);font:inherit;width:100%;display:flex;flex-direction:column;gap:4px;cursor:pointer;padding:12px 14px">' +

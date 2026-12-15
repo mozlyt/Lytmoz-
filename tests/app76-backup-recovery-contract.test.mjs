@@ -16,7 +16,7 @@ test('App 76 archives database and Supabase Storage for both projects', async ()
   assert.match(run, /aws s3 sync/);
   assert.match(run, /head-object/);
   assert.match(archive, /object\\/list-v2\\//);
-  assert.match(archive, /object\\/list-v2\\//);
+  assert.match(archive, /object_count/);
 });
 
 test('Storage archive walks nested folders and records integrity metadata', async () => {

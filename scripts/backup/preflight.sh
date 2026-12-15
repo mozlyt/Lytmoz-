@@ -7,7 +7,7 @@ set -euo pipefail
 : "${WORK:?Set WORK to an initialized throwaway Supabase project folder}"
 : "${OUT:?Set OUT to the backup output folder}"
 : "${SUPABASE_URL:?Set SUPABASE_URL for the selected project}"
-: "${SUPABASE_SERVICE_ROLE_KEY:?Set the selected project's service role key}"
+: "${SUPABASE_SERVICE_ROLE_KEY:?Set the selected project service role key}"
 : "${ARCHIVE_S3_ENDPOINT:?Set the independent S3-compatible archive endpoint}"
 : "${ARCHIVE_S3_BUCKET:?Set the independent archive bucket}"
 : "${AWS_ACCESS_KEY_ID:?Set archive access key}"

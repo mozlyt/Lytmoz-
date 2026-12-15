@@ -84,7 +84,9 @@ create or replace function public.ec_shop_list()
  returns json language plpgsql stable security definer set search_path to '' as $$
 begin
   if not public.pf_viewer() then raise exception 'Lytmoz staff with client access only.' using errcode = '42501'; end if;
-  if not public.pf_manager('marketplace') then raise exception 'You need eCommerce access to view registered shops.' using errcode = '42501'; end if;
+  -- This legacy list has no marketplace id, so only the owner may request its global view.
+  -- Tenant managers receive their own shops through mk_get(pid), which enforces exact tenant matching.
+  if not public.is_admin() then raise exception 'Use the marketplace-scoped shop list.' using errcode = '42501'; end if;
   return coalesce((select json_agg(json_build_object(
     'id', s.id, 'name', s.name, 'slug', s.slug, 'domain', s.domain, 'client_id', s.client_id,
     'organization_id', s.organization_id, 'catalog_provider', s.catalog_provider, 'catalog_url', s.catalog_url,

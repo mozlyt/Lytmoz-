@@ -15,6 +15,8 @@ From idea to a system that grows. The Lytmoz website, HQ dashboard and client po
 
 Settings → Pages → Source: **Deploy from a branch**, branch `main`, folder `/ (root)`. The `CNAME` file points it at `lytmoz.com`.
 
+To manually publish the latest `main` without an empty commit, run **Actions → Master Deployment (GitHub Pages)** on `main`. Leave `confirm_production_deployment` unchecked to validate the dispatch without publishing; check it to request a Pages build. The workflow uses the built-in token with `pages: write` and requires no repository secrets. Normal publishing remains the existing GitHub Pages branch deployment.
+
 ### Namecheap DNS for lytmoz.com
 
 Domain List → lytmoz.com → Manage → Advanced DNS. Remove the old records for `@` and `www`, then add:

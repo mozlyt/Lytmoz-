@@ -46,22 +46,23 @@ def api_url(base, suffix):
 
 
 def list_objects(base, key, bucket, prefix):
-    offset = 0
+    cursor = None
     while True:
-        payload = json.dumps({
-            "prefix": prefix, "limit": PAGE_SIZE, "offset": offset,
-            "sortBy": {"column": "name", "order": "asc"}
-        }).encode()
-        raw, _ = request(api_url(base, "object/list/" + urllib.parse.quote(bucket, safe="")),
-                         key, "POST", payload)
-        rows = json.loads(raw)
-        if not isinstance(rows, list):
-            raise RuntimeError("Storage object listing returned an unexpected response.")
-        for row in rows:
+        payload = {"prefix": prefix, "limit": PAGE_SIZE, "with_delimiter": False}
+        if cursor:
+            payload["cursor"] = cursor
+        raw, _ = request(api_url(base, "object/list-v2/" + urllib.parse.quote(bucket, safe="")),
+                         key, "POST", json.dumps(payload).encode())
+        page = json.loads(raw)
+        if not isinstance(page, dict) or not isinstance(page.get("objects"), list):
+            raise RuntimeError("Storage listV2 returned an unexpected response.")
+        for row in page["objects"]:
             yield row
-        if len(rows) < PAGE_SIZE:
+        if not page.get("hasNext"):
             break
-        offset += len(rows)
+        cursor = page.get("nextCursor")
+        if not cursor:
+            raise RuntimeError("Storage listV2 indicated another page without a cursor.")
 
 
 def walk_bucket(base, key, bucket, prefix="", seen=None):

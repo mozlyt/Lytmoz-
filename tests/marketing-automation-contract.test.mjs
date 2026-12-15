@@ -17,7 +17,7 @@ test('journeys validate supported triggers, statuses and bounded step actions',(
 test('simulation is explicitly non-executing and records immutable previews',()=>{
  assert.match(sql,/run_mode text not null default 'simulation'/);
  assert.match(sql,/step_results jsonb/);assert.match(sql,/marketing_automation_runs_no_edit/);
- assert.match(app,/no contact was changed/);assert.match(app,/no task was created/);
+ assert.match(sql,/no contact was changed/);assert.match(sql,/no task was created/);
  assert.match(app,/does not process a real contact or perform any action/);
 });
 test('no email, social or external dispatch integration is present',()=>{

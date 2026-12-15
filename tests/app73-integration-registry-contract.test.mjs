@@ -8,7 +8,7 @@ const app=read('../assets/connected-work.js');
 const bridge=read('../supabase/functions/biz-bridge/index.ts');
 const routes=read('../supabase/functions/biz-bridge/routes.ts');
 const proposal=read('../supabase/proposals/connections-foundation.sql');
-const description=read('../supabase/bridges/mozlyt/description.json');
+const description=JSON.parse(read('../supabase/bridges/mozlyt/description.json'));
 
 test('App 73 uses the existing Connected Businesses panel and owner registry route',()=>{
  assert.match(admin,/data-panel="cx"/);
@@ -34,7 +34,7 @@ test('connection lifecycle is explicit and changes require a reason',()=>{
 });
 
 test('door credentials stay server-side and browser receives only a fingerprint',()=>{
- assert.match(app,/The key is made inside HQ's Vault and never shown/);
+ assert.match(app,/The key is made inside HQ\\'s Vault and never shown/);
  assert.match(app,/R\.fp\.fp/);
  assert.match(app,/This is not the key/);
  assert.match(bridge,/SUPABASE_SERVICE_ROLE_KEY/);

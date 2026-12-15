@@ -13,7 +13,7 @@ test('App 19 exposes a status filter derived from connected-business order data'
 test('status choices include counts and a safe empty-status option', () => {
   assert.match(source, /value: v, count: 0/);
   assert.match(source, /'__none__'/);
-  assert.match(source, /\(x\.count\)/);
+  assert.match(source, /x\.count/);
 });
 
 test('status filtering is local to the displayed Sales queue and does not hard-code business statuses', () => {

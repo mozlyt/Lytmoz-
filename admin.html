@@ -188,6 +188,7 @@
 <section data-panel="servicecontracts" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-signature"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Service Contracts &amp; SLAs</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Client agreements, coverage periods, renewals and service-level commitments.</p></div></div><div id="sc-root" class="stack" style="gap:14px"><p class="muted">Loading service contracts…</p></div></section>
 <section data-panel="emailmarketing" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Email Marketing</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Permission-based contacts, campaign drafts and audience readiness.</p></div></div><div id="em-root" class="stack" style="gap:14px"><p class="muted">Loading email marketing…</p></div></section>
 <section data-panel="socialmedia" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-megaphone"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Social Media</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Channel register, content drafts and a coordinated publishing calendar.</p></div></div><div id="sm-root" class="stack" style="gap:14px"><p class="muted">Loading social media…</p></div></section>
+<section data-panel="loyalty" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Loyalty &amp; Gift Cards</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Member points, rewards and stored gift-card balance records.</p></div></div><div id="loyalty-root" class="stack" style="gap:14px"><p class="muted">Loading loyalty records…</p></div></section>
 <section data-panel="surveys" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Surveys &amp; Feedback</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Survey questions, response capture and customer feedback records.</p></div></div><div id="surveys-root" class="stack" style="gap:14px"><p class="muted">Loading surveys…</p></div></section>
 <section data-panel="events" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Events</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Event planning, attendee registration and attendance tracking.</p></div></div><div id="events-root" class="stack" style="gap:14px"><p class="muted">Loading Events…</p></div></section>
 <section data-panel="marketingautomation" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-flow"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Marketing Automation</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Customer follow-up journeys, workflow steps and safe test runs.</p></div></div><div id="ma-root" class="stack" style="gap:14px"><p class="muted">Loading marketing automation…</p></div></section>
@@ -392,6 +393,7 @@
 <script src="assets/marketing-automation-app.js?v=1"></script>
 <script src="assets/events-app.js?v=1"></script>
 <script src="assets/surveys-feedback-app.js?v=1"></script>
+<script src="assets/loyalty-gift-cards-app.js?v=1"></script>
 <script src="assets/governance.js?v=3"></script>
 <script src="assets/projects-app.js?v=2"></script>
 <script src="assets/timesheets-app.js?v=2"></script>
@@ -1509,6 +1511,7 @@
     if (hasPerm('servicecontracts.view') || hasPerm('servicecontracts.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="servicecontracts">' + IC('signature') + '<span>Service Contracts &amp; SLAs</span></button>' + html;
     if (hasPerm('emailmarketing.view') || hasPerm('emailmarketing.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="emailmarketing">' + IC('inbox') + '<span>Email Marketing</span></button>' + html;
 if (hasPerm('socialmedia.view') || hasPerm('socialmedia.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="socialmedia">' + IC('megaphone') + '<span>Social Media</span></button>' + html;
+    if (hasPerm('loyalty.view') || hasPerm('loyalty.manage') || hasPerm('loyalty.redeem')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="loyalty">' + IC('tag') + '<span>Loyalty &amp; Gift Cards</span></button>' + html;
     if (hasPerm('surveys.view') || hasPerm('surveys.respond') || hasPerm('surveys.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="surveys">' + IC('star') + '<span>Surveys &amp; Feedback</span></button>' + html;
     if (hasPerm('events.view') || hasPerm('events.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="events">' + IC('calendar') + '<span>Events</span></button>' + html;
     if (hasPerm('marketingautomation.view') || hasPerm('marketingautomation.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="marketingautomation">' + IC('flow') + '<span>Marketing Automation</span></button>' + html;
@@ -2989,6 +2992,7 @@ if (hasPerm('socialmedia.view') || hasPerm('socialmedia.manage')) html = '<butto
     if (tab === 'servicecontracts' && window.LZServiceContracts) LZServiceContracts.open(sub);
     if (tab === 'emailmarketing' && window.LZEmailMarketing) LZEmailMarketing.open(sub);
 if (tab === 'socialmedia' && window.LZSocialMedia) LZSocialMedia.open(sub);
+    if (tab === 'loyalty' && window.LZLoyalty) LZLoyalty.open(sub);
     if (tab === 'surveys' && window.LZSurveys) LZSurveys.open(sub);
     if (tab === 'events' && window.LZEvents) LZEvents.open(sub);
     if (tab === 'marketingautomation' && window.LZMarketingAutomation) LZMarketingAutomation.open(sub);

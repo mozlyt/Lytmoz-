@@ -182,7 +182,8 @@
 <section data-panel="wb" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-web"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Website Builder</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Create new client websites with AI, and connect sites clients already have.</p></div></div><div id="wb-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="owner" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-crown"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Owner / Founder</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Ownership, direction and reserved decisions.</p></div></div><nav id="owner-tabs" class="own-tabs" aria-label="Owner app"></nav><div id="owner-view" class="stack" style="gap:14px"></div></section>
 <section data-panel="timeoff" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Time Off</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Leave requests, approvals, balances and who is off.</p></div></div><div id="to-view" class="stack"><p class="muted">Loading…</p></div></section>
-<section data-panel="attendance" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Attendance &amp; Shifts</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Shift schedules, staff check-ins, attendance review and exceptions.</p></div></div><div id="att-root" class="stack" style="gap:14px"><p class="muted">Loading attendance…</p></div></section>\n<section data-panel="employees" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-case"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Employees & Contracts</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Employee records, employment terms and contract renewals.</p></div></div><div id="emp-root" class="stack" style="gap:14px"><p class="muted">Loading employee records…</p></div></section>
+<section data-panel="attendance" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Attendance &amp; Shifts</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Shift schedules, staff check-ins, attendance review and exceptions.</p></div></div><div id="att-root" class="stack" style="gap:14px"><p class="muted">Loading attendance…</p></div></section>
+<section data-panel="employees" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-case"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Employees & Contracts</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Employee records, employment terms and contract renewals.</p></div></div><div id="emp-root" class="stack" style="gap:14px"><p class="muted">Loading employee records…</p></div></section>
 <section data-panel="learning" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-cap"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Learning &amp; Skills</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Training programmes, staff progress, verified completions and certificates.</p></div></div><div id="learn-root" class="stack" style="gap:14px"><p class="muted">Loading learning records…</p></div></section>
 <section data-panel="help" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">How HQ works</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">What every button in Admin HQ does. Tap one to go there.</p></div></div><div id="help-view" class="stack"></div></section>
 
@@ -376,7 +377,8 @@
 <script src="assets/owner-gov.js?v=2"></script>
 <script src="assets/owner-ctl.js?v=2"></script>
 <script src="assets/timeoff.js?v=3"></script>
-<script src="assets/employees-contracts-app.js?v=1"></script>\n<script src="assets/attendance-shifts-app.js?v=1"></script>
+<script src="assets/employees-contracts-app.js?v=1"></script>
+<script src="assets/attendance-shifts-app.js?v=1"></script>
 <script src="assets/learning-skills-app.js?v=1"></script>
 <script src="assets/governance.js?v=3"></script>
 <script src="assets/projects-app.js?v=2"></script>
@@ -2962,7 +2964,8 @@
     if (tab === 'av' && window.LZApprovals) LZApprovals.open(sub);
     if (tab === 'wb' && window.LZWebsites) LZWebsites.open(sub);
     if (tab === 'timeoff' && window.LZTimeOff) LZTimeOff.mount($('to-view'));
-    if (tab === 'employees' && window.LZEmployees) LZEmployees.open(sub);\n    if (tab === 'attendance' && window.LZAttendance) LZAttendance.open(sub);
+    if (tab === 'employees' && window.LZEmployees) LZEmployees.open(sub);
+    if (tab === 'attendance' && window.LZAttendance) LZAttendance.open(sub);
     if (tab === 'learning' && window.LZLearning) LZLearning.open(sub);
     if (tab === 'pt' && window.LZProjects) LZProjects.open(sub);
     if (tab === 'ts' && window.LZTimesheets) LZTimesheets.open(sub);

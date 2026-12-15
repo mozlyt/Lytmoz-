@@ -1,63 +1,67 @@
-# Database backups and restore runbook
+# Backup, archive and recovery runbook
 
-Governance Code F5.2–F5.4 and G6 (backlog B-10, B-11, B-13). Applies to both Supabase projects: Lytmoz HQ (`rfcyjjtujrgzneokjfmd`) and MOZLYT (`ziaoopnwhmmrtnmeotia`).
+Applies to Lytmoz HQ and the separate mózlyt business Supabase project.
 
-## What runs every day
-`.github/workflows/database-backup.yml` runs every day at 02:41 Accra time. You can also run it any time from **Actions › Daily database backup › Run workflow**. For each database it does five things:
+## What the system protects
 
-1. Counts every row and takes the structure fingerprint of live.
-2. Dumps roles, schema and data with the Supabase CLI. This is Supabase's documented method.
-3. Encrypts the three files with AES-256 using `BACKUP_PASSPHRASE`. The repository is public, so unencrypted files are never uploaded or committed.
-4. Decrypts that same encrypted file into a fresh throwaway Supabase database. It checks every table's row count, plus the columns, triggers, policies, functions, permissions and row-level security, against live.
-5. Reports the database size against the free plan's 500 MB.
+App 76 protects two different data classes:
 
-The run's **Summary** says "backup good" or names the problem. A failed run shows red in the Actions tab, and GitHub emails the repository owner.
+1. **Postgres database:** roles, schema and records, encrypted with AES-256 and restore-tested in a disposable Supabase database.
+2. **Supabase Storage:** every bucket and current object byte, including a manifest with bucket settings, object paths, sizes, content types and SHA-256 checksums. The package is encrypted with the same owner-held passphrase.
 
-The encrypted file (`<db>-<date>.tar.gz.gpg`) and its checksum are kept as run artifacts for **90 days**. Once a month, download one and keep it somewhere you control, off GitHub (G6.3).
+Pub/Sub is not the archive destination. The scheduled GitHub Actions workflow is the current coordinator. It can later publish job events to a queue, but the actual encrypted packages live in an independent S3-compatible object store (for example Cloudflare R2), outside both Supabase projects.
 
-## One-time setup (owner, from the phone)
-1. **Supabase › Lytmoz project › Connect.**
-   - Copy the **Session pooler** connection string. Supabase says the direct string is IPv6-only, which GitHub runners can't reach.
-   - Put the database password in place of `[YOUR-PASSWORD]`. If you don't know it, reset it under Project Settings › Database. Nothing in HQ uses it, because HQ signs in with keys, not this password.
-2. **GitHub › mozlyt/Lytmoz- › Settings › Secrets and variables › Actions › New repository secret.** Add three secrets:
-   - `LYTMOZ_DB_URL`: the Lytmoz string from step 1.
-   - `MOZLYT_DB_URL`: the same steps for the MOZLYT project.
-   - `BACKUP_PASSPHRASE`: six or more random words (at least 20 characters). Write it on paper and keep it somewhere safe that isn't your phone. **Without it the backups cannot be opened; nobody can recover it.**
-3. **Actions › Daily database backup › Run workflow.** Both jobs should turn green, and the Summary should say "backup good".
+## Daily operation
 
-## Opening a backup
-On any computer with `gpg` (or in a GitHub Codespace, which you can open from a phone browser):
-```
-unzip lytmoz-backup-<n>.zip
-sha256sum -c lytmoz-<date>.sha256
-gpg -d lytmoz-<date>.tar.gz.gpg | tar -xzf -        # asks for BACKUP_PASSPHRASE
-# gives roles.sql, schema.sql, data.sql
-```
+The workflow runs at 02:41 UTC daily and can also be run manually from Actions → Daily database and Storage backup → Run workflow. It runs one job per project and:
 
-## Restoring (disaster recovery)
-Restore into a **new** Supabase project. Never restore over a live project that still holds data, and record the decision in the HQ decision register first (G4.3).
+- validates all required secrets without printing them;
+- dumps the database and tests the encrypted database archive in a disposable local Supabase database;
+- lists every Storage bucket, recursively enumerates folders and objects, downloads each object, and records a SHA-256 digest;
+- encrypts the Storage package client-side with AES-256;
+- uploads the database package, Storage package and checksums to the independent S3-compatible archive bucket;
+- verifies both encrypted packages exist in the destination with head-object;
+- retains a secondary GitHub Actions artifact copy for 30 days.
 
-1. Create the new project, then copy its Session pooler connection string as `NEW_DB_URL`.
-2. Run the restore. `restore-prep.sql` must run before `schema.sql`:
-   ```
-   psql "$NEW_DB_URL" --single-transaction -v ON_ERROR_STOP=1 \
-     -f roles.sql -f scripts/backup/restore-prep.sql -f schema.sql \
-     -c 'SET session_replication_role = replica' -f data.sql
-   ```
-   **Why the prep step:** a fresh Supabase project grants every new function to anonymous visitors automatically. The dump doesn't undo that, so without the prep step 355 functions that live keeps closed would be open to anyone. The restore test proved this on 12 Dec 2026, and now runs the prep step every day.
-3. Check the new project the way the daily test does:
-   ```
-   psql "$NEW_DB_URL" -At -f scripts/backup/counts.sql
-   psql "$NEW_DB_URL" -At -f tests/db/fingerprint.sql
-   ```
-   Compare both against the numbers in the backup run's Summary or, if it can still be reached, the old project.
-4. Things the database dump does not carry:
-   - **Vault secrets:** the market sync token and connection keys are encrypted with a key that belongs to each project. Set them again in the new project.
-   - **Edge functions:** redeploy them from `supabase/functions/`.
-   - **Scheduled jobs:** the daily sync is created by `supabase/proposals/app23-market-schedule.sql`; run it again.
-   - **Storage files:** uploaded files are not in the dump.
-   - **Auth settings:** sign-in settings such as redirect URLs.
-5. Point the site at the new project. Update the project URL and publishable key in `assets/api.js` through the normal release path (F4.1), with the owner's approval.
+A green workflow means the database restore test passed and both encrypted archives were uploaded and verified. It does not mean a full Storage restore has been rehearsed; that remains a release acceptance step.
 
-## Recovery targets (F5.1)
-The job runs daily, so at most about 24 hours of data could be lost, which meets the target. Recovery time is a few hours: create a project, restore, check, re-set secrets and repoint the site. Encrypted backups are kept for 90 days.
+## Required GitHub Actions secrets
+
+Configure these under Repository → Settings → Secrets and variables → Actions. Never paste credentials into chat or commit them.
+
+| Secret | Purpose |
+|---|---|
+| LYTMOZ_DB_URL | Lytmoz HQ Session Pooler PostgreSQL URL |
+| MOZLYT_DB_URL | mózlyt Session Pooler PostgreSQL URL |
+| LYTMOZ_SUPABASE_URL | Lytmoz HQ project HTTPS URL |
+| MOZLYT_SUPABASE_URL | mózlyt project HTTPS URL |
+| LYTMOZ_STORAGE_SERVICE_ROLE_KEY | Lytmoz HQ service-role key, used only in the CI runner |
+| MOZLYT_STORAGE_SERVICE_ROLE_KEY | mózlyt service-role key, used only in the CI runner |
+| BACKUP_PASSPHRASE | At least 20 characters; retain an offline copy |
+| ARCHIVE_S3_ENDPOINT | S3-compatible endpoint URL (Cloudflare R2 endpoint is supported) |
+| ARCHIVE_S3_BUCKET | Existing private archive bucket name |
+| ARCHIVE_S3_ACCESS_KEY_ID | Restricted archive-writer access key |
+| ARCHIVE_S3_SECRET_ACCESS_KEY | Matching archive-writer secret |
+| ARCHIVE_S3_REGION | Region, usually auto for R2 |
+
+Create a private archive bucket outside Supabase. Use a dedicated key restricted to that bucket, enable provider-side retention/object lock where supported, and do not reuse Supabase credentials. The workflow does not create cloud buckets or credentials.
+
+## Restoring Storage objects
+
+Use a new replacement Supabase project, not a live project containing needed data. Download the matching encrypted *-storage-*.tar.gz.gpg object and checksum from the archive bucket. Verify the checksum first:
+
+    sha256sum -c <storage-package>.sha256
+
+Then set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and BACKUP_PASSPHRASE in a protected recovery environment and run:
+
+    python3 scripts/backup/storage_archive.py restore --archive <storage-package>.tar.gz.gpg
+
+The restore recreates missing buckets and uploads objects with upsert enabled after validating each object's checksum. Review bucket public/private settings and access policies in the replacement project before routing production traffic. The service-role key must never be exposed in a browser or shared with staff.
+
+## Important boundaries
+
+- This first archive captures current object versions, not historical versions or deleted objects.
+- Supabase Storage versioning is a separate feature and should be enabled per bucket where available and appropriate; it is not a substitute for the independent archive.
+- Vault secrets, Auth provider settings, Edge Functions and scheduled jobs still require separate recovery procedures.
+- Keep the passphrase offline. If it is lost, encrypted archives cannot be opened.
+- Do not claim disaster recovery is complete until a controlled database and Storage restore has been performed and verified.

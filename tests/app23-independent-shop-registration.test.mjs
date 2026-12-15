@@ -27,5 +27,5 @@ test('shop history is append-only and registration/listing RPCs are permission g
   assert.match(sql, /commerce_shop_events_no_update/);
   assert.match(sql, /pf_manager\('marketplace'\)/);
   assert.match(sql, /pf_viewer\(\)/);
-  assert.match(sql, /grant execute on function public\.ec_shop_register\(jsonb\), public\.ec_shop_list\(\) to authenticated/);
+  assert.match(sql, /grant execute on function public\.ec_shop_register\(bigint, jsonb\), public\.ec_shop_list\(\) to authenticated/);
 });

@@ -185,6 +185,7 @@
 <section data-panel="attendance" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Attendance &amp; Shifts</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Shift schedules, staff check-ins, attendance review and exceptions.</p></div></div><div id="att-root" class="stack" style="gap:14px"><p class="muted">Loading attendance…</p></div></section>
 <section data-panel="employees" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-case"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Employees & Contracts</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Employee records, employment terms and contract renewals.</p></div></div><div id="emp-root" class="stack" style="gap:14px"><p class="muted">Loading employee records…</p></div></section>
 <section data-panel="learning" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-cap"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Learning &amp; Skills</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Training programmes, staff progress, verified completions and certificates.</p></div></div><div id="learn-root" class="stack" style="gap:14px"><p class="muted">Loading learning records…</p></div></section>
+<section data-panel="servicecontracts" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-signature"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Service Contracts &amp; SLAs</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Client agreements, coverage periods, renewals and service-level commitments.</p></div></div><div id="sc-root" class="stack" style="gap:14px"><p class="muted">Loading service contracts…</p></div></section>
 <section data-panel="help" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">How HQ works</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">What every button in Admin HQ does. Tap one to go there.</p></div></div><div id="help-view" class="stack"></div></section>
 
 <section data-panel="leads" class="card stack">
@@ -380,6 +381,7 @@
 <script src="assets/employees-contracts-app.js?v=1"></script>
 <script src="assets/attendance-shifts-app.js?v=1"></script>
 <script src="assets/learning-skills-app.js?v=1"></script>
+<script src="assets/service-contracts-app.js?v=1"></script>
 <script src="assets/governance.js?v=3"></script>
 <script src="assets/projects-app.js?v=2"></script>
 <script src="assets/timesheets-app.js?v=2"></script>
@@ -1494,6 +1496,7 @@
     if (hasPerm('employees.view') || hasPerm('employees.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="employees">' + IC('case') + '<span>Employees &amp; Contracts</span></button>' + html;
     if (hasPerm('attendance.view') || hasPerm('attendance.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="attendance">' + IC('clock') + '<span>Attendance &amp; Shifts</span></button>' + html;
     if (hasPerm('learning.view') || hasPerm('learning.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="learning">' + IC('cap') + '<span>Learning &amp; Skills</span></button>' + html;
+    if (hasPerm('servicecontracts.view') || hasPerm('servicecontracts.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="servicecontracts">' + IC('signature') + '<span>Service Contracts &amp; SLAs</span></button>' + html;
     if (hasPerm('work.assign') || hasPerm('work.review')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="' + (ws.tab === 'team') + '" data-tab="ws" data-ws-tab="team">' + IC('team') + '<span>Team Work</span><span class="nb" hidden></span></button>' + html;
     anchor.insertAdjacentHTML('afterend', html);
   }
@@ -2968,6 +2971,7 @@
     if (tab === 'employees' && window.LZEmployees) LZEmployees.open(sub);
     if (tab === 'attendance' && window.LZAttendance) LZAttendance.open(sub);
     if (tab === 'learning' && window.LZLearning) LZLearning.open(sub);
+    if (tab === 'servicecontracts' && window.LZServiceContracts) LZServiceContracts.open(sub);
     if (tab === 'pt' && window.LZProjects) LZProjects.open(sub);
     if (tab === 'ts' && window.LZTimesheets) LZTimesheets.open(sub);
     if (tab === 'pl' && window.LZPlanning) LZPlanning.open();

@@ -20,7 +20,7 @@ test('a commerce shop and website may share a domain', () => {
 test('registration never implies verified ownership or publication', () => {
   assert.match(sql, /default 'pending_verification'/);
   assert.match(sql, /Registration never implies domain ownership/);
-  assert.match(doc, /Domain verification \(DNS\/HTTP challenge\)/);
+  assert.match(doc, /DNS TXT ownership proof/);
 });
 
 test('shop history is append-only and registration/listing RPCs are permission gated', () => {

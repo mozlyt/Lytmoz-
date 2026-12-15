@@ -75,7 +75,7 @@ begin
  if trigger_type_ not in ('manual','contact_subscribed','tag_added','campaign_ready') or status_ not in ('draft','testing','active','paused','archived') then raise exception 'Choose a valid trigger and status.'; end if;
  if jsonb_typeof(steps_)<>'array' or jsonb_array_length(steps_) not between 1 and 20 then raise exception 'Add between 1 and 20 journey steps.'; end if;
  for step in select value from jsonb_array_elements(steps_) loop
-  if jsonb_typeof(step)<>'object' or step->>'type' not in ('wait','add_tag','create_task','prepare_email') or char_length(coalesce(step->>'value','')) not between 1 and 500 then raise exception 'Each step needs a supported action and a value of 1–500 characters.'; end if;
+  if jsonb_typeof(step)<>'object' or coalesce(step->>'type','') not in ('wait','add_tag','create_task','prepare_email') or char_length(trim(coalesce(step->>'value',''))) not between 1 and 500 then raise exception 'Each step needs a supported action and a value of 1–500 characters.'; end if;
  end loop;
  if journey_id_ is null then
   insert into public.marketing_automation_journeys(name,description,trigger_type,audience_tag,steps,status) values(trim(name_),coalesce(description_,''),trigger_type_,nullif(trim(audience_tag_),''),steps_,status_) returning id into out_id;

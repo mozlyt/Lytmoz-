@@ -175,21 +175,21 @@ create table public.market_taps (
   taps integer not null default 0
 );
 create or replace function public.pf_row(p public.platforms) returns jsonb
-language sql stable security definer set search_path to '' as $
+language sql stable security definer set search_path to '' as $fn$
   select jsonb_build_object('id',p.id,'name',p.name,'slug',p.slug,'status',p.status,'kind',p.kind)
-$;
+$fn$;
 create or replace function public.pf_public_url(p public.platforms) returns text
-language sql stable security definer set search_path to '' as $
+language sql stable security definer set search_path to '' as $fn$
   select 'https://lytmoz.test/market/?m=' || p.slug
-$;
+$fn$;
 create or replace function public.pf_event(pid bigint, kind_ text, detail_ jsonb, note_ text) returns void
-language sql volatile security definer set search_path to '' as $
+language sql volatile security definer set search_path to '' as $fn$
   insert into public.platform_events(platform_id,kind,detail,note,actor) values(pid,kind_,coalesce(detail_,'{}'::jsonb),note_,auth.uid())
-$;
+$fn$;
 create or replace function public.mk_item_json(i public.market_items) returns jsonb
-language sql stable security definer set search_path to '' as $
+language sql stable security definer set search_path to '' as $fn$
   select jsonb_build_object('id',i.id,'name',i.name)
-$;
+$fn$;
 
 \ir ../supabase/proposals/app23-independent-shop-market-source.sql
 
@@ -197,13 +197,13 @@ $;
 set role authenticated;
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-0000000000b1"}',false);
 select set_config('app.test_manager','true',false);
-do $ begin
+do $do$ begin
   begin
     perform public.mk_source_add(2, jsonb_build_object('kind','registered_shop','commerce_shop_id',:shop_id));
     raise exception 'FAIL: a shop crossed client/organization boundaries';
   exception when insufficient_privilege then null;
   end;
-end $;
+end $do$;
 select public.mk_source_add(1, jsonb_build_object('kind','registered_shop','commerce_shop_id',current_setting('app.shop_id')::bigint)) as source_id \gset
 select set_config('app.source_id', :'source_id', false);
 select public.mk_ticket_for(s) as ticket from public.market_sources s where s.id = :source_id;
@@ -221,7 +221,7 @@ begin
   if not exists (select 1 from public.market_sources where id = current_setting('app.source_id')::bigint and kind = 'registered_shop') then
     raise exception 'FAIL: registered shop source was not created';
   end if;
-end $;
+end $do$;
 reset role;
 
 select 'APP23_INDEPENDENT_SHOP_POSTGRES_TESTS_PASSED' as result;

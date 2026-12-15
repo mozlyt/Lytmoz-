@@ -1,7 +1,7 @@
 // App 59 — Social Media. Channel register and content planning; no account OAuth or publishing.
 (function(){
  if(!window.LZ)return;
- var LZ=window.LZ,sb=LZ.sb,esc=LZ.esc,UI=LZ.ui.for('Social Media','megaphone');
+ var LZ=window.LZ,sb=LZ.sb,esc=LZ.esc,UI=LZ.ui.for('Social Media', 'megaphone');
  var S={data:null,error:null,view:'posts',post:null,channel:null};
  var PLATFORMS=['Facebook','Instagram','LinkedIn','TikTok','YouTube','X','Pinterest','Other'];
  var POST={draft:'Draft',review:'Needs review',approved:'Approved',scheduled:'Planned',published:'Published manually',archived:'Archived'};

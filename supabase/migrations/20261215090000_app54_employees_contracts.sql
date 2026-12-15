@@ -107,7 +107,7 @@ create or replace function public.employee_context()
 returns jsonb language plpgsql stable security definer set search_path to '' as $$
 declare
   me uuid := auth.uid();
-  can_all boolean := public.is_admin() or public.has_permission('employees.view');
+  can_all boolean := public.is_admin() or public.has_permission('employees.view') or public.has_permission('employees.manage');
   can_pay boolean := public.is_admin() or public.has_permission('employees.compensation.view') or public.has_permission('employees.compensation.manage');
 begin
   if me is null or not (can_all or exists (select 1 from public.staff s where s.profile_id = me)) then

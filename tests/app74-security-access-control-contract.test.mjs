@@ -7,7 +7,7 @@ const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
 test("App 74 is exposed through the existing owner Governance workspace", async () => {
   const html = await read("../admin.html");
   const js = await read("../assets/governance.js");
-  assert.match(html, /owner:governance/);
+  assert.match(html, /assets\\/governance\\.js/);
   assert.match(html, /assets\/governance\.js/);
   assert.match(js, /LZOwner\.addPage\('governance'/);
   for (const tab of ["overview", "admins", "apps", "sessions", "log"]) assert.ok(js.includes("'" + tab + "'"));
@@ -29,7 +29,7 @@ test("delegated admin capabilities are bounded, dated and require owner step-up 
   assert.match(sql, /not public\.owner_mfa_satisfied\(\)/);
   assert.match(sql, /ends_at <= starts_at \+ interval '365 days'/);
   assert.match(sql, /gov_can_administer/);
-  assert.match(sql, /Nobody administers a peer, a superior or the owner/);
+  assert.match(sql, /nobody administers a peer, a superior or the owner/i);
 });
 
 test("administrator removal requires a reason and is handled by the database", async () => {

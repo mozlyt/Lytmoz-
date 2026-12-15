@@ -14,7 +14,7 @@ create table public.hq_fixed_assets(
  asset_tag text not null default '' check(char_length(asset_tag)<=80),
  serial_number text not null default '' check(char_length(serial_number)<=120),
  currency text not null default 'GHS' check(currency in ('GHS','USD','NGN')),
- acquisition_date date not null check(acquisition_date<=current_date),
+ acquisition_date date not null,
  acquisition_cost numeric(16,2) not null check(acquisition_cost>0),
  salvage_value numeric(16,2) not null default 0 check(salvage_value>=0 and salvage_value<=acquisition_cost),
  useful_life_months integer not null check(useful_life_months between 1 and 1200),

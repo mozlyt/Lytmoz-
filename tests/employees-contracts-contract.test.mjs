@@ -13,6 +13,7 @@ test('App 54 is registered as a working Employees & Contracts workspace', () => 
   assert.match(admin, /data-panel="employees"/);
   assert.match(admin, /assets\/employees-contracts-app\.js/);
   assert.match(admin, /LZEmployees\.open\(sub\)/);
+  assert.match(admin, /hasPerm\('employees\.view'\) \|\| hasPerm\('employees\.manage'\)/);
 });
 
 test('employee records reuse existing staff identity and are seeded for current and new staff', () => {
@@ -42,6 +43,7 @@ test('contract validation prevents invalid dates and overlapping active agreemen
   assert.match(sql, /employment_contract_dates/);
   assert.match(sql, /daterange\(c\.starts_on/);
   assert.match(sql, /already has an active contract covering those dates/);
+  assert.match(sql, /A future contract must remain a draft until its start date/);
 });
 
 test('employee HR history is append-only', () => {

@@ -32,7 +32,7 @@ test('CSV evidence export is filtered and excludes before/after payloads and sec
   assert.match(app, /function exportCsv\(\)/);
   assert.match(app, /lytmoz-audit-/);
   assert.match(app, /before\/after payloads and secrets are intentionally excluded/i);
-  assert.match(app, /var header = \['id','at','actor','actor_tier','event','outcome','severity','target_profile','reason','request_id'\]/);
+  assert.match(app, /header = \['id','at','actor','actor_tier','event','outcome','severity','target_profile','reason','request_id'\]/);
   assert.doesNotMatch(app, /SUPABASE_SERVICE_ROLE_KEY|service_role|access_token|refresh_token/i);
 });
 

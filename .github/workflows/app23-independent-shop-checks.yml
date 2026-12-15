@@ -14,7 +14,20 @@ permissions:
   contents: read
 
 jobs:
-  edge-function-typecheck:
+  app-source-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check App 23 browser source syntax
+        run: node --check assets/ecommerce-app.js
+      - name: Run App 23 source-contract tests
+        run: node --test tests/app23-independent-shop-*.test.mjs
+  edge-function-checks:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -25,3 +38,5 @@ jobs:
           deno-version: v2.x
       - name: Type-check DNS verification function
         run: deno check supabase/functions/commerce-shop-verify/index.ts
+      - name: Test DNS TXT verification helper
+        run: deno test supabase/functions/commerce-shop-verify/dns_test.ts

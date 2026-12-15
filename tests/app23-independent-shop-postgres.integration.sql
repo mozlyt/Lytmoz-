@@ -94,8 +94,10 @@ begin
 end $$;
 
 -- The manager can read its verification challenge but cannot request the global registry.
+select id as shop_id, verification_token as shop_token
+from public.commerce_shops where slug='tenant-one-shop' \gset
 set role authenticated;
-select public.ec_shop_verification_info((select id from public.commerce_shops where slug='tenant-one-shop'));
+select public.ec_shop_verification_info(:shop_id);
 do $$ begin
   begin
     perform public.ec_shop_list();
@@ -112,8 +114,6 @@ select json_array_length(public.ec_shop_list()) as owner_registry_count;
 reset role;
 
 -- Trusted service role marks the exact pending challenge verified.
-select id as shop_id, verification_token as shop_token
-from public.commerce_shops where slug='tenant-one-shop' \gset
 set role service_role;
 select public.ec_shop_mark_verified(:shop_id, :'shop_token');
 reset role;

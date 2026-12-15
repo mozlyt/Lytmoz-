@@ -77,6 +77,18 @@
   }
   function queue(W) {
     var s = W.stats || {}, mgr = W.who && W.who.manager;
+    // Sales gets a business-defined order-status filter; the Work Router remains the source of truth.
+    var rows = W.app === 19 ? (W.data || []).filter(function (c) {
+      return W.status === 'all' || (W.status === '__none__' ? !c.status : String(c.status) === W.status);
+    }) : (W.data || []);
+    var statuses = [];
+    if (W.app === 19) (W.data || []).forEach(function (c) {
+      var v = c.status == null || c.status === '' ? '__none__' : String(c.status);
+      var found = statuses.filter(function (x) { return x.value === v; })[0];
+      if (!found) { found = { value: v, count: 0 }; statuses.push(found); }
+      found.count++;
+    });
+    statuses.sort(function (a, b) { return a.value.localeCompare(b.value); });
     var figs = '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">' + [
       ['Mine', s.mine], ['To take', s.unassigned], ['Overdue', s.overdue], ['Escalated', s.escalated], ['Finished today', s.done_today], ['First action (avg)', s.first_action_minutes != null ? hrs(s.first_action_minutes * 60000) : '–']
     ].map(function (x) { return '<div class="card" style="padding:10px 12px"><small class="muted">' + x[0] + '</small><div style="font-size:20px;font-weight:600">' + esc(String(x[1] == null ? 0 : x[1])) + '</div></div>'; }).join('') + '</div>';
@@ -86,11 +98,12 @@
     var tabs = '<div class="tabs" role="tablist" style="flex-wrap:wrap">' + VIEWS.filter(function (v) { return !v[2] || mgr; }).map(function (v) {
       return '<button type="button" role="tab" data-cw-view="' + v[0] + '" data-cw-app="' + W.app + '" aria-selected="' + (W.view === v[0]) + '">' + v[1] + '</button>'; }).join('') + '</div>';
     var down = Object.keys(W.down).filter(function (k) { return W.down[k]; }).map(function (k) { return '<p class="msg err">' + esc(k.split('.')[0].toUpperCase()) + ': ' + esc(W.down[k]) + '</p>'; }).join('');
-    var list = (W.data || []).length ? (W.data || []).map(function (c) { return row(W, c); }).join('') : '<p class="muted">' + ({ mine: 'Nothing is with you right now.', open: 'Nothing is waiting to be taken.', overdue: 'Nothing is overdue.', escalated: 'Nothing is escalated.', cover: 'Nobody on leave has open work.', done: 'Nothing finished in the last 30 days.' }[W.view] || 'Nothing open.') + '</p>';
+    var list = rows.length ? rows.map(function (c) { return row(W, c); }).join('') : '<p class="muted">' + ((W.app === 19 && W.status !== 'all' && (W.data || []).length) ? 'No orders match this status in the current view.' : ({ mine: 'Nothing is with you right now.', open: 'Nothing is waiting to be taken.', overdue: 'Nothing is overdue.', escalated: 'Nothing is escalated.', cover: 'Nobody on leave has open work.', done: 'Nothing finished in the last 30 days.' }[W.view] || 'Nothing open.')) + '</p>';
+    var statusFilter = W.app === 19 && statuses.length ? '<label class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="muted">Order status</span><select data-cw-status="' + W.app + '" aria-label="Filter orders by status"><option value="all"' + (W.status === 'all' ? ' selected' : '') + '>All statuses</option>' + statuses.map(function (x) { var label = x.value === '__none__' ? 'No status' : words(x.value); return '<option value="' + esc(x.value) + '"' + (W.status === x.value ? ' selected' : '') + '>' + esc(label) + ' (' + x.count + ')</option>'; }).join('') + '</select></label>' : '';
     return '<p id="' + rootId(W.app) + '-msg" class="msg" hidden></p>' + figs + chips +
       '<div class="row between" style="gap:8px;flex-wrap:wrap">' + tabs + '<button type="button" class="btn small ghost" data-cw-refresh="' + W.app + '">Refresh from businesses</button></div>' +
       '<form data-cw-search="' + W.app + '" class="row" style="gap:8px"><input name="q" type="search" placeholder="Search by name or number" value="' + esc(W.q || '') + '" style="flex:1"><button class="btn small ghost" type="submit">Search</button></form>' +
-      down + '<div class="stack" style="gap:8px">' + list + '</div>';
+      statusFilter + down + '<div class="stack" style="gap:8px">' + list + '</div>';
   }
 
   // ---------- one item ----------
@@ -149,8 +162,8 @@
     var t = e.target; if (!t.closest) return; var x, W;
     if ((x = t.closest('[data-cw-retry]'))) { W = M[+x.dataset.cwRetry]; W.who = null; return void go(W, true); }
     if ((x = t.closest('[data-cw-refresh]'))) { W = M[+x.dataset.cwRefresh]; return void act(W, load(W, true)).then(function () { paint(W); msg(W, 'Up to date with the businesses.', 'ok'); }); }
-    if ((x = t.closest('[data-cw-view]'))) { W = W_(x); W.view = x.dataset.cwView; return void go(W); }
-    if ((x = t.closest('[data-cw-biz]'))) { W = W_(x); W.biz = x.dataset.cwBiz || null; return void go(W); }
+    if ((x = t.closest('[data-cw-view]'))) { W = W_(x); W.view = x.dataset.cwView; W.status = 'all'; return void go(W); }
+    if ((x = t.closest('[data-cw-biz]'))) { W = W_(x); W.biz = x.dataset.cwBiz || null; W.status = 'all'; return void go(W); }
     if ((x = t.closest('[data-cw-open]'))) { W = W_(x); W.open = +x.dataset.cwOpen; W.form = null; W.result = null; return void go(W); }
     if ((x = t.closest('[data-cw-back]'))) { W = M[+x.dataset.cwBack]; W.open = null; W.card = null; W.form = null; W.result = null; return void go(W); }
     if ((x = t.closest('[data-cw-take]'))) { W = M[+x.dataset.cwTake]; return void act(W, rpc('wr_take', { card_: W.open })).then(function () { return go(W); }).then(function () { msg(W, 'It is yours now.', 'ok'); }).catch(function (er) { msg(W, friendly(er), 'err'); }); }
@@ -160,6 +173,14 @@
         .catch(function (er) { formErr('cw-assign-msg', friendly(er)); });
       return;
     }
+  });
+  document.addEventListener('change', function (e) {
+    var x = e.target && e.target.closest ? e.target.closest('[data-cw-status]') : null;
+    if (!x) return;
+    var W = M[+x.dataset.cwStatus];
+    if (!W) return;
+    W.status = x.value || 'all';
+    paint(W);
   });
   document.addEventListener('submit', function (e) {
     var f = e.target, W;
@@ -182,7 +203,8 @@
   function mount(el, app, opts) {
     if (!el) return;
     el.innerHTML = '<div id="' + rootId(app) + '" class="stack" style="gap:14px"></div>';
-    var W = M[app] = M[app] || { app: app, view: 'mine', biz: null, q: '', rows: {}, down: {}, open: null, who: null, loaded: false, busy: false };
+    var W = M[app] = M[app] || { app: app, view: 'mine', biz: null, q: '', status: 'all', rows: {}, down: {}, open: null, who: null, loaded: false, busy: false };
+    W.status = 'all';
     W.quiet = !!(opts && opts.quiet); W.title = (opts && opts.title) || null; W.open = null; W.form = null; W.result = null; W.who = null; W.loaded = false;
     W.view = 'mine'; var box = $(rootId(app));
     return rpc('bz_who').then(function (w) { W.who = w; if (!partsOf(W).length) { box.innerHTML = W.quiet ? '' : render(W); return; }

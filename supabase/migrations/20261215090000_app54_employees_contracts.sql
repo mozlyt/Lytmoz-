@@ -222,6 +222,8 @@ begin
   if contract_type_ not in ('permanent','fixed_term','part_time','temporary','consultancy','internship') then raise exception 'Choose a valid contract type.'; end if;
   if starts_on_ is null or (ends_on_ is not null and ends_on_ < starts_on_) then raise exception 'Choose a valid contract date range.'; end if;
   if status_ not in ('draft','active','expired','terminated','superseded') then raise exception 'Choose a valid contract status.'; end if;
+  if status_ = 'active' and starts_on_ > current_date then raise exception 'A future contract must remain a draft until its start date.'; end if;
+  if status_ = 'active' and ends_on_ is not null and ends_on_ < current_date then raise exception 'An ended contract cannot be marked active.'; end if;
   if hours_per_week_ is not null and (hours_per_week_ < 0.25 or hours_per_week_ > 168) then raise exception 'Hours per week must be between 0.25 and 168.'; end if;
   if char_length(coalesce(document_reference_,'')) > 500 or char_length(coalesce(notes_,'')) > 2000 then raise exception 'Contract reference or notes are too long.'; end if;
   if not comp_manage and (currency_ is not null or pay_amount_ is not null or pay_frequency_ is not null) then

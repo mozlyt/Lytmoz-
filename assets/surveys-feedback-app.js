@@ -1,7 +1,7 @@
 // App 62 — Surveys & Feedback. Internal survey definitions and staff-captured responses only.
 (function(){
  if(!window.LZ)return;
- var LZ=window.LZ,sb=LZ.sb,esc=LZ.esc,UI=LZ.ui.for('Surveys & Feedback','star');
+ var LZ=window.LZ,sb=LZ.sb,esc=LZ.esc,UI=LZ.ui.for('Surveys & Feedback', 'star');
  var S={data:null,error:null,view:'surveys',editing:null,selected:null};
  var STATUS={draft:'Draft',active:'Active',closed:'Closed',archived:'Archived'};
  function rpc(n,a){return sb.rpc(n,a||{}).then(function(r){if(r.error)throw r.error;return r.data;});}

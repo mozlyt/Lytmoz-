@@ -88,7 +88,7 @@ test('backup script executes the fail-closed preflight before database operation
 
 test('preflight never prints connection URLs or backup passphrases', async () => {
   const preflight = await read('../scripts/backup/preflight.sh');
-  assert.doesNotMatch(preflight, /echo[^\n]*\$(?:DB_URL|BACKUP_PASSPHRASE)|printenv|^\s*env\s*$/m);
+  assert.doesNotMatch(preflight, /(?:echo|printf)[^\n]*\$(?:DB_URL|SUPABASE_SERVICE_ROLE_KEY|BACKUP_PASSPHRASE)|printenv/);
   assert.match(preflight, /Credentials were not displayed/);
 });
 

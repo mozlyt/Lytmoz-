@@ -2,7 +2,7 @@
 (function () {
  'use strict';
  if(!window.LZOwner||!window.LZ)return;
- var LZ=window.LZ,sb=LZ.sb,esc=LZ.esc,UI=LZ.ui.for('Partners & Franchises','biz');
+ var LZ=window.LZ,sb=LZ.sb,esc=LZ.esc,UI=LZ.ui.for('Partners & Franchises', 'biz');
  var S={data:null,error:'',kind:'all',editing:null,tab:'partners',busy:false};
  var $=function(id){return document.getElementById(id);};
  function rpc(fn,args){return sb.rpc(fn,args||{}).then(function(r){if(r.error)throw r.error;return r.data;});}

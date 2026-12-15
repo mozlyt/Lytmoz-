@@ -7,13 +7,13 @@ const doc = readFileSync(new URL('../docs/apps/app23-independent-shop-registrati
 
 test('commerce shop registration is a separate entity, not a website platform', () => {
   assert.match(sql, /create table public\.commerce_shops/);
-  assert.doesNotMatch(sql, /references public\.platforms\s*\(/i);
+  assert.doesNotMatch(sql, /references public[.]platforms/);
   assert.match(sql, /website_builder_linked', false/);
 });
 
 test('a commerce shop and website may share a domain', () => {
   assert.match(sql, /commerce_shops_domain_key[\s\S]*?on public\.commerce_shops \(lower\(domain\)\)/);
-  assert.doesNotMatch(sql, /references public\\.platforms\\s*\\(/i);
+  assert.doesNotMatch(sql, /references public[.]platforms/);
   assert.match(doc, /may intentionally share the same domain/);
 });
 

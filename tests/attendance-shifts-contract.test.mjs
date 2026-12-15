@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+const admin=read('../admin.html'), app=read('../assets/attendance-shifts-app.js'), sql=read('../supabase/migrations/20261215100000_app55_attendance_shifts.sql');
+test('App 55 is registered with its own workspace and route',()=>{assert.match(admin,/data-panel="attendance"/);assert.match(admin,/data-tab="attendance"/);assert.match(admin,/assets\/attendance-shifts-app\.js/);assert.match(admin,/LZAttendance\.open\(sub\)/);});
+test('attendance uses existing active staff identities',()=>{assert.match(sql,/references public\.profiles\(id\)/);assert.match(sql,/public\.staff where profile_id=me and status='active'/);});
+test('check-in and check-out are server timestamped and duplicate punches rejected',()=>{assert.match(sql,/clock_timestamp\(\)/);assert.match(sql,/already checked in today/);assert.match(sql,/already checked out today/);assert.match(sql,/Check in before checking out/);});
+test('shift management and attendance adjustment require dedicated permission',()=>{assert.match(sql,/attendance\.manage/);assert.match(sql,/attendance\.view/);assert.match(sql,/attendance_shift_save/);assert.match(sql,/attendance_record_adjust/);});
+test('attendance history is append-only and tables are RPC protected',()=>{assert.match(sql,/attendance_events_no_edit/);assert.match(sql,/before update or delete on public\.attendance_events/);assert.match(sql,/revoke all on public\.attendance_shifts,public\.attendance_records,public\.attendance_events from public,anon,authenticated/);});
+test('the workspace exposes personal attendance, team register and shift schedules',()=>{assert.match(app,/My attendance/);assert.match(app,/Team register/);assert.match(app,/Shift schedules/);assert.match(app,/attendance_punch/);assert.match(app,/attendance_context/);});

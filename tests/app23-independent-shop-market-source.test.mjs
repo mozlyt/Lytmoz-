@@ -6,6 +6,7 @@ const sql = readFileSync(new URL('../supabase/proposals/app23-independent-shop-m
 const verifySql = readFileSync(new URL('../supabase/proposals/app23-independent-shop-verification.sql', import.meta.url), 'utf8');
 const ui = readFileSync(new URL('../assets/ecommerce-app.js', import.meta.url), 'utf8');
 const edge = readFileSync(new URL('../supabase/functions/commerce-shop-verify/index.ts', import.meta.url), 'utf8');
+const dns = readFileSync(new URL('../supabase/functions/commerce-shop-verify/dns.ts', import.meta.url), 'utf8');
 
 test('verified independent shops can become catalogue sources without Website Builder records', () => {
   assert.match(sql, /commerce_shop_id bigint/);
@@ -32,7 +33,7 @@ test('domain verification checks a fixed DNS-over-HTTPS resolver for the exact T
   assert.match(verifySql, /_lytmoz-shop-verification\./);
   assert.match(verifySql, /grant execute on function public\.ec_shop_mark_verified\(bigint, uuid\) to service_role/);
   assert.match(edge, /https:\/\/cloudflare-dns\.com\/dns-query/);
-  assert.match(edge, /Number\(answer\.type\) === 16/);
+  assert.match(dns, /Number\(answer\?\.type\) === 16/);
   assert.match(edge, /ec_shop_mark_verified/);
   assert.doesNotMatch(edge, /fetch\(.*challenge\.domain/);
 });

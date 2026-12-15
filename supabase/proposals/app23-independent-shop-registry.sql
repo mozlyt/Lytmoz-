@@ -8,7 +8,7 @@ create table public.commerce_shops (
   name text not null check (char_length(btrim(name)) between 2 and 120),
   slug text not null unique check (slug ~ '^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$'),
   domain text not null check (domain = lower(domain) and char_length(domain) between 4 and 253
-    and domain !~ '[/@:#?]' and domain ~ '^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\\.[a-z]{2,}$'),
+    and domain !~ '[/@:#?]' and domain ~ '^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$'),
   client_id uuid references public.profiles(id) on delete set null,
   organization_id bigint references public.organizations(id) on delete set null,
   catalog_provider text not null default 'manual' check (catalog_provider in ('manual', 'shopify', 'woocommerce', 'custom')),
@@ -21,7 +21,7 @@ create table public.commerce_shops (
   created_by uuid references public.profiles(id) on delete set null default auth.uid(),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check ((status = 'verified') = (verified_at is not null))
+  check (verified_at is null or verified_at <= now())
 );
 -- Domain uniqueness is scoped to commerce shops only. It does not conflict with platforms.connected_url.
 create unique index commerce_shops_domain_key on public.commerce_shops (lower(domain)) where status <> 'archived';
@@ -64,7 +64,7 @@ begin
   dm := regexp_replace(dm, '/+$', '');
   if char_length(nm) not between 2 and 120 then raise exception 'Give the shop a name (2–120 characters).'; end if;
   if sl !~ '^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$' then raise exception 'Choose a valid shop link name.'; end if;
-  if dm !~ '^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\\.[a-z]{2,}$' or dm ~ '[/@:#?]' then
+  if dm !~ '^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$' or dm ~ '[/@:#?]' then
     raise exception 'Enter a domain only, for example shop.example.com.';
   end if;
   if cp not in ('manual', 'shopify', 'woocommerce', 'custom') then raise exception 'Choose a supported catalogue type.'; end if;

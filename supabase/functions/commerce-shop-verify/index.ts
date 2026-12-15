@@ -1,3 +1,4 @@
+import { hasExactTxt } from "./dns.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -54,8 +55,7 @@ Deno.serve(async (req) => {
   }
   const expected = String(challenge.dns_value || "");
   const answers = Array.isArray(dns?.Answer) ? dns.Answer : [];
-  const found = answers.some((answer: any) => Number(answer.type) === 16 &&
-    String(answer.data || "").replace(/^"|"$/g, "").replace(/"\s+"/g, "") === expected);
+  const found = hasExactTxt(answers, expected);
   if (!found) return json(req, { ok: false, verified: false, dns_name: challenge.dns_name, dns_value: expected,
     error: "The TXT record was not found yet. Add the exact record, wait for DNS to update, then check again." }, 200);
 

@@ -176,8 +176,8 @@ def restore(args):
                 body = json.dumps({
                     "id": bucket_id, "name": bucket["name"],
                     "public": bool(bucket.get("public", False)),
-                    "file_size_limit": bucket.get("file_size_limit"),
-                    "allowed_mime_types": bucket.get("allowed_mime_types")
+                    "fileSizeLimit": bucket.get("file_size_limit"),
+                    "allowedMimeTypes": bucket.get("allowed_mime_types")
                 }).encode()
                 request(api_url(base, "bucket"), key, "POST", body)
             for obj in bucket["objects"]:

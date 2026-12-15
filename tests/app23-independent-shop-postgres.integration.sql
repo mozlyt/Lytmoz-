@@ -207,7 +207,7 @@ end $do$;
 select public.mk_source_add(1, jsonb_build_object('kind','registered_shop','commerce_shop_id',current_setting('app.shop_id')::bigint)) as source_id \gset
 select set_config('app.source_id', :'source_id', false);
 select public.mk_ticket_for(s) as ticket from public.market_sources s where s.id = :source_id;
-do $
+do $do$
 declare a json; b json;
 begin
   a := public.mk_get(1);

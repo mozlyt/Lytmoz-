@@ -52,6 +52,12 @@ begin
     select * into cs from public.commerce_shops where id = nullif(f->>'commerce_shop_id', '')::bigint;
     if not found then raise exception 'Choose a registered shop.'; end if;
     if cs.status <> 'verified' then raise exception 'Verify the shop domain before reading its catalogue.'; end if;
+    if cs.client_id is not null and p.client_id is not null and cs.client_id <> p.client_id then
+      raise exception 'This shop belongs to a different client than the marketplace.' using errcode = '42501';
+    end if;
+    if cs.organization_id is not null and p.organization_id is not null and cs.organization_id <> p.organization_id then
+      raise exception 'This shop belongs to a different organization than the marketplace.' using errcode = '42501';
+    end if;
     if cs.catalog_provider not in ('shopify', 'woocommerce') then
       raise exception 'This shop needs a supported public Shopify or WooCommerce catalogue before it can sync.';
     end if;

@@ -78,9 +78,9 @@ begin
    'owner_profile_id',c.owner_profile_id,'owner_name',coalesce(nullif(o.name,''),o.email)
   ) order by c.renewal_date nulls last,c.updated_at desc),'[]'::jsonb)
   from public.service_contracts c join public.profiles p on p.id=c.client_id left join public.profiles o on o.id=c.owner_profile_id),
-  'clients',(select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'name',coalesce(nullif(p.name,''),p.email)) order by coalesce(nullif(p.name,''),p.email)),'[]'::jsonb) from public.profiles p where p.role='client'),
-  'people',(select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'name',coalesce(nullif(p.name,''),p.email)) order by coalesce(nullif(p.name,''),p.email)),'[]'::jsonb) from public.staff s join public.profiles p on p.id=s.profile_id where s.status='active'),
-  'projects',(select coalesce(jsonb_agg(jsonb_build_object('id',pr.id,'client_id',pr.client_id,'name',pr.name) order by pr.name),'[]'::jsonb) from public.projects pr)
+  'clients',case when can_manage then (select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'name',coalesce(nullif(p.name,''),p.email)) order by coalesce(nullif(p.name,''),p.email)),'[]'::jsonb) from public.profiles p where p.role='client') else '[]'::jsonb end,
+  'people',case when can_manage then (select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'name',coalesce(nullif(p.name,''),p.email)) order by coalesce(nullif(p.name,''),p.email)),'[]'::jsonb) from public.staff s join public.profiles p on p.id=s.profile_id where s.status='active') else '[]'::jsonb end,
+  'projects',case when can_manage then (select coalesce(jsonb_agg(jsonb_build_object('id',pr.id,'client_id',pr.client_id,'name',pr.name) order by pr.name),'[]'::jsonb) from public.projects pr) else '[]'::jsonb end
  );
 end $$;
 

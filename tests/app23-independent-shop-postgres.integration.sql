@@ -131,4 +131,96 @@ begin
   end;
 end $$;
 
+
+-- Build the minimum App 23 marketplace schema needed to test the registered-shop source adapter.
+alter table public.platforms
+  add column mode text not null default 'create',
+  add column name text not null default 'Test marketplace',
+  add column slug text not null default 'test-marketplace',
+  add column status text not null default 'live',
+  add column settings jsonb not null default '{"currency":"GHS"}'::jsonb,
+  add column connected_url text,
+  add column verified_at timestamptz,
+  add column tech jsonb not null default '{}'::jsonb;
+create table public.connected_businesses (
+  key text primary key, name text not null, enabled boolean not null default true,
+  door_public_key text, door_url text
+);
+create table public.platform_events (
+  id bigint generated always as identity primary key, platform_id bigint not null,
+  at timestamptz not null default now(), kind text not null, detail jsonb not null default '{}'::jsonb,
+  note text, actor uuid
+);
+create table public.market_categories (
+  id bigint generated always as identity primary key, platform_id bigint not null,
+  name text not null, position integer not null default 0
+);
+create table public.market_sources (
+  id bigint generated always as identity primary key,
+  platform_id bigint not null, kind text not null constraint market_sources_kind_check check (kind in ('shop','connected','manual')),
+  label text not null, site_platform_id bigint, business text, fn text,
+  args jsonb not null default '{}'::jsonb, field_map jsonb not null default '{}'::jsonb,
+  item_kind text not null default 'product', buy_url text, currency text not null default 'GHS',
+  last_sync_at timestamptz, last_sync_ok boolean, last_sync_error text, items_seen integer not null default 0,
+  created_by uuid, created_at timestamptz not null default now(),
+  check ((kind = 'shop') = (site_platform_id is not null)),
+  check ((kind = 'connected') = (business is not null and fn is not null))
+);
+create table public.market_items (
+  id bigint generated always as identity primary key, platform_id bigint not null, source_id bigint not null,
+  category_id bigint, position integer not null default 0, name text not null
+);
+create table public.market_taps (
+  item_id bigint not null, day date not null default current_date, platform_id bigint not null,
+  taps integer not null default 0
+);
+create or replace function public.pf_row(p public.platforms) returns jsonb
+language sql stable security definer set search_path to '' as $
+  select jsonb_build_object('id',p.id,'name',p.name,'slug',p.slug,'status',p.status,'kind',p.kind)
+$;
+create or replace function public.pf_public_url(p public.platforms) returns text
+language sql stable security definer set search_path to '' as $
+  select 'https://lytmoz.test/market/?m=' || p.slug
+$;
+create or replace function public.pf_event(pid bigint, kind_ text, detail_ jsonb, note_ text) returns void
+language sql volatile security definer set search_path to '' as $
+  insert into public.platform_events(platform_id,kind,detail,note,actor) values(pid,kind_,coalesce(detail_,'{}'::jsonb),note_,auth.uid())
+$;
+create or replace function public.mk_item_json(i public.market_items) returns jsonb
+language sql stable security definer set search_path to '' as $
+  select jsonb_build_object('id',i.id,'name',i.name)
+$;
+
+\ir ../supabase/proposals/app23-independent-shop-market-source.sql
+
+-- A verified shop from tenant 1 cannot be attached to tenant 2's marketplace.
+set role authenticated;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-0000000000b1"}',false);
+select set_config('app.test_manager','true',false);
+do $ begin
+  begin
+    perform public.mk_source_add(2, jsonb_build_object('kind','registered_shop','commerce_shop_id',:shop_id));
+    raise exception 'FAIL: a shop crossed client/organization boundaries';
+  exception when insufficient_privilege then null;
+  end;
+end $;
+select public.mk_source_add(1, jsonb_build_object('kind','registered_shop','commerce_shop_id',:shop_id)) as source_id \gset
+select public.mk_ticket_for(s) as ticket from public.market_sources s where s.id = :source_id;
+do $
+declare a json; b json;
+begin
+  a := public.mk_get(1);
+  b := public.mk_get(2);
+  if json_array_length(a->'registered_shops') <> 1 then
+    raise exception 'FAIL: marketplace 1 does not see its own registered shop';
+  end if;
+  if json_array_length(b->'registered_shops') <> 0 then
+    raise exception 'FAIL: marketplace 2 sees marketplace 1 registered shops';
+  end if;
+  if not exists (select 1 from public.market_sources where id = :source_id and kind = 'registered_shop') then
+    raise exception 'FAIL: registered shop source was not created';
+  end if;
+end $;
+reset role;
+
 select 'APP23_INDEPENDENT_SHOP_POSTGRES_TESTS_PASSED' as result;

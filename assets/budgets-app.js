@@ -12,7 +12,7 @@
   function open(){var r=root();if(r)r.innerHTML='<p class="muted">Loading budget workspace…</p>';load().then(render);}
   function render(){
     var r=root();if(!r)return;
-    if(S.error){r.innerHTML='<p class="msg err">'+esc(S.error)+'</p><button class="btn ghost" data-budget-retry>Try again</button>';return;}
+    if(S.error){r.innerHTML='<p class="msg err">'+esc(S.error)+'</p><button class="btn ghost" data-budget-retry>Try again</button>';r.querySelector('[data-budget-retry]').onclick=open;return;}
     if(!S.data){r.innerHTML='<p class="muted">Loading…</p>';return;}
     r.innerHTML='<div class="row between" style="gap:12px;flex-wrap:wrap"><div><p class="muted" style="margin:0 0 4px">FINANCE · APP 67</p><h2 class="serif" style="font-size:30px;margin:0">Budgets &amp; Forecasting</h2><p class="muted" style="margin:6px 0 0">Build a plan, label assumptions, submit it for review and keep a decision history.</p></div><span class="pill amber">Planning figures are not actuals</span></div>'+
     '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn '+(S.tab==='profit'?'':'ghost')+'" data-btab="profit">Profit Planner</button><button class="btn '+(S.tab==='service'?'':'ghost')+'" data-btab="service">Service Cost Planner</button><button class="btn '+(S.tab==='saved'?'':'ghost')+'" data-btab="saved">Saved budgets ('+(S.data.plans||[]).length+')</button><button class="btn '+(S.tab==='rules'?'':'ghost')+'" data-btab="rules">Sources &amp; controls</button></div>'+

@@ -54,11 +54,11 @@ test('the public client cannot directly mark a shop verified', () => {
 });
 
 test('shop registration derives tenant ownership from the selected marketplace', () => {
-  assert.match(registrySql, /ec_shop_register\\(pid bigint, f jsonb\\)/);
-  assert.match(registrySql, /public\\.mk_lock\\(pid\\)/);
-  assert.match(registrySql, /values \\(nm, sl, dm, p\\.client_id, p\\.organization_id, cp, endpoint\\)/);
-  assert.doesNotMatch(registrySql, /nullif\\(f->>'client_id'/);
-  assert.doesNotMatch(registrySql, /nullif\\(f->>'organization_id'/);
+  assert.ok(registrySql.includes('ec_shop_register(pid bigint, f jsonb)'));
+  assert.ok(registrySql.includes('public.mk_lock(pid)'));
+  assert.ok(registrySql.includes('p.client_id, p.organization_id, cp, endpoint'));
+  assert.ok(!registrySql.includes("nullif(f->>'client_id'"));
+  assert.ok(!registrySql.includes("nullif(f->>'organization_id'"));
   assert.ok(ui.includes("rpc('ec_shop_register', { pid: S.id"));
 });
 

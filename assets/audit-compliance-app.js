@@ -71,7 +71,7 @@
     if (e.target.id === 'audit-q') A.q = e.target.value;
     if (e.target.id === 'audit-from') A.from = e.target.value;
     if (e.target.id === 'audit-to') A.to = e.target.value;
-    if (['audit-q','audit-from','audit-to'].indexOf(e.target.id) >= 0) LZOwner.repaint();
+    if (['audit-q','audit-from','audit-to'].indexOf(e.target.id) >= 0) { var id = e.target.id, pos = id === 'audit-q' ? e.target.selectionStart : null; LZOwner.repaint(); var el = $(id); if (el) { el.focus(); if (pos !== null && el.setSelectionRange) el.setSelectionRange(pos, pos); } }
   });
   document.addEventListener('change', function (e) {
     if (e.target.id === 'audit-outcome') A.outcome = e.target.value;

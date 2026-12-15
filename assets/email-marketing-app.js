@@ -1,7 +1,7 @@
 // App 58 — Email Marketing. Consent-first contact and campaign workspace; sending is intentionally not enabled.
 (function(){
  if(!window.LZ)return;
- var LZ=window.LZ,sb=LZ.sb,esc=LZ.esc,UI=LZ.ui.for('Email Marketing','inbox'),$=function(id){return document.getElementById(id);};
+ var LZ=window.LZ,sb=LZ.sb,esc=LZ.esc,UI=LZ.ui.for('Email Marketing', 'inbox'),$=function(id){return document.getElementById(id);};
  var S={data:null,error:null,view:'campaigns',editing:null,contactEditing:null};
  var CS={pending:'Pending consent',subscribed:'Subscribed',unsubscribed:'Unsubscribed',bounced:'Bounced',complaint:'Complaint'};
  var CAM={draft:'Draft',ready:'Ready for provider',archived:'Archived'};

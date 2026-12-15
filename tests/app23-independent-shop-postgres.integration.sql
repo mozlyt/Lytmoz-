@@ -204,7 +204,8 @@ do $ begin
   exception when insufficient_privilege then null;
   end;
 end $;
-select public.mk_source_add(1, jsonb_build_object('kind','registered_shop','commerce_shop_id',:shop_id)) as source_id \gset
+select public.mk_source_add(1, jsonb_build_object('kind','registered_shop','commerce_shop_id',current_setting('app.shop_id')::bigint)) as source_id \gset
+select set_config('app.source_id', :'source_id', false);
 select public.mk_ticket_for(s) as ticket from public.market_sources s where s.id = :source_id;
 do $
 declare a json; b json;
@@ -217,7 +218,7 @@ begin
   if json_array_length(b->'registered_shops') <> 0 then
     raise exception 'FAIL: marketplace 2 sees marketplace 1 registered shops';
   end if;
-  if not exists (select 1 from public.market_sources where id = :source_id and kind = 'registered_shop') then
+  if not exists (select 1 from public.market_sources where id = current_setting('app.source_id')::bigint and kind = 'registered_shop') then
     raise exception 'FAIL: registered shop source was not created';
   end if;
 end $;

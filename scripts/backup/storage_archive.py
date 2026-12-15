@@ -151,10 +151,6 @@ def restore(args):
     import subprocess
     with tempfile.TemporaryDirectory(prefix="storage-restore-") as temp:
         unpack = pathlib.Path(temp)
-        subprocess.run([
-            "gpg", "--batch", "--quiet", "--pinentry-mode", "loopback",
-            "--passphrase-fd", "0", "-d", str(source)
-        ], input=os.environ["BACKUP_PASSPHRASE"].encode(), stdout=subprocess.PIPE, check=True)
         decrypted = subprocess.run([
             "gpg", "--batch", "--quiet", "--pinentry-mode", "loopback",
             "--passphrase-fd", "0", "-d", str(source)
@@ -173,7 +169,6 @@ def restore(args):
             encoded_bucket = urllib.parse.quote(bucket_id, safe="")
             bucket_url = api_url(base, "bucket/" + encoded_bucket)
             try:
-                request(base, key, "GET")  # validate connectivity before writes
                 request(bucket_url, key, "GET")
             except RuntimeError as exc:
                 if "HTTP 404" not in str(exc):

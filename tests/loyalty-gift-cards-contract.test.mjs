@@ -41,6 +41,6 @@ test('RPCs require active staff and relevant permissions',()=>{
 test('gift card interface does not collect payment or create public card codes',()=>{
  assert.ok(app.includes('does not collect payment or generate a redeemable public code'));
  assert.ok(app.includes('does not process customer payments'));
- assert.doesNotMatch(app,/\\b(prompt|alert|confirm)\\s*\\(/);
+ assert.doesNotMatch(app,/\b(prompt|alert|confirm)\s*\(/);
  assert.doesNotMatch(app,/stripe|checkout|paymentIntent|access_token/i);
 });

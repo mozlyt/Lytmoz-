@@ -15,7 +15,7 @@ test('App 76 archives database and Supabase Storage for both projects', async ()
   assert.match(run, /storage_archive\.py" archive/);
   assert.match(run, /aws s3 sync/);
   assert.match(run, /head-object/);
-  assert.match(archive, /object\\/list-v2\\//);
+  assert.match(archive, /object\/list-v2\//);
   assert.match(archive, /object_count/);
 });
 

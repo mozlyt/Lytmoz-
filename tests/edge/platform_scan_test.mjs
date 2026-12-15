@@ -6,13 +6,15 @@ let pass = 0, fail = 0;
 const ok = (name, cond, info = "") => { if (cond) pass++; else { fail++; console.log("FAIL", name, info); } };
 const TOKEN = "lytmoz-0123456789abcdef0123456789abcdef";
 function site(routes, log = []) {
-  return async (url) => {
+  return async (url, init = {}) => {
     log.push(url);
     const r = routes[url];
     if (r === "timeout") { const e = new Error("aborted"); e.name = "AbortError"; throw e; }
     if (r === "down") throw new Error("connection refused");
     if (!r) return { status: 404, ok: false, url, headers: { get: () => "text/html" }, text: async () => "not found" };
-    return { status: r.status || 200, ok: (r.status || 200) < 400, url: r.final || url, headers: { get: () => r.type || "text/html" }, text: async () => r.body };
+    return { status: r.status || 200, ok: (r.status || 200) < 400, url: r.final || url,
+      headers: { get: (n) => n.toLowerCase() === "location" ? (r.location || null) : (r.type || "text/html") },
+      text: async () => r.body || "" };
   };
 }
 const verifiedHome = `<!doctype html><html><head><title> Ama  Bakes </title><meta name="lytmoz-site-verification" content="${TOKEN}"><link href="/wp-content/themes/x.css"></head><body class="woocommerce">Hi</body></html>`;
@@ -81,8 +83,22 @@ r = await scanSite(site({ "https://down.example.com/": "down" }), "https://down.
 ok("down site: not reachable", !r.reachable && r.error === "The site could not be reached.");
 r = await scanSite(site({ "https://slow.example.com/": "timeout" }), "https://slow.example.com", TOKEN, false);
 ok("slow site: clear message", r.error === "The site did not answer within 10 seconds.");
-r = await scanSite(site({ "https://amabakes.com/": { body: verifiedHome, final: "http://10.0.0.1/" } }), "https://amabakes.com", TOKEN, false);
-ok("redirect to a private address is stopped", r.error?.startsWith("The site redirected") && Object.keys(r.tech).length === 0);
+log = [];
+r = await scanSite(site({
+  "https://amabakes.com/": { status: 302, location: "http://10.0.0.1/internal", body: "" }
+}, log), "https://amabakes.com", TOKEN, false);
+ok("redirect to a private address is stopped before following it", r.error?.startsWith("The site redirected") && log.length === 1 && Object.keys(r.tech).length === 0, JSON.stringify(log));
+log = [];
+r = await scanSite(site({
+  "https://amabakes.com/": { status: 302, location: "https://attacker.example/collect", body: "" }
+}, log), "https://amabakes.com", TOKEN, false);
+ok("cross-origin redirect is refused before the second request", r.error?.startsWith("The site redirected") && log.length === 1, JSON.stringify(log));
+log = [];
+r = await scanSite(site({
+  "https://amabakes.com/": { status: 301, location: "/home", body: "" },
+  "https://amabakes.com/home": { body: verifiedHome }
+}, log), "https://amabakes.com", TOKEN, false);
+ok("same-origin public redirect is followed manually", r.verified && log.join(",") === "https://amabakes.com/,https://amabakes.com/home", JSON.stringify(log));
 r = await scanSite(site({}), "http://amabakes.com", TOKEN, false);
 ok("http address refused before any request", r.error === "The address is not a public https site." && !r.reachable);
 r = await scanSite(site({ "https://gone.example.com/": { status: 500, body: "err" } }), "https://gone.example.com", TOKEN, false);

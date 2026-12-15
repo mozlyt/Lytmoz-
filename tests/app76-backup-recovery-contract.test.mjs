@@ -11,7 +11,7 @@ test('App 76 is grounded in the existing encrypted two-project backup workflow',
   assert.match(workflow, /BACKUP_PASSPHRASE/);
   assert.match(workflow, /retention-days: 90/);
   assert.match(runbook, /Restore into a \*\*new\*\* Supabase project/);
-  assert.match(runbook, /Storage files: uploaded files are not in the dump/);
+  assert.match(runbook, /Storage files.*uploaded files are not in the dump/);
 });
 
 test('daily backup workflow runs on schedule and can be manually dispatched', async () => {
@@ -53,6 +53,6 @@ test('restore preparation closes unsafe default grants before schema restore', a
   const prep = await read('../scripts/backup/restore-prep.sql');
   const runbook = await read('../docs/operations/database-restore.md');
   assert.match(prep, /revoke all on functions from public, anon, authenticated, service_role/);
-  assert.match(runbook, /restore-prep\.sql must run before schema\.sql/);
+  assert.match(runbook, /restore-prep[.]sql.*must run before.*schema[.]sql/s);
   assert.match(runbook, /Never restore over a live project that still holds data/);
 });

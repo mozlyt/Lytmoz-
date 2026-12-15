@@ -135,7 +135,7 @@ def archive(args):
             "gpg", "--batch", "--yes", "--quiet", "--pinentry-mode", "loopback",
             "--passphrase-fd", "0", "--symmetric", "--cipher-algo", "AES256",
             "-o", str(encrypted), str(plain)
-        ], input=os.environ["BACKUP_PASSPHRASE"].encode(), check=True)
+        ], input=(os.environ["BACKUP_PASSPHRASE"] + "\n").encode(), check=True)
         plain.unlink()
         checksum = hashlib.sha256(encrypted.read_bytes()).hexdigest()
         (out / (encrypted.name + ".sha256")).write_text(
@@ -191,7 +191,7 @@ def restore(args):
                 path = urllib.parse.quote(obj["path"], safe="/")
                 url = api_url(base, "object/" + encoded_bucket + "/" + path)
                 request(url, key, "POST", data, obj.get("content_type"),
-                        {"x-upsert": "true", "Cache-Control": obj.get("cache_control", "max-age=3600")})
+                        {"x-upsert": "true", "Cache-Control": obj.get("cache_control", "max-age=3600"),\n                         "x-metadata": json.dumps(obj.get("metadata") or {})})
         print(f"Storage restore completed for {manifest['object_count']} objects.")
 
 

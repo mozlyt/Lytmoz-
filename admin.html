@@ -171,6 +171,7 @@
 <section data-panel="pl" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-gantt"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Planning</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Who does what on which day, against the time they have.</p></div></div><div id="pl-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="cal" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Calendar</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Your shared Lytmoz schedule. Private events remain visible only to their creator.</p></div></div><div id="cal-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="budget" class="stack" hidden><div id="budget-root" class="stack" style="gap:14px"></div></section>
+<section data-panel="fixedassets" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Fixed Assets</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Asset register, depreciation estimates and asset status history.</p></div></div><div id="fa-root" class="stack" style="gap:14px"><p class="muted">Loading fixed assets…</p></div></section>
 <section data-panel="ap" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-cal-check"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Appointments</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Client meetings: who, when, where, and how they went.</p></div></div><div id="ap-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="fs" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Field Service</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Work at clients' sites: who goes, when, what was done and signed off.</p></div></div><div id="fs-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="hd" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Helpdesk</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Every client request as a ticket: who has it, how long they have waited, and how it was resolved.</p></div></div><div id="hd-cw" class="stack" style="gap:14px"></div><div id="hd-root" class="stack" style="gap:14px"></div></section>
@@ -405,6 +406,7 @@
 <script src="assets/timesheets-app.js?v=2"></script>
 <script src="assets/planning-app.js?v=2"></script>
 <script src="assets/budgets-app.js?v=1"></script>
+<script src="assets/fixed-assets-app.js?v=1"></script>
 <script src="assets/appointments-app.js?v=2"></script>
 <script src="apps/calendar/calendar-app.js?v=2"></script>
 <script src="assets/fieldservice-app.js?v=2"></script>
@@ -1520,6 +1522,7 @@ if (hasPerm('socialmedia.view') || hasPerm('socialmedia.manage')) html = '<butto
     if (hasPerm('plm.view') || hasPerm('plm.manage') || hasPerm('plm.review')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="plm">' + IC('blocks') + '<span>Product Lifecycle</span></button>' + html;
     if (hasPerm('repairs.view') || hasPerm('repairs.manage') || hasPerm('repairs.review')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="repairsreturns">' + IC('wrench') + '<span>Repairs &amp; Returns</span></button>' + html;
     if (hasPerm('delivery.view') || hasPerm('delivery.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="shippingdelivery">' + IC('truck') + '<span>Shipping &amp; Delivery</span></button>' + html;
+    if (hasPerm('fixedassets.view') || hasPerm('fixedassets.manage') || hasPerm('fixedassets.dispose')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="fixedassets">' + IC('box') + '<span>Fixed Assets</span></button>' + html;
     if (hasPerm('loyalty.view') || hasPerm('loyalty.manage') || hasPerm('loyalty.redeem')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="loyalty">' + IC('tag') + '<span>Loyalty &amp; Gift Cards</span></button>' + html;
     if (hasPerm('surveys.view') || hasPerm('surveys.respond') || hasPerm('surveys.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="surveys">' + IC('star') + '<span>Surveys &amp; Feedback</span></button>' + html;
     if (hasPerm('events.view') || hasPerm('events.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="events">' + IC('calendar') + '<span>Events</span></button>' + html;
@@ -3004,6 +3007,7 @@ if (tab === 'socialmedia' && window.LZSocialMedia) LZSocialMedia.open(sub);
     if (tab === 'plm' && window.LZPLM) LZPLM.open(sub);
     if (tab === 'repairsreturns' && window.LZRepairsReturns) LZRepairsReturns.open(sub);
     if (tab === 'shippingdelivery' && window.LZShippingDelivery) LZShippingDelivery.open(sub);
+    if (tab === 'fixedassets' && window.LZFixedAssets) LZFixedAssets.open(sub);
     if (tab === 'loyalty' && window.LZLoyalty) LZLoyalty.open(sub);
     if (tab === 'surveys' && window.LZSurveys) LZSurveys.open(sub);
     if (tab === 'events' && window.LZEvents) LZEvents.open(sub);

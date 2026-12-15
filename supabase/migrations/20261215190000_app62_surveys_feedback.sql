@@ -24,6 +24,7 @@ create table public.hq_survey_responses (
  respondent_name text check(respondent_name is null or char_length(respondent_name)<=140),
  email text check(email is null or (char_length(email)<=254 and email ~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$')),
  answers jsonb not null default '{}'::jsonb check(jsonb_typeof(answers)='object'),
+ questions_snapshot jsonb not null default '[]'::jsonb check(jsonb_typeof(questions_snapshot)='array'),
  rating smallint check(rating is null or rating between 1 and 5),
  feedback text not null default '' check(char_length(feedback)<=3000),
  recorded_by uuid references public.profiles(id) on delete set null default auth.uid(),
@@ -61,7 +62,7 @@ begin
  return jsonb_build_object(
   'can_manage',can_manage,'can_respond',can_respond,
   'surveys',(select coalesce(jsonb_agg(jsonb_build_object('id',s.id,'title',s.title,'description',s.description,'questions',s.questions,'question_count',jsonb_array_length(s.questions),'status',s.status,'response_count',(select count(*) from public.hq_survey_responses r where r.survey_id=s.id)) order by s.created_at desc),'[]'::jsonb) from public.hq_surveys s where can_manage or can_view or s.status='active'),
-  'responses',case when can_manage then (select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'survey_id',r.survey_id,'survey_title',s.title,'respondent_name',r.respondent_name,'email',r.email,'answers',(select coalesce(jsonb_agg(jsonb_build_object('question',q.value->>'prompt','answer',r.answers->>(q.value->>'prompt')) order by q.ordinality),'[]'::jsonb) from jsonb_array_elements(s.questions) with ordinality q(value,ordinality)),'rating',r.rating,'feedback',r.feedback,'created_at',r.created_at) order by r.created_at desc),'[]'::jsonb) from public.hq_survey_responses r join public.hq_surveys s on s.id=r.survey_id) else '[]'::jsonb end,
+  'responses',case when can_manage then (select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'survey_id',r.survey_id,'survey_title',s.title,'respondent_name',r.respondent_name,'email',r.email,'answers',(select coalesce(jsonb_agg(jsonb_build_object('question',q.value->>'prompt','answer',r.answers->>(q.value->>'prompt')) order by q.ordinality),'[]'::jsonb) from jsonb_array_elements(r.questions_snapshot) with ordinality q(value,ordinality)),'rating',r.rating,'feedback',r.feedback,'created_at',r.created_at) order by r.created_at desc),'[]'::jsonb) from public.hq_survey_responses r join public.hq_surveys s on s.id=r.survey_id) else '[]'::jsonb end,
   'stats',case when can_manage then jsonb_build_object('surveys',(select count(*) from public.hq_surveys),'active',(select count(*) from public.hq_surveys where status='active'),'responses',(select count(*) from public.hq_survey_responses)) else jsonb_build_object('surveys',(select count(*) from public.hq_surveys where status='active'),'active',(select count(*) from public.hq_surveys where status='active'),'responses',0) end
  );
 end $$;
@@ -87,12 +88,13 @@ end $$;
 
 create or replace function public.surveys_response_save(survey_id_ bigint,respondent_name_ text,email_ text,answers_ jsonb,rating_ smallint,feedback_ text)
 returns bigint language plpgsql security definer set search_path='' as $$
-declare out_id bigint;
+declare out_id bigint; questions_snapshot_ jsonb;
 begin
  if not (public.is_admin() or public.has_permission('surveys.respond') or public.has_permission('surveys.manage')) or not public.ap_active_staff(auth.uid()) then raise exception 'You cannot record survey responses.' using errcode='42501'; end if;
  if char_length(coalesce(respondent_name_,''))>140 or char_length(coalesce(email_,''))>254 or (nullif(trim(coalesce(email_,'')),'') is not null and email_ !~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$') or jsonb_typeof(answers_)<>'object' or rating_ is not null and rating_ not between 1 and 5 or char_length(coalesce(feedback_,''))>3000 then raise exception 'Check the response details.'; end if;
- if not exists(select 1 from public.hq_surveys where id=survey_id_ and status='active') then raise exception 'Only active surveys can receive responses.'; end if;
- insert into public.hq_survey_responses(survey_id,respondent_name,email,answers,rating,feedback) values(survey_id_,nullif(trim(respondent_name_),''),nullif(trim(email_),''),coalesce(answers_,'{}'::jsonb),rating_,coalesce(feedback_,'')) returning id into out_id;
+ select questions into questions_snapshot_ from public.hq_surveys where id=survey_id_ and status='active' for key share;
+ if not found then raise exception 'Only active surveys can receive responses.'; end if;
+ insert into public.hq_survey_responses(survey_id,respondent_name,email,answers,questions_snapshot,rating,feedback) values(survey_id_,nullif(trim(respondent_name_),''),nullif(trim(email_),''),coalesce(answers_,'{}'::jsonb),questions_snapshot_,rating_,coalesce(feedback_,'')) returning id into out_id;
  insert into public.hq_survey_events(survey_id,response_id,kind,detail) values(survey_id_,out_id,'response_recorded',jsonb_build_object('has_rating',rating_ is not null));
  return out_id;
 end $$;

@@ -21,6 +21,8 @@ test('response capture validates active survey, contact data, rating and answers
  assert.ok(sql.includes("rating_ is not null and rating_ not between 1 and 5"));
  assert.ok(sql.includes("jsonb_typeof(answers_)<>'object'"));
  assert.ok(sql.includes('surveys_response_save'));
+ assert.ok(sql.includes('questions_snapshot jsonb'));
+ assert.ok(sql.includes('questions_snapshot_,rating_'));
 });
 test('response details and contact data are returned only to survey managers',()=>{
  assert.ok(sql.includes('case when can_manage then'));

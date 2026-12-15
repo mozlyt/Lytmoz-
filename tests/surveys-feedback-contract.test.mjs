@@ -35,6 +35,7 @@ test('direct table access is revoked and event history is append-only',()=>{
 test('management and response RPCs require active staff and the correct permission',()=>{
  assert.ok(sql.includes('public.ap_active_staff(auth.uid())'));
  assert.ok(sql.includes('surveys.respond'));
+ assert.ok(app.includes("S.data.can_respond&&s.status==='active'"));
  assert.ok(sql.includes('surveys.manage'));
 });
 test('survey UI clearly excludes public links and external distribution',()=>{

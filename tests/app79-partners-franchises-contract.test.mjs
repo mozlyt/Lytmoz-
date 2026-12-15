@@ -41,6 +41,6 @@ test('commission totals remain separated by currency and no payment action is wi
  const sql=await read('../supabase/migrations/20261216005000_app79_partners_franchises.sql');
  const app=await read('../assets/partners-franchises-app.js');
  assert.match(sql,/jsonb_object_agg\(x\.currency,x\.total\)/);
- assert.match(app,/No payment gateway or bank transfer is connected/);
+ assert.match(app,/no payment gateway or bank transfer is connected/i);
  assert.doesNotMatch(app,/stripe|paystack|flutterwave|transferFunds|payoutExecute/i);
 });

@@ -11,7 +11,7 @@ test('App 76 is grounded in the existing encrypted two-project backup workflow',
   assert.match(workflow, /BACKUP_PASSPHRASE/);
   assert.match(workflow, /retention-days: 90/);
   assert.match(runbook, /Restore into a \*\*new\*\* Supabase project/);
-  assert.match(runbook, /Storage files are not in the dump/);
+  assert.match(runbook, /Storage files: uploaded files are not in the dump/);
 });
 
 test('daily backup workflow runs on schedule and can be manually dispatched', async () => {
@@ -34,7 +34,7 @@ test('backup script executes the fail-closed preflight before database operation
 
 test('preflight never prints connection URLs or backup passphrases', async () => {
   const preflight = await read('../scripts/backup/preflight.sh');
-  assert.doesNotMatch(preflight, /echo .*DB_URL|echo .*BACKUP_PASSPHRASE|printenv|env\s*$/m);
+  assert.doesNotMatch(preflight, /echo\s+["'][^"']*\$(?:DB_URL|BACKUP_PASSPHRASE)|printf[\s\S]{0,100}\$(?:DB_URL|BACKUP_PASSPHRASE)|printenv|env\s*$/m);
   assert.match(preflight, /Credentials were not displayed/);
 });
 

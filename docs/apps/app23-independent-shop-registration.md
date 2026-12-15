@@ -22,9 +22,10 @@ A website and a shop may intentionally share the same domain. The new commerce_s
 1. Register a shop on shop.example.com without creating a Website Builder record.
 2. Register a Website Builder website on the same domain; both records coexist independently.
 3. Reject a second non-archived commerce shop on the same normalized domain.
-4. Keep the shop pending until a real domain proof is completed.
-5. Route products/services to App 23 catalogue and Blog separately to the Blog app.
-6. After verification, allow the shop to become a marketplace source without requiring a website registration.
-7. Ensure connected shop orders/bookings/support/payments route to Sales/Appointments/Helpdesk/Invoicing respectively.
+4. Keep the shop pending until the `_lytmoz-shop-verification` DNS TXT challenge is observed.
+5. After verification, attach Shopify/WooCommerce as a marketplace source and sync products/services.
+6. Route products/services to App 23 catalogue and Blog separately to the Blog app.
+7. Allow the shop to become a marketplace source without requiring a website registration.
+8. Ensure connected shop orders/bookings/support/payments route to Sales/Appointments/Helpdesk/Invoicing respectively.
 
 This is a migration proposal only. It has not been applied to either Supabase project.

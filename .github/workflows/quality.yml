@@ -19,5 +19,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Validate backup scripts
+        run: |
+          bash -n scripts/backup/preflight.sh scripts/backup/run.sh
+          python3 -m py_compile scripts/backup/storage_archive.py
       - name: Run source-level safety tests
         run: npm test

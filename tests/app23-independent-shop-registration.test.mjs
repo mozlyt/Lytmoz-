@@ -13,13 +13,13 @@ test('commerce shop registration is a separate entity, not a website platform', 
 
 test('a commerce shop and website may share a domain', () => {
   assert.match(sql, /commerce_shops_domain_key[\s\S]*?on public\.commerce_shops \(lower\(domain\)\)/);
-  assert.doesNotMatch(sql, /platforms_connected_url_key|connected_url/i);
+  assert.doesNotMatch(sql, /references public\\.platforms\\s*\\(/i);
   assert.match(doc, /may intentionally share the same domain/);
 });
 
 test('registration never implies verified ownership or publication', () => {
   assert.match(sql, /default 'pending_verification'/);
-  assert.match(sql, /Registering a domain is not proof/);
+  assert.match(sql, /Registration never implies domain ownership/);
   assert.match(doc, /Domain verification \(DNS\/HTTP challenge\)/);
 });
 

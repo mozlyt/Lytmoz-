@@ -1,6 +1,6 @@
 # Project-driven Website and App Delivery
 
-Status: implementation contract and first HQ handoff. This document does not claim that GitHub repository creation, Cloudflare Pages deployment, or Supabase project provisioning is already implemented.
+Status: implementation contract and first HQ handoff. This document does not claim that GitHub repository creation, Cloudflare Pages deployment, or Supabase project provisioning is already implemented. The current implementation does not create repositories, write source files, create Pages projects, deploy builds or provision Supabase backends.
 
 ## Product intent
 

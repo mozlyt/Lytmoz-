@@ -49,7 +49,7 @@ revoke all on public.commerce_shops, public.commerce_shop_events from public, an
 
 -- Register a shop independently of Website Builder. Registration never implies domain ownership or publication.
 create or replace function public.ec_shop_register(pid bigint, f jsonb)
- returns jsonb language plpgsql volatile security definer set search_path to '' as $
+ returns jsonb language plpgsql volatile security definer set search_path to '' as $func$
 declare
   p public.platforms := public.mk_lock(pid);
   nm text := btrim(coalesce(f->>'name', ''));
@@ -75,7 +75,7 @@ begin
   values (s.id, 'registered', jsonb_build_object('name', s.name, 'domain', s.domain, 'catalog_provider', s.catalog_provider, 'website_builder_linked', false));
   return jsonb_build_object('id', s.id, 'name', s.name, 'slug', s.slug, 'domain', s.domain,
     'catalog_provider', s.catalog_provider, 'status', s.status, 'verified_at', s.verified_at);
-end $$;
+end $func$;
 
 create or replace function public.ec_shop_list()
  returns json language plpgsql stable security definer set search_path to '' as $$

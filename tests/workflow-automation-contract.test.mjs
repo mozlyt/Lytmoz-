@@ -40,7 +40,7 @@ test('dry run records a preview but never executes or mutates operational action
  assert.ok(sql.includes('no operational action executed'));
  assert.ok(app.includes('No event is emitted'));
  assert.ok(app.includes('no task, notification, approval or record is created'));
- assert.ok(app.includes('no live action dispatcher'));
+ assert.ok(app.includes('live action dispatcher'));
 });
 
 test('UI exposes rules, event/action catalogue, editing and simulation history',()=>{

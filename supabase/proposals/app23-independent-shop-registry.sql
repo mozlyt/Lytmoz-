@@ -94,5 +94,5 @@ begin
   ) order by s.created_at desc) from public.commerce_shops s where s.status <> 'archived'), '[]'::json);
 end $$;
 revoke all on function public.commerce_shop_event_immutable(), public.ec_shop_register(bigint, jsonb), public.ec_shop_list() from public, anon, authenticated;
-grant execute on function public.ec_shop_register(jsonb), public.ec_shop_list() to authenticated;
+grant execute on function public.ec_shop_register(bigint, jsonb), public.ec_shop_list() to authenticated;
 commit;

@@ -7,7 +7,6 @@ const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
 test("App 74 is exposed through the existing owner Governance workspace", async () => {
   const html = await read("../admin.html");
   const js = await read("../assets/governance.js");
-  assert.match(html, /assets\\/governance\\.js/);
   assert.match(html, /assets\/governance\.js/);
   assert.match(js, /LZOwner\.addPage\('governance'/);
   for (const tab of ["overview", "admins", "apps", "sessions", "log"]) assert.ok(js.includes("'" + tab + "'"));

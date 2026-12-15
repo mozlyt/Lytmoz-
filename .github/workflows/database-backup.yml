@@ -39,11 +39,19 @@ jobs:
       DB_URL: ${{ matrix.db == 'lytmoz' && secrets.LYTMOZ_DB_URL || secrets.MOZLYT_DB_URL }}
       SECRET_NAME: ${{ matrix.db == 'lytmoz' && 'LYTMOZ_DB_URL' || 'MOZLYT_DB_URL' }}
       BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      ARCHIVE_S3_ENDPOINT: ${{ secrets.ARCHIVE_S3_ENDPOINT }}
+      ARCHIVE_S3_BUCKET: ${{ secrets.ARCHIVE_S3_BUCKET }}
+      ARCHIVE_S3_REGION: ${{ secrets.ARCHIVE_S3_REGION }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.ARCHIVE_S3_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.ARCHIVE_S3_SECRET_ACCESS_KEY }}
     steps:
       - name: Check the secrets are set
         run: |
           if [ -z "$DB_URL" ]; then echo "::error::Add the secret $SECRET_NAME: the project's Session pooler connection string from Supabase > Connect."; exit 1; fi
           if [ ${#BACKUP_PASSPHRASE} -lt 20 ]; then echo "::error::Add the secret BACKUP_PASSPHRASE (at least 20 characters)."; exit 1; fi
+          for name in ARCHIVE_S3_ENDPOINT ARCHIVE_S3_BUCKET ARCHIVE_S3_REGION AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            if [ -z "${!name}" ]; then echo "::error::Missing GitHub Actions secret for $name."; exit 1; fi
+          done
           pw=$(python3 -c 'import os,urllib.parse as u; print(u.unquote(u.urlsplit(os.environ["DB_URL"]).password or ""))')
           if [ -n "$pw" ]; then echo "::add-mask::$pw"; fi
 

@@ -31,6 +31,15 @@ gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 3 --symmetric
   -o "$OUT/$NAME-$STAMP.tar.gz.gpg" "$TMP/backup.tar.gz" 3<<<"$BACKUP_PASSPHRASE"
 (cd "$OUT" && sha256sum "$NAME-$STAMP.tar.gz.gpg" > "$NAME-$STAMP.sha256")
 
+echo "3b. Uploading encrypted archive and checksum to private Cloudflare R2"
+command -v aws >/dev/null || { echo "::error::AWS CLI is required for the R2 upload."; exit 1; }
+PREFIX="$NAME/$STAMP"
+aws --endpoint-url "$ARCHIVE_S3_ENDPOINT" s3 cp "$OUT/$NAME-$STAMP.tar.gz.gpg" "s3://$ARCHIVE_S3_BUCKET/$PREFIX/$NAME-$STAMP.tar.gz.gpg" --region "$ARCHIVE_S3_REGION" --no-progress
+aws --endpoint-url "$ARCHIVE_S3_ENDPOINT" s3 cp "$OUT/$NAME-$STAMP.sha256" "s3://$ARCHIVE_S3_BUCKET/$PREFIX/$NAME-$STAMP.sha256" --region "$ARCHIVE_S3_REGION" --no-progress
+aws --endpoint-url "$ARCHIVE_S3_ENDPOINT" s3api head-object --bucket "$ARCHIVE_S3_BUCKET" --key "$PREFIX/$NAME-$STAMP.tar.gz.gpg" --region "$ARCHIVE_S3_REGION" >/dev/null
+aws --endpoint-url "$ARCHIVE_S3_ENDPOINT" s3api head-object --bucket "$ARCHIVE_S3_BUCKET" --key "$PREFIX/$NAME-$STAMP.sha256" --region "$ARCHIVE_S3_REGION" >/dev/null
+echo "R2 upload and object existence verification passed."
+
 echo "4. Restore test: decrypting the encrypted file into a fresh throwaway Supabase database"
 if [ "${FRESH:-1}" = 1 ]; then (cd "$WORK" && "$SB" stop --no-backup >/dev/null 2>&1 || true; "$SB" db start >/dev/null); fi
 mkdir "$TMP/r"

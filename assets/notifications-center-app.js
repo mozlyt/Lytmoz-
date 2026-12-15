@@ -2,7 +2,7 @@
 (function(){
  'use strict';
  if(!window.LZ)return;
- var LZ=window.LZ,sb=LZ.sb,esc=LZ.esc,UI=LZ.ui.for('Notifications Center','bell');
+ var LZ=window.LZ,sb=LZ.sb,esc=LZ.esc,UI=LZ.ui.for('Notifications Center', 'bell');
  var S={data:null,error:null,filter:'all',busy:false};
  function rpc(fn,args){return sb.rpc(fn,args||{}).then(function(r){if(r.error)throw r.error;return r.data;});}
  function friendly(e){var m=e&&e.message||'Something went wrong.';if(/schema cache|PGRST202|Could not find the function/i.test(m))return 'Notifications Center needs its database migration before it can be used.';if(/42501|permission/i.test(m))return 'Your account does not have permission to perform that notification action.';return m;}

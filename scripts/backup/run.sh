@@ -7,7 +7,9 @@
 # Output: $OUT/<name>-<date>.tar.gz.gpg (encrypted roles.sql, schema.sql, data.sql) and $OUT/report.md
 set -euo pipefail
 : "${NAME:?}" "${DB_URL:?}" "${BACKUP_PASSPHRASE:?}" "${WORK:?}" "${OUT:?}"
-HERE="$(cd "$(dirname "$0")" && pwd)"; FP="$HERE/../../tests/db/fingerprint.sql"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+bash "$HERE/preflight.sh"
+FP="$HERE/../../tests/db/fingerprint.sql"
 SB="${SUPABASE:-supabase}"; STAMP="$(date -u +%Y-%m-%d)"; TMP="$(mktemp -d)"; mkdir -p "$OUT"
 trap 'rm -rf "$TMP"' EXIT
 CONTAINER="supabase_db_$(basename "$WORK")"

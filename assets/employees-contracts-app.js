@@ -131,7 +131,6 @@
       E.data = data || { people: [], contracts: [], events: [] };
       if (!E.selected || !(E.data.people || []).some(function (p) { return p.id === E.selected; })) E.selected = E.data.people && E.data.people[0] ? E.data.people[0].id : null;
       E.contractEdit = null;
-      if (E.note !== 'new-contract') E.note = null;
     }).catch(function (err) { E.err = friendly(err); }).then(function () { E.busy = false; paint(); });
   }
   function formValue(f, name) { var x = f.elements.namedItem(name); return x ? x.value.trim() : ''; }

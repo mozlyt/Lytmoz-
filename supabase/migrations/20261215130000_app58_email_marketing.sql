@@ -69,7 +69,7 @@ begin
  if not (can_manage or public.has_permission('emailmarketing.view')) then raise exception 'You cannot view Email Marketing.' using errcode='42501'; end if;
  return jsonb_build_object(
   'can_manage',can_manage,
-  'contacts',(select coalesce(jsonb_agg(jsonb_build_object('id',c.id,'email',c.email,'display_name',c.display_name,'tags',c.tags,'consent_status',c.consent_status,'consent_source',c.consent_source,'consented_at',c.consented_at,'unsubscribed_at',c.unsubscribed_at) order by c.created_at desc),'[]'::jsonb) from public.email_marketing_contacts c),
+  'contacts',case when can_manage then (select coalesce(jsonb_agg(jsonb_build_object('id',c.id,'email',c.email,'display_name',c.display_name,'tags',c.tags,'consent_status',c.consent_status,'consent_source',c.consent_source,'consented_at',c.consented_at,'unsubscribed_at',c.unsubscribed_at) order by c.created_at desc),'[]'::jsonb) from public.email_marketing_contacts c) else '[]'::jsonb end,
   'campaigns',(select coalesce(jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,'subject',c.subject,'preview_text',c.preview_text,'body_text',c.body_text,'audience_tag',c.audience_tag,'status',c.status,'updated_at',c.updated_at,'eligible_count',(select count(*) from public.email_marketing_contacts x where x.consent_status='subscribed' and (c.audience_tag is null or c.audience_tag=any(x.tags)))) order by c.updated_at desc),'[]'::jsonb) from public.email_marketing_campaigns c),
   'stats',jsonb_build_object(
    'contacts',(select count(*) from public.email_marketing_contacts),

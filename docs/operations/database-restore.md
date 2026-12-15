@@ -65,3 +65,17 @@ The restore recreates missing buckets and uploads objects with upsert enabled af
 - Vault secrets, Auth provider settings, Edge Functions and scheduled jobs still require separate recovery procedures.
 - Keep the passphrase offline. If it is lost, encrypted archives cannot be opened.
 - Do not claim disaster recovery is complete until a controlled database and Storage restore has been performed and verified.
+
+## Database restore
+
+Database recovery remains the existing App 76 procedure:
+
+1. Create a new replacement Supabase project and obtain its Session Pooler URL.
+2. Download the matching encrypted database package from the independent archive bucket.
+3. Verify its SHA-256 checksum, then decrypt it with the offline BACKUP_PASSPHRASE.
+4. Restore roles, run scripts/backup/restore-prep.sql before schema.sql, then restore data.sql.
+5. Compare row counts and the structural fingerprint with the backup run report.
+6. Reconfigure Vault secrets, Edge Functions, scheduled jobs and Auth provider settings separately.
+7. Restore Storage objects using the Storage procedure above. Do not repoint production until both database and Storage checks pass.
+
+The existing database restore preparation is security-sensitive: it closes default grants before restoring functions. Never skip it, and never restore over a live project that still contains required data.

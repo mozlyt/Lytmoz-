@@ -40,3 +40,26 @@ jobs:
         run: deno check --node-modules-dir=auto supabase/functions/commerce-shop-verify/index.ts
       - name: Test DNS TXT verification helper
         run: deno test --node-modules-dir=auto supabase/functions/commerce-shop-verify/dns_test.ts
+
+  postgres-integration-checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: app23_test
+          POSTGRES_DB: app23_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d app23_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:app23_test@localhost:5432/app23_test
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Apply App 23 independent shop SQL and verify isolation
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/app23-independent-shop-postgres.integration.sql

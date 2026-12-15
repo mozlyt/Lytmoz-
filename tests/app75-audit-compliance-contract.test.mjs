@@ -31,7 +31,7 @@ test('CSV evidence export is filtered and excludes before/after payloads and sec
   const app = await read('../assets/audit-compliance-app.js');
   assert.match(app, /function exportCsv\(\)/);
   assert.match(app, /lytmoz-audit-/);
-  assert.match(app, /before\/after payloads and secrets are intentionally excluded/);
+  assert.match(app, /before\/after payloads and secrets are intentionally excluded/i);
   assert.match(app, /var header = \['id','at','actor','actor_tier','event','outcome','severity','target_profile','reason','request_id'\]/);
   assert.doesNotMatch(app, /SUPABASE_SERVICE_ROLE_KEY|service_role|access_token|refresh_token/i);
 });
@@ -40,7 +40,7 @@ test('audit interface explicitly communicates read-only and immutable evidence',
   const app = await read('../assets/audit-compliance-app.js');
   assert.match(app, /Historical events are immutable/);
   assert.match(app, /This view is read-only/);
-  assert.match(app, /Exporting does not modify it/);
+  assert.match(app, /exporting does not modify it/i);
   const sql = await read('../supabase/proposals/governance-engine.sql');
   assert.match(sql, /before update or delete on public\.gov_security_events/);
 });

@@ -39,7 +39,7 @@ test('meeting records capture agenda, minutes, decisions, attendees and follow-u
 });
 
 test('the UI exposes meeting creation, attendee capture, meeting records and action tracking',()=>{
- for(const s of ['mv_meeting_create','mv_meeting_update','mv_attendee_add','mv_action_create','mv_action_update','Meeting minutes','Meetings & Video']) assert.ok(app.includes(s));
+ for(const s of ['mv_meeting_create','mv_meeting_update','mv_attendee_add','mv_action_create','mv_action_update','Minutes','Meetings & Video']) assert.ok(app.includes(s));
  assert.ok(app.includes('HTTPS'));
  assert.ok(!/\b(prompt|alert|confirm)\s*\(/.test(app));
 });

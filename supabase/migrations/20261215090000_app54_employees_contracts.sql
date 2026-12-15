@@ -227,9 +227,9 @@ begin
   if not comp_manage and (currency_ is not null or pay_amount_ is not null or pay_frequency_ is not null) then
     raise exception 'You do not have permission to change compensation.' using errcode = '42501';
   end if;
-  if comp_manage and pay_amount_ is not null and (currency_ !~ '^[A-Z]{3}$' or pay_frequency_ not in ('hourly','daily','weekly','monthly','annual','fixed')) then
-    raise exception 'Compensation needs a currency and pay frequency.';
-  end if;
+  if comp_manage and (
+    (pay_amount_ is null and (currency_ is not null or pay_frequency_ is not null))
+    or (pay_amount_ is not null and (currency_ is null or currency_ !~ '^[A-Z]{3}
   if contract_id is not null then
     select * into old from public.employment_contracts where id = contract_id for update;
     if not found or old.profile_id <> person then raise exception 'Contract not found.'; end if;
@@ -237,8 +237,57 @@ begin
   if status_ = 'active' and exists (
     select 1 from public.employment_contracts c
     where c.profile_id = person and c.status = 'active' and c.id is distinct from contract_id
-      and daterange(c.starts_on, coalesce(c.ends_on, 'infinity'::date), '[]')
-          && daterange(starts_on_, coalesce(ends_on_, 'infinity'::date), '[]')
+      and daterange(c.starts_on, c.ends_on, '[]')
+          && daterange(starts_on_, ends_on_, '[]')
+  ) then raise exception 'This employee already has an active contract covering those dates.'; end if;
+
+  if contract_id is null then
+    insert into public.employment_contracts (profile_id, title, contract_type, starts_on, ends_on, status,
+      hours_per_week, currency, pay_amount, pay_frequency, signed_on, document_reference, notes, created_by, updated_by)
+    values (person, trim(title_), contract_type_, starts_on_, ends_on_, status_, hours_per_week_,
+      case when comp_manage then currency_ end, case when comp_manage then pay_amount_ end,
+      case when comp_manage then pay_frequency_ end, signed_on_, nullif(trim(document_reference_), ''),
+      nullif(trim(notes_), ''), auth.uid(), auth.uid()) returning id into new_id;
+    insert into public.employee_events(profile_id, actor, kind, details)
+    values (person, auth.uid(), 'contract_created', jsonb_build_object('contract_id', new_id, 'title', trim(title_), 'status', status_));
+    return new_id;
+  end if;
+
+  update public.employment_contracts set title = trim(title_), contract_type = contract_type_, starts_on = starts_on_,
+    ends_on = ends_on_, status = status_, hours_per_week = hours_per_week_,
+    currency = case when comp_manage then currency_ else currency end,
+    pay_amount = case when comp_manage then pay_amount_ else pay_amount end,
+    pay_frequency = case when comp_manage then pay_frequency_ else pay_frequency end,
+    signed_on = signed_on_, document_reference = nullif(trim(document_reference_), ''),
+    notes = nullif(trim(notes_), ''), updated_by = auth.uid(), updated_at = now()
+  where id = contract_id;
+  insert into public.employee_events(profile_id, actor, kind, details)
+  values (person, auth.uid(), case when old.status is distinct from status_ then 'contract_status' else 'contract_updated' end,
+    jsonb_build_object('contract_id', contract_id, 'title', trim(title_), 'from_status', old.status, 'to_status', status_));
+  return contract_id;
+end $$;
+
+revoke all on function public.employee_seed_record(), public.employee_events_no_edit(),
+  public.employee_context(), public.employee_record_save(uuid,text,text,text,date,date,uuid,text,text),
+  public.employee_contract_save(bigint,uuid,text,text,date,date,text,numeric,text,numeric,text,date,text,text) from public, anon;
+grant execute on function public.employee_context(),
+  public.employee_record_save(uuid,text,text,text,date,date,uuid,text,text),
+  public.employee_contract_save(bigint,uuid,text,text,date,date,text,numeric,text,numeric,text,date,text,text) to authenticated;
+revoke all on function public.employee_seed_record(), public.employee_events_no_edit() from authenticated;
+
+commit;
+
+      or pay_frequency_ is null or pay_frequency_ not in ('hourly','daily','weekly','monthly','annual','fixed')))
+  ) then raise exception 'Compensation needs a valid amount, currency and pay frequency.'; end if;
+  if contract_id is not null then
+    select * into old from public.employment_contracts where id = contract_id for update;
+    if not found or old.profile_id <> person then raise exception 'Contract not found.'; end if;
+  end if;
+  if status_ = 'active' and exists (
+    select 1 from public.employment_contracts c
+    where c.profile_id = person and c.status = 'active' and c.id is distinct from contract_id
+      and daterange(c.starts_on, c.ends_on, '[]')
+          && daterange(starts_on_, ends_on_, '[]')
   ) then raise exception 'This employee already has an active contract covering those dates.'; end if;
 
   if contract_id is null then

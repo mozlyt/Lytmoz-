@@ -48,15 +48,14 @@ alter table public.commerce_shop_events enable row level security;
 revoke all on public.commerce_shops, public.commerce_shop_events from public, anon, authenticated;
 
 -- Register a shop independently of Website Builder. Registration never implies domain ownership or publication.
-create or replace function public.ec_shop_register(f jsonb)
- returns jsonb language plpgsql volatile security definer set search_path to '' as $$
+create or replace function public.ec_shop_register(pid bigint, f jsonb)
+ returns jsonb language plpgsql volatile security definer set search_path to '' as $
 declare
+  p public.platforms := public.mk_lock(pid);
   nm text := btrim(coalesce(f->>'name', ''));
   sl text := lower(btrim(coalesce(f->>'slug', '')));
   dm text := lower(regexp_replace(btrim(coalesce(f->>'domain', '')), '^https?://', ''));
   cp text := coalesce(nullif(f->>'catalog_provider', ''), 'manual');
-  cu uuid := nullif(f->>'client_id', '')::uuid;
-  org bigint := nullif(f->>'organization_id', '')::bigint;
   endpoint text := nullif(btrim(coalesce(f->>'catalog_url', '')), '');
   s public.commerce_shops;
 begin
@@ -70,10 +69,8 @@ begin
   if cp not in ('manual', 'shopify', 'woocommerce', 'custom') then raise exception 'Choose a supported catalogue type.'; end if;
   if endpoint is not null and (endpoint !~ '^https://' or char_length(endpoint) > 500) then raise exception 'The catalogue address must be an https link.'; end if;
   if cp = 'manual' and endpoint is not null then raise exception 'A manual catalogue does not need a catalogue address.'; end if;
-  if cu is not null and not exists (select 1 from public.profiles where id = cu and role = 'client') then raise exception 'Choose a client account.'; end if;
-  if org is not null and not exists (select 1 from public.organizations where id = org) then raise exception 'Choose an existing organization.'; end if;
   insert into public.commerce_shops (name, slug, domain, client_id, organization_id, catalog_provider, catalog_url)
-  values (nm, sl, dm, cu, org, cp, endpoint) returning * into s;
+  values (nm, sl, dm, p.client_id, p.organization_id, cp, endpoint) returning * into s;
   insert into public.commerce_shop_events (shop_id, kind, detail)
   values (s.id, 'registered', jsonb_build_object('name', s.name, 'domain', s.domain, 'catalog_provider', s.catalog_provider, 'website_builder_linked', false));
   return jsonb_build_object('id', s.id, 'name', s.name, 'slug', s.slug, 'domain', s.domain,
@@ -96,6 +93,6 @@ begin
       from public.commerce_shop_events e where e.shop_id = s.id)
   ) order by s.created_at desc) from public.commerce_shops s where s.status <> 'archived'), '[]'::json);
 end $$;
-revoke all on function public.commerce_shop_event_immutable(), public.ec_shop_register(jsonb), public.ec_shop_list() from public, anon, authenticated;
+revoke all on function public.commerce_shop_event_immutable(), public.ec_shop_register(bigint, jsonb), public.ec_shop_list() from public, anon, authenticated;
 grant execute on function public.ec_shop_register(jsonb), public.ec_shop_list() to authenticated;
 commit;

@@ -37,6 +37,6 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check DNS verification function
-        run: deno check supabase/functions/commerce-shop-verify/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/commerce-shop-verify/index.ts
       - name: Test DNS TXT verification helper
-        run: deno test supabase/functions/commerce-shop-verify/dns_test.ts
+        run: deno test --node-modules-dir=auto supabase/functions/commerce-shop-verify/dns_test.ts

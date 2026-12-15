@@ -37,8 +37,9 @@
       var tasks = [S.view === 'detail'
         ? rpc('mk_get', { pid: S.id }).then(function (x) { S.data = x; })
         : rpc('pf_list', { kind_: 'marketplace', q_: S.q || null }).then(function (x) { S.list = x; })];
-      if (S.who && S.who.marketplaces) tasks.push(rpc('ec_shop_list').then(function (x) { S.shops = Array.isArray(x) ? x : []; }).catch(function (e) { S.shopErr = friendly(e); S.shops = []; }));
-      return Promise.all(tasks).then(function () { if (S.data) S.data.registered_shops = S.shops; });
+      // Registered shops are returned by mk_get(pid), already scoped to this marketplace's
+      // exact client and organization. Never fetch a global shop list into a tenant view.
+      return Promise.all(tasks);
     }).catch(function (e) { S.err = friendly(e); });
   }
   function paint() { var b = $('ec-root'); if (b) b.innerHTML = render(); }

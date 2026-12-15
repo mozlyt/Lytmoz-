@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 u = urlsplit(sys.argv[1])
 if u.scheme not in ("postgres", "postgresql") or not u.hostname or not u.path.strip("/"):
     raise SystemExit("ERROR: DB_URL must be a PostgreSQL connection URL.")
-if not (u.hostname.endswith(".pooler.supabase.com") or u.hostname.endswith(".supabase.com")):
+if not u.hostname.endswith(".pooler.supabase.com"):
     raise SystemExit("ERROR: use the intended Supabase database host; arbitrary database targets are blocked.")
 PY
 fi

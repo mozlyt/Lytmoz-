@@ -52,6 +52,15 @@ test('the public client cannot directly mark a shop verified', () => {
   assert.match(verifySql, /grant execute on function public\.ec_shop_verification_info\(bigint\), public\.ec_shop_list\(\) to authenticated/);
 });
 
+test('shop registration derives tenant ownership from the selected marketplace', () => {
+  assert.match(registrySql, /ec_shop_register\\(pid bigint, f jsonb\\)/);
+  assert.match(registrySql, /public\\.mk_lock\\(pid\\)/);
+  assert.match(registrySql, /values \\(nm, sl, dm, p\\.client_id, p\\.organization_id, cp, endpoint\\)/);
+  assert.doesNotMatch(registrySql, /nullif\\(f->>'client_id'/);
+  assert.doesNotMatch(registrySql, /nullif\\(f->>'organization_id'/);
+  assert.ok(ui.includes("rpc('ec_shop_register', { pid: S.id"));
+});
+
 test('global shop registry is owner-only and staff use the marketplace-scoped result', () => {
   assert.ok(verifySql.includes("if not public.is_admin() then raise exception 'Use the marketplace-scoped shop list.'"));
   assert.ok(ui.includes("S.who && S.who.owner) tasks.push(rpc('ec_shop_list'"));

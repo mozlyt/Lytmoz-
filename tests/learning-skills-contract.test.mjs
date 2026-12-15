@@ -11,6 +11,8 @@ test('App 56 is registered and mounted as a Learning & Skills workspace', () => 
  assert.match(admin, /data-panel="learning"/);
  assert.match(admin, /assets\/learning-skills-app\.js/);
  assert.match(admin, /LZLearning\.open\(sub\)/);
+ assert.match(admin, /learning\\.view/);
+ assert.match(admin, /data-go="learning"/);
 });
 test('learning records reuse existing staff identities and do not create accounts', () => {
  assert.match(sql, /references public\.profiles\(id\)/);

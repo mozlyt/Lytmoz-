@@ -52,10 +52,11 @@ begin
     select * into cs from public.commerce_shops where id = nullif(f->>'commerce_shop_id', '')::bigint;
     if not found then raise exception 'Choose a registered shop.'; end if;
     if cs.status <> 'verified' then raise exception 'Verify the shop domain before reading its catalogue.'; end if;
-    if cs.client_id is not null and p.client_id is not null and cs.client_id <> p.client_id then
+    -- Scope must match exactly: NULL on one side must not silently bypass tenant isolation.
+    if cs.client_id is distinct from p.client_id then
       raise exception 'This shop belongs to a different client than the marketplace.' using errcode = '42501';
     end if;
-    if cs.organization_id is not null and p.organization_id is not null and cs.organization_id <> p.organization_id then
+    if cs.organization_id is distinct from p.organization_id then
       raise exception 'This shop belongs to a different organization than the marketplace.' using errcode = '42501';
     end if;
     if cs.catalog_provider not in ('shopify', 'woocommerce') then
@@ -152,7 +153,10 @@ begin
           and w.tech->'shop'->>'type' in ('shopify', 'woocommerce')) end,
     'registered_shops', case when public.pf_manager('marketplace') then (select coalesce(json_agg(json_build_object(
         'id', cs.id, 'name', cs.name, 'domain', cs.domain, 'catalog_provider', cs.catalog_provider, 'status', cs.status,
-        'verified_at', cs.verified_at) order by cs.name), '[]'::json) from public.commerce_shops cs where cs.status <> 'archived') end,
+        'verified_at', cs.verified_at) order by cs.name), '[]'::json) from public.commerce_shops cs
+        where cs.status <> 'archived'
+          and cs.client_id is not distinct from p.client_id
+          and cs.organization_id is not distinct from p.organization_id) end,
     'businesses', case when public.is_admin() then (select coalesce(json_agg(json_build_object('key', b.key, 'name', b.name, 'enabled', b.enabled) order by b.name), '[]'::json)
         from public.connected_businesses b) end,
     'history', (select coalesce(json_agg(json_build_object('at', e.at, 'kind', e.kind, 'detail', e.detail, 'note', e.note,

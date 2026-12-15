@@ -14,7 +14,7 @@ test('channel registry is constrained and does not store credentials',()=>{
 });
 test('content planning has explicit workflow states and planned dates',()=>{
  assert.match(sql,/status in \('draft','review','approved','scheduled','published','archived'\)/);
- assert.match(sql,/status='scheduled' and scheduled_for_ is null/);
+ assert.match(sql,/status_='scheduled' and scheduled_for_ is null/);
  assert.match(app,/No post is published or scheduled on a social network from HQ/);
 });
 test('direct table access is revoked and event history is append-only',()=>{

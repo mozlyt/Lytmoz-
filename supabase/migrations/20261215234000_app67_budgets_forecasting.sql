@@ -86,7 +86,7 @@ create or replace function public.budget_plan_submit(plan_id_ bigint) returns bi
 declare p public.hq_budget_plans%rowtype;
 begin
  if not(public.is_admin() or public.has_permission('budget.manage')) or not public.ap_active_staff(auth.uid()) then raise exception 'You cannot submit budgets.' using errcode='42501';end if;
- select * into p from public.hq_budget_plans where id=plan_id_ for update;if not found or p.status<>'draft' or (p.created_by<>auth.uid() and not public.is_admin()) then raise exception 'Only the budget creator can submit this draft.' using errcode='42501';end if;
+ select * into p from public.hq_budget_plans where id=plan_id_ for update;if not found or p.status<>'draft' or (p.created_by is distinct from auth.uid() and not public.is_admin()) then raise exception 'Only the budget creator can submit this draft.' using errcode='42501';end if;
  if not exists(select 1 from public.hq_budget_expense_lines where plan_id=plan_id_) then raise exception 'Add expense assumptions before submitting.';end if;
  update public.hq_budget_plans set status='submitted',submitted_at=now(),updated_at=now() where id=plan_id_;
  insert into public.hq_budget_events(plan_id,event_type,from_status,to_status,detail) values(plan_id_,'budget_submitted','draft','submitted','{}'::jsonb);return plan_id_;

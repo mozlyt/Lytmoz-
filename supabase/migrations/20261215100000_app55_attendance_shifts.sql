@@ -78,7 +78,7 @@ begin
  if to_ < from_ or to_ > from_ + 62 then raise exception 'Choose a date range of no more than 63 days.'; end if;
  return jsonb_build_object(
   'can_manage',public.is_admin() or public.has_permission('attendance.manage'),
-  'can_view_team',all_team,
+  'can_view_team',all_team,'me',me,
   'today',current_date,
   'people',(select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'name',coalesce(nullif(p.name,''),p.email),'title',s.title) order by coalesce(nullif(p.name,''),p.email)),'[]'::jsonb)
     from public.staff s join public.profiles p on p.id=s.profile_id where s.status='active' and (all_team or s.profile_id=me)),
@@ -147,7 +147,7 @@ begin
  if check_out_ is not null and (check_in_ is null or check_out_<check_in_) then raise exception 'Check-out must be after check-in.'; end if;
  select * into rec from public.attendance_records where id=record_id for update;
  if not found then raise exception 'Attendance record not found.'; end if;
- update public.attendance_records set status=status_,check_in_at=check_in_,check_out_at=check_out_,break_minutes=break_,note_=nullif(trim(note_),''),adjusted_by=auth.uid(),adjusted_at=now(),updated_at=now() where id=record_id;
+ update public.attendance_records set status=status_,check_in_at=check_in_,check_out_at=check_out_,break_minutes=break_,note=nullif(trim(note_),''),adjusted_by=auth.uid(),adjusted_at=now(),updated_at=now() where id=record_id;
  insert into public.attendance_events(record_id,profile_id,kind,details) values(record_id,rec.profile_id,'manager_adjustment',jsonb_build_object('from_status',rec.status,'to_status',status_,'note',left(coalesce(note_,''),1000)));
 end $$;
 

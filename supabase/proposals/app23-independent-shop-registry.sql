@@ -70,7 +70,7 @@ begin
   if cp not in ('manual', 'shopify', 'woocommerce', 'custom') then raise exception 'Choose a supported catalogue type.'; end if;
   if endpoint is not null and (endpoint !~ '^https://' or char_length(endpoint) > 500) then raise exception 'The catalogue address must be an https link.'; end if;
   if cp = 'manual' and endpoint is not null then raise exception 'A manual catalogue does not need a catalogue address.'; end if;
-  if cu is not null and not exists (select 1 from public.profiles where id = cu) then raise exception 'Choose an existing client.'; end if;
+  if cu is not null and not exists (select 1 from public.profiles where id = cu and role = 'client') then raise exception 'Choose a client account.'; end if;
   if org is not null and not exists (select 1 from public.organizations where id = org) then raise exception 'Choose an existing organization.'; end if;
   insert into public.commerce_shops (name, slug, domain, client_id, organization_id, catalog_provider, catalog_url)
   values (nm, sl, dm, cu, org, cp, endpoint) returning * into s;

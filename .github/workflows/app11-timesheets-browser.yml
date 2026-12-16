@@ -1,0 +1,45 @@
+name: App 11 Timesheets browser acceptance
+
+on:
+  pull_request:
+    paths:
+      - 'assets/timesheets-app.js'
+      - 'admin.html'
+      - 'tests/ui/**'
+      - '.github/workflows/app11-timesheets-browser.yml'
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  timesheets-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Chrome
+        uses: browser-actions/setup-chrome@v1
+      - name: Install Playwright
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+      - name: Start local HQ test server
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/lytmoz-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8765/admin.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/lytmoz-http.log
+          exit 1
+      - name: Run App 11 phone and desktop acceptance tests
+        run: python tests/ui/timesheets_ui.py

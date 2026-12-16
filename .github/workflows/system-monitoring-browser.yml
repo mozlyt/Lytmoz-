@@ -1,0 +1,45 @@
+name: App 77 System Monitoring browser checks
+
+on:
+  pull_request:
+    paths:
+      - 'admin.html'
+      - 'assets/system-monitoring-app.js'
+      - 'tests/ui/system-monitoring-stub.js'
+      - 'tests/ui/system_monitoring_ui.py'
+      - 'tests/ui/owner-stub.js'
+      - 'tests/ui/lz_auto.py'
+      - '.github/workflows/system-monitoring-browser.yml'
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  system-monitoring-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Serve HQ locally
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 > /tmp/lytmoz-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --fail http://127.0.0.1:8765/admin.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/lytmoz-http.log
+          exit 1
+      - name: Run phone and desktop scenarios
+        run: python tests/ui/system_monitoring_ui.py

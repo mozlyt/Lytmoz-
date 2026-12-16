@@ -36,6 +36,15 @@ test('refresh is user initiated and no background polling or alert delivery is c
   assert.match(app, /not independent external uptime monitoring/);
 });
 
+test('phone and desktop browser acceptance runs in the App 77 workflow', async () => {
+  const workflow = await read('../.github/workflows/system-monitoring-browser.yml');
+  const browserTest = await read('../tests/ui/system_monitoring_ui.py');
+  assert.match(workflow, /tests\/ui\/system_monitoring_ui\.py/);
+  assert.match(browserTest, /"phone"/);
+  assert.match(browserTest, /"desktop"/);
+  assert.match(browserTest, /Simulated database denial/);
+});
+
 test('monitoring uses the authenticated session and does not expose credentials', async () => {
   const app = await read('../assets/system-monitoring-app.js');
   assert.match(app, /signed-in HQ session/);

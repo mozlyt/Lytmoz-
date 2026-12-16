@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.6.0
       - name: Start disposable Supabase database
         run: |
           mkdir -p "$RUNNER_TEMP/restore" && cd "$RUNNER_TEMP/restore"

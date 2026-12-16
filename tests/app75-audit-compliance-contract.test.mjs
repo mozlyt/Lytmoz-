@@ -45,6 +45,12 @@ test('audit interface explicitly communicates read-only and immutable evidence',
   assert.match(sql, /before update or delete on public\.gov_security_events/);
 });
 
+test('database backup workflow pins the Supabase CLI instead of resolving latest at runtime', async () => {
+  const workflow = await read('../.github/workflows/database-backup.yml');
+  assert.match(workflow, /supabase\/setup-cli@v1[\s\S]{0,80}version: 3\.6\.0/);
+  assert.doesNotMatch(workflow, /version:\s*latest/);
+});
+
 test('App 75 does not create a parallel audit ledger or production migration', async () => {
   const app = await read('../assets/audit-compliance-app.js');
   assert.doesNotMatch(app, /create table|alter table|insert into|delete from/);

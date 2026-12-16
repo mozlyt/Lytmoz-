@@ -4,8 +4,10 @@ on:
   pull_request:
     paths:
       - 'assets/appointments-app.js'
+      - 'assets/attendance-shifts-app.js'
       - 'admin.html'
       - 'tests/ui/appointments*'
+      - 'tests/ui/attendance*'
       - 'tests/ui/owner-stub.js'
       - 'tests/ui/lz_auto.py'
       - '.github/workflows/appointments-browser.yml'
@@ -42,3 +44,5 @@ jobs:
           exit 1
       - name: Run Appointments phone and desktop scenarios
         run: python tests/ui/appointments_ui.py
+      - name: Run Attendance & Shifts phone and desktop scenarios
+        run: python tests/ui/attendance_shifts_ui.py

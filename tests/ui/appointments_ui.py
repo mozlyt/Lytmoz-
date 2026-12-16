@@ -24,7 +24,7 @@ async def main():
       ctx,pg,errs=await page(b,vp,dsf); ev=pg.evaluate
       ok(name+" owner: App 13 is no longer Planned", await ev("!!document.querySelector('#side-nav .dm-a[data-go=\"ap\"]')") and not await ev("!!document.querySelector('[data-dm-planned=\"13\"]')"))
       await ev(GO,"ap"); await pg.wait_for_timeout(900); t=await ev(TXT)
-      ok(name+" owner: week agenda shows today's meetings in time order", t.find('Discovery call') < t.find('Website kickoff') and 'today' in t and '(not yet a client)' in t, t[:120].replace('\n',' | '))
+      ok(name+" owner: week agenda shows today's meetings in time order", t.find('Discovery call') < t.find('Website kickoff') and datetime.date.today().isoformat() in t and 'Guest' in t, t[:120].replace('\n',' | '))
       ok(name+" owner: manager sees the Everyone / Mine switch", 'Everyone' in t and 'Mine' in t)
       await pg.screenshot(path=f"{SHOTS}/app13-owner-{name}-week.png", full_page=False)
       await pg.click("[data-ap-new]"); await pg.wait_for_timeout(200)

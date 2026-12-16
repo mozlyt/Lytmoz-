@@ -7,6 +7,9 @@ on:
       - 'admin.html'
       - 'tests/ui/**'
       - '.github/workflows/app11-timesheets-browser.yml'
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:

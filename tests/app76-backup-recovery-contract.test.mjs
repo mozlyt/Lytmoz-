@@ -57,3 +57,56 @@ test('recovery guide documents independent archive and full Storage restore boun
   assert.match(guide, /service-role key must never be exposed/i);
   assert.match(guide, /full Storage restore has been rehearsed/i);
 });
+
+test('App 76 is grounded in the existing encrypted two-project backup workflow', async () => {
+  const workflow = await read('../.github/workflows/database-backup.yml');
+  const runbook = await read('../docs/operations/database-restore.md');
+  assert.match(workflow, /db: \[lytmoz, mozlyt\]/);
+  assert.match(workflow, /BACKUP_PASSPHRASE/);
+  assert.match(workflow, /retention-days: 30/);
+  assert.match(runbook, /Use a new replacement Supabase project/);
+  assert.match(runbook, /storage_archive\.py restore/);
+});
+
+test('daily backup workflow runs on schedule and can be manually dispatched', async () => {
+  const workflow = await read('../.github/workflows/database-backup.yml');
+  assert.match(workflow, /schedule:/);
+  assert.match(workflow, /cron: "41 2 \* \* \*"/);
+  assert.match(workflow, /workflow_dispatch:/);
+});
+
+test('backup script executes the fail-closed preflight before database operations', async () => {
+  const run = await read('../scripts/backup/run.sh');
+  const preflight = await read('../scripts/backup/preflight.sh');
+  assert.match(run, /bash "\$HERE\/preflight\.sh"/);
+  assert.ok(run.indexOf('preflight.sh') < run.indexOf('Counting rows and fingerprinting live'));
+  assert.match(preflight, /NAME must be lytmoz or mozlyt/);
+  assert.match(preflight, /BACKUP_PASSPHRASE.*20 characters/);
+  assert.match(preflight, /pooler\.supabase\.com/);
+  assert.match(preflight, /docker info/);
+});
+
+test('preflight never prints connection URLs or backup passphrases', async () => {
+  const preflight = await read('../scripts/backup/preflight.sh');
+  assert.doesNotMatch(preflight, /(?:echo|printf)[^\n]*\$(?:DB_URL|SUPABASE_SERVICE_ROLE_KEY|BACKUP_PASSPHRASE)|printenv/);
+  assert.match(preflight, /Credentials were not displayed/);
+});
+
+test('backup artifacts are encrypted and checksum verified', async () => {
+  const run = await read('../scripts/backup/run.sh');
+  const workflow = await read('../.github/workflows/database-backup.yml');
+  assert.match(run, /--cipher-algo AES256/);
+  assert.match(run, /sha256sum/);
+  assert.match(run, /restore-prep\.sql/);
+  assert.match(run, /compare\.py/);
+  assert.match(workflow, /\*\.gpg/);
+  assert.doesNotMatch(workflow, /upload-artifact[\s\S]{0,300}schema\.sql/);
+});
+
+test('restore preparation closes unsafe default grants before schema restore', async () => {
+  const prep = await read('../scripts/backup/restore-prep.sql');
+  const runbook = await read('../docs/operations/database-restore.md');
+  assert.match(prep, /revoke all on functions from public, anon, authenticated, service_role/);
+  assert.match(runbook, /restore-prep\.sql before schema\.sql/);
+  assert.match(runbook, /Never skip it, and never restore over a live project that still contains required data/);
+});

@@ -48,3 +48,12 @@ test('CSV file handling is user initiated and errors are visible', async () => {
   assert.match(app, /reader\.onerror/);
   assert.match(app, /role="alert"/);
 });
+
+test('phone and desktop browser acceptance covers CSV export and import validation', async () => {
+  const workflow = await read('../.github/workflows/data-import-export-browser.yml');
+  const browserTest = await read('../tests/ui/data_import_export_ui.py');
+  assert.match(workflow, /tests\/ui\/data_import_export_ui\.py/);
+  assert.match(browserTest, /"phone"/);
+  assert.match(browserTest, /"desktop"/);
+  assert.match(browserTest, /unclosed quoted field/);
+});

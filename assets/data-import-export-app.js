@@ -3,7 +3,7 @@
   if (!window.LZOwner || !window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc;
   var $ = function (id) { return document.getElementById(id); };
-  var D = { kind: 'audit', rows: [], fileName: '', headers: [], preview: [], errors: [], importCount: 0, error: '', busy: false };
+  var D = { kind: 'audit', rows: [], file: null, fileName: '', headers: [], preview: [], errors: [], importCount: 0, error: '', busy: false };
   var EXPORTS = {
     audit: { label: 'Governance audit events', table: 'gov_security_events', columns: 'id,at,actor,actor_tier,event,outcome,severity,target_profile,scope,reason,request_id', order: 'id', file: 'lytmoz-governance-audit' },
     activity: { label: 'HQ activity log', table: 'activity_logs', columns: 'id,actor,action,table_name,record_id,details,created_at', order: 'id', file: 'lytmoz-activity-log' }
@@ -45,7 +45,7 @@
     }).catch(function (e) { D.error = e.message || 'Export failed.'; }).finally(function () { D.busy = false; LZOwner.repaint(); });
   }
   function inspectFile(file) {
-    D.fileName = file.name; D.errors = []; D.headers = []; D.preview = []; D.importCount = 0; D.error = '';
+    D.file = file; D.fileName = file.name; D.errors = []; D.headers = []; D.preview = []; D.importCount = 0; D.error = '';
     if (file.size > 5 * 1024 * 1024) { D.error = 'Choose a CSV file smaller than 5 MB.'; LZOwner.repaint(); return; }
     var reader = new FileReader();
     reader.onload = function () {
@@ -88,14 +88,12 @@
     if (e.target.closest('#data-export')) { exportData().then(function () {}); return; }
     if (e.target.closest('#data-clean-download')) {
       if (D.errors.length || !D.preview.length) return;
-      var input = $('data-import-file');
-      if (!input || !input.files || !input.files[0]) return;
       var reader = new FileReader();
       reader.onload = function () {
         try { var parsed = parseCsv(String(reader.result || '')); var rows = parsed.slice(1).map(function (r) { var o = {}; D.headers.forEach(function (h, i) { o[h] = r[i] == null ? '' : r[i]; }); return o; }); download('lytmoz-validated-import', rows, D.headers); }
         catch (err) { D.error = err.message; LZOwner.repaint(); }
       };
-      reader.readAsText(input.files[0]);
+      reader.readAsText(D.file);
     }
   });
   LZOwner.addPage('data-transfer', 'up', 'Data Import & Export', { load: load, render: render });

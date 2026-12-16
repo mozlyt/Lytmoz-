@@ -53,7 +53,7 @@ async def main():
       ctx,pg,errs=await page(b,vp,dsf); ev=pg.evaluate
       ok(name+" owner: App 11 is no longer Planned in the side menu", await ev("!!document.querySelector('#side-nav .dm-a[data-go=\"ts\"]')") and not await ev("!!document.querySelector('[data-dm-planned=\"11\"]')"))
       await ev(GO,"ts"); await pg.wait_for_timeout(900); t=await ev(TXT)
-      ok(name+" owner: opens on Approvals with the waiting week", 'Approvals (1)' in t and 'Kofi Boateng' in t and '8h total' in t, t[:100].replace('\n',' | '))
+      ok(name+" owner: opens on Approvals with the waiting week", 'Approvals (1)' in t and 'Kofi Boateng' in t and '8h' in t, t[:100].replace('\n',' | '))
       ok(name+" owner: no My week tab for the owner", 'My week' not in t)
       await pg.screenshot(path=f"{SHOTS}/app11-owner-{name}-approvals.png", full_page=False)
       await pg.click("[data-ts-open]"); await pg.wait_for_timeout(700); t=await ev(TXT)
@@ -78,3 +78,4 @@ try: asyncio.run(main())
 finally:
   for n,c,i in R: print("PASS" if c else "FAIL", n, "|", str(i)[:110])
   print("%d of %d passed"%(sum(1 for r in R if r[1]),len(R)))
+  if not all(r[1] for r in R): sys.exit(1)

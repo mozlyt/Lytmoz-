@@ -928,3 +928,9 @@ details>summary{cursor:pointer;padding:6px 0}
 .own-tab.gs-out{border-style:dashed}
 .own-tab .gs-out-ic{width:14px;height:14px;opacity:.7}
 .gs-static{cursor:default}
+/* Governance section apps in the side menu: look like apps, are not numbered register apps */
+.dm-sec{display:flex;align-items:center;gap:11px;width:100%;border:0;background:transparent;font:inherit;text-align:left;cursor:pointer;color:var(--soft);min-height:42px;padding:8px 10px;border-radius:10px;font-size:13.5px;font-weight:500}
+.dm-sec>span{flex:1;min-width:0;line-height:1.25;overflow:hidden;overflow-wrap:anywhere}
+.dm-sec .ic{width:18px;height:18px;color:var(--copper);flex:none}
+.dm-sec:hover{background:#1A1816;color:var(--text)}
+.dm-sec[aria-current="page"]{background:#2A1F16;color:var(--text);box-shadow:inset 3px 0 0 var(--copper),inset 0 0 0 1px #4A3626}

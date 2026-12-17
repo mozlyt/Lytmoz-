@@ -148,3 +148,29 @@ It is **not** release-ready on its own: release needs the Stage 2 live migration
 6. PR #122 merged to main; GitHub Pages deploys `admin.html`.
 
 All 4 departments and 30 positions start unplaced. The owner places them from Organization → Governance sections → "Not yet in a section".
+
+## 10. Section apps (17 Dec 2026, owner request "it should show more like app, as the founder/owner app in the Governance")
+
+Screens only; no database change.
+
+**In the side menu**
+- **App 02 Board of Directors** opens the Board section app.
+- **App 03 CEO & Executive Management** opens the Executives section app.
+- Directors, Management, Administration, Supervision and Workforce / Labor appear under Governance & HR, right after App 03, and look like apps. They are not numbered register apps, so the 79-app register and its Security & Access switches are unchanged. The menu test still counts 79.
+
+**Inside each section app**
+- Each section opens as its own app.
+- The "← All sections" link is gone. The overview of all nine stays under Departments & Teams → Governance sections.
+- In the Board app, Board seats is a tab. In the Executives app, CEO and Executive team are tabs. The tab row stays on those existing screens, and the section heading and icon replace theirs.
+
+**For staff:** the staff menu gains a Governance entry.
+
+**Tests**
+- `gs_sections_ui`: 109/109
+- `menu_ui`: 40/40
+- `admin_dialogs_ui`: 50/50
+- `governance_ui`: 30/30
+- `picker_ui`: 59/59
+- `npm test`: 128/0
+
+CSS cache is `v=56`.

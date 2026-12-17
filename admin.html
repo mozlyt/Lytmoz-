@@ -2756,7 +2756,7 @@
   function dmOpenSet() { try { return JSON.parse(localStorage.getItem('lz-dm-open') || '[]'); } catch (e) { return []; } }
   function dmSave(list) { try { localStorage.setItem('lz-dm-open', JSON.stringify(list)); } catch (e) {} }
   // Governance section apps shown in Governance & HR after App 03. Not numbered apps (no data-app-keys): the 79-app register stays as approved
-  var GS_MENU = [['directors', 'Directors', 'signature'], ['management', 'Management', 'flow'], ['administration', 'Administration', 'doc'], ['supervision', 'Supervision', 'team'], ['workforce', 'Workforce / Labor', 'members']];
+  var GS_MENU = [['directors', 'Directors', 'signature', 'Appointments & duties'], ['management', 'Management', 'flow', 'Managers & delivery'], ['administration', 'Administration', 'doc', 'Records & coordination'], ['supervision', 'Supervision', 'team', 'Team leaders & work'], ['workforce', 'Workforce / Labor', 'members', 'Employees & training']];
   function deptMenu() {
     var open = dmOpenSet(), mapped = {};
     DEPTS.forEach(function (d) { d.apps.forEach(function (a) { a[3].forEach(function (k) { mapped[k] = 1; }); }); });
@@ -2897,7 +2897,7 @@
     var pOpen = hhPulseOpen();
     body.innerHTML = '<section class="hh-pulse-sec"><button type="button" class="hh-pulse-toggle" data-hh-pulse-toggle aria-expanded="' + pOpen + '" aria-controls="hh-pulses"><span>Executive pulse</span>' + ICN('chev', 'hh-pulse-tchev') + '</button>' +
       '<div class="hh-pulses" id="hh-pulses"' + (pOpen ? '' : ' hidden') + '>' + pulse + '</div></section>' +
-      '<p class="muted hl-key">All 79 apps by department. Dimmed apps are planned: approved, not built yet.</p>' + homeApps(cnt);
+      '<p class="muted hl-key">All 79 apps by department, plus 5 governance section apps. Dimmed apps are planned: approved, not built yet.</p>' + homeApps(cnt);
     if (window.LZSuccession) LZSuccession.home(body); // the named successor sees their emergency-access card
   }
   var hhOpenQ = null;
@@ -2922,9 +2922,11 @@
       return '<section class="hl-dept"><h2 class="hh-h">' + esc(d.label) + '</h2><div class="hl-grid">' + d.apps.map(function (a) {
         var keys = a[3], n = keys.reduce(function (t, k) { return t + (cnt[k] || 0); }, 0);
         var tile = '<span class="hl-ic">' + ICN(a[2]) + (n ? '<b class="side-app-n">' + (n > 99 ? '99+' : n) + '</b>' : '') + '</span><span class="hl-t"><span class="hl-name">' + esc(a[1]) + '</span><small class="hl-desc">' + esc(a[4] || '') + '</small></span>';
-        return keys.length ? '<button type="button" class="hl-app" data-go="' + esc(keys[0]) + '">' + tile + '</button>'
-          : '<button type="button" class="hl-app planned" data-hl-planned="' + a[0] + '" aria-describedby="hl-note-' + d.id + '">' + tile + '</button>';
-      }).join('') + '</div><p class="hl-note muted" id="hl-note-' + d.id + '" role="status" hidden></p></section>';
+        return (keys.length ? '<button type="button" class="hl-app" data-go="' + esc(keys[0]) + '">' + tile + '</button>'
+          : '<button type="button" class="hl-app planned" data-hl-planned="' + a[0] + '" aria-describedby="hl-note-' + d.id + '">' + tile + '</button>') +
+          (d.id === 'ghr' && a[0] === 3 ? GS_MENU.map(function (g) { // governance section apps: same tile, not numbered register apps
+            return '<button type="button" class="hl-app hl-sec" data-go="co:gs-' + g[0] + '"><span class="hl-ic">' + ICN(g[2]) + '</span><span class="hl-t"><span class="hl-name">' + esc(g[1]) + '</span><small class="hl-desc">' + esc(g[3]) + '</small></span></button>'; }).join('') : '');
+      }).join('')+'</div><p class="hl-note muted" id="hl-note-' + d.id + '" role="status" hidden></p></section>';
     }).join('');
   }
   function homeSearch(q) {
@@ -2934,6 +2936,7 @@
     var add = function (k, icon, label, sub) { if (seen[k] || !k) return; seen[k] = 1; list.push([k, icon, label, sub || '']); };
     (sideGroups.length ? sideGroups : NAV.side).forEach(function (g) { if (g.key) add(g.key, g.icon, g.label, g.desc); (g.items || []).forEach(function (i) { add(i[0], i[1], i[2], (i[3] || '') + ' · ' + g.label); }); });
     Object.keys(PUB).forEach(function (k) { add(k, PUB[k][0], PUB[k][1], 'Top bar'); });
+    GS_MENU.forEach(function (g) { add('co:gs-' + g[0], g[2], g[1], g[3] + ' · Governance & HR'); });
     var hits = list.filter(function (r) { return (r[2] + ' ' + r[3]).toLowerCase().indexOf(q) >= 0; }).slice(0, 12);
     box.hidden = false;
     box.innerHTML = '<div class="card" style="padding:6px 10px">' + (hits.length ? hits.map(function (r) { return '<button type="button" class="menu-i" data-go="' + r[0] + '">' + ICN(r[1]) + '<span><strong>' + esc(r[2]) + '</strong><small>' + esc(r[3]) + '</small></span>' + ICN('chev') + '</button>'; }).join('') : '<p class="muted" style="margin:10px 4px">Nothing found for “' + esc(q) + '”.</p>') + '</div>';

@@ -913,3 +913,14 @@ select:not([multiple]):not([disabled]){cursor:pointer}
 .data-table tbody tr.is-muted-row{opacity:.58}
 .data-table td strong{font-weight:650}
 .data-table-wrap{margin:2px 0 6px}
+/* Governance sections (PR #122 Stage 3) */
+.gs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.gs-card{display:flex;gap:14px;align-items:flex-start;text-align:left;font:inherit;color:var(--text);cursor:pointer;width:100%}
+.gs-card.off{opacity:.6}
+.gs-card .chev{margin-left:auto;flex:none;align-self:center;color:var(--muted)}
+.gs-ic{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;background:var(--copper-soft,rgba(184,115,51,.12));color:var(--copper);flex:none}
+.gs-body{display:flex;flex-direction:column;gap:4px;min-width:0}
+.gs-body .muted{font-size:13.5px;line-height:1.5}
+.gs-stats{font-size:13px;color:var(--soft)}
+.duties{margin:8px 0;padding-left:20px;line-height:1.6}
+details>summary{cursor:pointer;padding:6px 0}

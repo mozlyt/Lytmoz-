@@ -924,3 +924,6 @@ select:not([multiple]):not([disabled]){cursor:pointer}
 .gs-stats{font-size:13px;color:var(--soft)}
 .duties{margin:8px 0;padding-left:20px;line-height:1.6}
 details>summary{cursor:pointer;padding:6px 0}
+.gs-tabs{margin:0 -2px}
+.own-tab.gs-out{border-style:dashed}
+.own-tab .gs-out-ic{width:14px;height:14px;opacity:.7}

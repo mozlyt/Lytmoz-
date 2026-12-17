@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/hq-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=54">
+<link rel="stylesheet" href="assets/app.css?v=55">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1083,6 +1083,7 @@
   }
   function renderCompany() {
     if (window.LZNav) LZNav.push();
+    gsHeadIcon('org');
     if (co.tab === 'orgroom') { $('co-title').textContent = 'Organization Room'; $('co-sub').textContent = 'Company news and discussion for everyone at Lytmoz.'; $('co-view').innerHTML = co.loaded ? orgRoomHtml() : '<p class="muted">Loading…</p>'; return; }
     if (co.tab === 'teamrooms') { $('co-title').textContent = 'Team Rooms'; $('co-sub').textContent = 'Each team\'s private room. You can read them; only the team posts.'; $('co-view').innerHTML = co.loaded ? teamRoomHtml(true) : '<p class="muted">Loading…</p>'; return; }
     if (co.tab === 'reports') { $('co-title').textContent = 'Reported conversations'; $('co-sub').textContent = 'Private chats you can read because someone reported them.'; $('co-view').innerHTML = reportsHtml(); return; }
@@ -1166,6 +1167,7 @@
     if (!co.loaded) return;
     if ((x = t.closest('[data-co-go]'))) return coGo(x.dataset.coGo);
     if ((x = t.closest('[data-gs-classify]'))) return gsClassify(x.dataset.gsClassify);
+    if ((x = t.closest('[data-gs-tab]')) && co.tab.indexOf('gs-') === 0) { var gk = co.tab.slice(3); GS.tab[gk] = x.dataset.gsTab; $('co-view').innerHTML = gsSectionHtml(gk); var cur = document.querySelector('.gs-tabs [aria-current="page"]'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest', inline: 'center' }); return; }
     if ((x = t.closest('[data-co-assign]'))) { co.editDept = +x.dataset.coAssign; coGo('departments'); var ed = $('dept-' + co.editDept); if (ed) ed.scrollIntoView({ block: 'start' }); return; }
     if ((x = t.closest('[data-co-open]'))) { coGo('departments'); var el = $('dept-' + x.dataset.coOpen); if (el) el.scrollIntoView({ block: 'start' }); return; }
     if ((x = t.closest('[data-co-edit]'))) { co.editDept = co.editDept === +x.dataset.coEdit ? null : +x.dataset.coEdit; renderCompany(); return; }
@@ -3414,18 +3416,8 @@
   // ===== Governance sections (PR #122, Stage 3): nine section dashboards over the one shared structure =====
   // Data comes from gs_sections / gs_section (they run as the viewer, so existing read rules decide what each person sees).
   // Only the owner places departments and positions in sections (gs_classify: reason required, kept in the governance log).
-  var GS = { list: null, sec: {}, log: null, off: false };
+  var GS = { list: null, sec: {}, log: null, tab: {} };
   var GS_ICON = { founder: 'crown', ownership: 'key', board: 'gavel', directors: 'signature', executives: 'case', management: 'flow', administration: 'doc', supervision: 'team', workforce: 'members' };
-  var GS_LINKS = {
-    founder: [['owner:vision', 'crown', 'Vision'], ['owner:decisions', 'scales', 'Decisions'], ['owner:delegations', 'signature', 'Delegations'], ['owner:succession', 'members', 'Succession'], ['owner:continuity', 'key', 'Continuity']],
-    ownership: [['owner:decisions', 'scales', 'Decisions']],
-    board: [['co:board', 'gavel', 'Board seats and appointments']],
-    directors: [['co:board', 'gavel', 'Board of Directors']],
-    executives: [['co:ceo', 'members', 'CEO'], ['co:exec', 'case', 'Executive Management']],
-    management: [['co:departments', 'flow', 'Departments'], ['co:positions', 'doc', 'Position Catalogue']],
-    administration: [['co:positions', 'doc', 'Position Catalogue']],
-    supervision: [['co:teams', 'team', 'Teams']],
-    workforce: [['co:people', 'members', 'Members & Staff'], ['timeoff', 'sun', 'Time Off']] };
   var GS_NOTE = {
     founder: 'The founding office is the owner account. Its mandate, reserved powers and succession live in the Owner screens below.',
     ownership: 'No ownership register yet. Owners, shareholders and their interests will appear here when the Equity app is built.',
@@ -3441,10 +3433,12 @@
   }
   function renderGov() {
     var key = co.tab.indexOf('gs-') === 0 ? co.tab.slice(3) : null, want = co.tab;
-    $('co-title').textContent = 'Governance sections'; $('co-sub').textContent = 'Nine institutional sections, from Founder to Workforce, each with its own dashboard.';
+    var head = function () { var x = key && GS.sec[key] && GS.sec[key].section; gsHeadIcon(x ? GS_ICON[key] || 'org' : 'gavel');
+      $('co-title').textContent = x ? x.name : 'Governance sections'; $('co-sub').textContent = x ? x.description || '' : 'Nine institutional sections, from Founder to Workforce, each with its own dashboard.'; };
+    head();
     $('co-view').innerHTML = '<p class="muted">Loading…</p>';
     if (!co.loaded) return;
-    gsLoad(key).then(function () { if (co.tab === want) $('co-view').innerHTML = key ? gsSectionHtml(key) : gsOverviewHtml(); })
+    gsLoad(key).then(function () { if (co.tab === want) { head(); $('co-view').innerHTML = key ? gsSectionHtml(key) : gsOverviewHtml(); } })
       .catch(function (err) {
         if (co.tab !== want) return;
         var off = /gs_section|PGRST202|does not exist|schema cache/i.test(String(err && (err.message || err.code)));
@@ -3467,12 +3461,15 @@
         un.map(function (p) { return '<div class="item"><div class="main"><strong>' + esc(p.title) + '</strong><span>Position · level ' + p.level + '</span></div><button type="button" class="btn small ghost" data-gs-classify="position:' + p.id + '">Place in a section</button></div>'; }).join('') + '</section>' : '') +
       (owner ? gsLogHtml(null) : '');
   }
-  function gsLogHtml(key) {
-    var rows = (GS.log || []).filter(function (e) {
+  function gsLogRows(key) {
+    return (GS.log || []).filter(function (e) {
       if (!key) return true;
       var a = e.after || {}, b = e.before || {};
       return a.section === key || b.section === key || (e.event === 'structure.mapping' && JSON.stringify(a).indexOf('"' + key + '"') >= 0) || (e.scope || {}).section === key;
-    }).slice(0, 12);
+    });
+  }
+  function gsLogHtml(key) {
+    var rows = gsLogRows(key).slice(0, key ? 40 : 12);
     var what = function (e) {
       if (e.event === 'structure.mapping') return 'Mapping applied: ' + ((e.scope || {}).changes || 0) + ' changes';
       if (e.event === 'structure.section') return 'Section settings changed';
@@ -3484,41 +3481,88 @@
       return '<div class="item"><div class="main"><strong style="white-space:normal">' + what(e) + '</strong><span>' + esc(e.reason || '') + ' · ' + when(e.created_at) + '</span></div></div>'; }).join('')
       : '<p class="muted" style="margin:0">No changes yet. Every change is kept here with its reason and cannot be edited.</p>') + '</section>';
   }
+  function gsHeadIcon(ic) { var u = document.querySelector('[data-panel="company"] > .head use'); if (u) u.setAttribute('href', '#i-' + ic); }
+  // Each section is its own page: header, a sideways tab row and a dashboard of cards (same design as the Owner / Founder app).
+  var GS_TABS = [['dash', 'overview', 'Dashboard'], ['offices', 'doc', 'Offices'], ['duties', 'checklist', 'Duties & authority'], ['units', 'team', 'Departments & teams']];
+  var GS_EXTRA = {
+    founder: [['owner:vision', 'crown', 'Vision'], ['owner:decisions', 'scales', 'Decisions'], ['owner:delegations', 'signature', 'Delegations'], ['owner:succession', 'members', 'Succession'], ['owner:continuity', 'key', 'Continuity']],
+    ownership: [['owner:decisions', 'scales', 'Decisions']],
+    board: [['co:board', 'gavel', 'Board seats']],
+    directors: [['co:board', 'gavel', 'Board seats']],
+    executives: [['co:ceo', 'members', 'CEO'], ['co:exec', 'case', 'Executive team']],
+    management: [['co:departments', 'flow', 'Departments'], ['co:positions', 'doc', 'Position catalogue']],
+    administration: [['co:positions', 'doc', 'Position catalogue']],
+    supervision: [['co:teams', 'team', 'Teams']],
+    workforce: [['co:people', 'members', 'Members & staff'], ['timeoff', 'sun', 'Time off']] };
+  function gsStats(d) {
+    var ps = d.positions || [], ds = d.departments || [], seen = {}, full = function (id) { return co.pos.filter(function (p) { return p.id === id; })[0] || {}; };
+    var st = { offices: ps.length, filled: 0, vacant: 0, acting: 0, people: 0, duties: 0, noduties: 0, authority: 0, perms: 0, depts: ds.length, teams: 0, nohead: 0, reports: 0 };
+    ps.forEach(function (p) {
+      var h = p.holders || [], f = full(p.id);
+      if (h.length) st.filled++; else st.vacant++;
+      if (h.some(function (x) { return x.acting; })) st.acting++;
+      h.forEach(function (x) { if (!seen[x.profile_id]) { seen[x.profile_id] = 1; st.people++; } });
+      if (String(f.responsibilities || '').trim()) st.duties++; else st.noduties++;
+      if (f.authority) st.authority++;
+      if (p.reports_to) st.reports++;
+      if ((co.grants || []).some(function (g) { return g.position_id === p.id && !g.deny; })) st.perms++;
+    });
+    ds.forEach(function (x) { st.teams += (x.teams || []).length; if (!x.head) st.nohead++; });
+    return st;
+  }
+  function gsCard(icon, title, rows, tab, hot) {
+    return '<button type="button" class="own-card' + (hot ? ' hot' : '') + '" data-gs-tab="' + tab + '"><span class="own-card-h">' + ICN(icon) + '<strong>' + title + '</strong></span>' +
+      rows.map(function (r) { return '<span class="own-row"><small>' + esc(r[0]) + '</small><b>' + esc(String(r[1])) + '</b></span>'; }).join('') + '</button>';
+  }
   function gsSectionHtml(key) {
     var d = GS.sec[key];
     if (!d) return '<div class="card stack"><strong>Section not found</strong><button type="button" class="btn small ghost" data-co-go="gov" style="align-self:flex-start">All sections</button></div>';
-    var s = d.section, ps = d.positions || [], ds = d.departments || [], owner = coOwner();
-    var filled = ps.filter(function (p) { return (p.holders || []).length; }).length, teams = ds.reduce(function (n, x) { return n + (x.teams || []).length; }, 0);
-    var lvl = function (n) { var l = (co.levels || []).filter(function (x) { return x.level === n; })[0]; return l ? l.name : 'level ' + n; };
-    var tile = function (k, v) { return '<div class="card tile"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>'; };
+    var s = d.section, ps = d.positions || [], ds = d.departments || [], owner = coOwner(), st = gsStats(d);
+    var tab = GS.tab[key] || 'dash'; if (tab === 'changes' && !owner) tab = 'dash';
     var full = function (id) { return co.pos.filter(function (p) { return p.id === id; })[0] || {}; };
-    var grants = function (id) { return (co.grants || []).filter(function (g) { return g.position_id === id && !g.deny; }).map(function (g) { var k = (co.perms || []).filter(function (x) { return x.key === g.permission; })[0]; return esc(k ? k.description : g.permission); }); };
+    var lvl = function (n) { var l = (co.levels || []).filter(function (x) { return x.level === n; })[0]; return l ? l.name : 'level ' + n; };
+    var tabs = GS_TABS.concat(owner ? [['changes', 'activity', 'Changes']] : []);
+    var extra = (GS_EXTRA[key] || []).filter(function (l) { return owner || l[0].indexOf('co:') === 0; });
     var out = '<button type="button" class="linkish" data-co-go="gov" style="align-self:flex-start">← All sections</button>' +
-      '<div class="card stack gs-head"><div class="row" style="gap:14px;flex-wrap:nowrap;align-items:flex-start"><span class="gs-ic">' + ICN(GS_ICON[key] || 'org') + '</span><div style="min-width:0"><h3 class="serif" style="margin:0;font-size:26px;line-height:1.15;font-weight:400">' + esc(s.name) + (s.active ? '' : ' <span class="pill grey">Switched off</span>') + '</h3>' +
-      '<p style="margin:6px 0 0;color:var(--soft);font-size:15px;line-height:1.6">' + esc(s.description || '') + '</p><p class="muted" style="margin:6px 0 0;font-size:13px">Offices here sit at ' + (s.levels[0] === s.levels[1] ? lvl(s.levels[0]) : lvl(s.levels[0]) + ' to ' + lvl(s.levels[1])) + '.</p></div></div>' +
-      (GS_NOTE[key] ? '<p style="margin:0;font-size:14.5px;line-height:1.6">' + esc(GS_NOTE[key]) + '</p>' : '') +
-      (key === 'founder' ? '<p class="muted" style="margin:0;font-size:14px">Founder: ' + esc(co.people.filter(function (p) { return p.level === 'owner'; }).map(function (p) { return p.name; }).join(', ') || 'Owner') + '</p>' : '') +
-      ((GS_LINKS[key] || []).length ? '<div class="row" style="gap:8px;flex-wrap:wrap">' + GS_LINKS[key].map(function (l) { return (l[0].indexOf('co:') === 0 ? '<button type="button" class="btn small ghost" data-co-go="' + l[0].slice(3) + '">' : owner ? '<button type="button" class="btn small ghost" data-go="' + l[0] + '">' : '<button type="button" class="btn small ghost" hidden>') + ICN(l[1]) + esc(l[2]) + '</button>'; }).join('') + '</div>' : '') + '</div>' +
-      '<div class="tiles">' + tile('Offices', ps.length) + tile('Filled', filled) + tile('Vacant', ps.length - filled) + tile('Departments', ds.length) + tile('Teams', teams) + '</div>';
-    out += '<section class="card stack"><h2 style="font-size:18px">Offices and appointments</h2>' + (ps.length ? ps.map(function (p) {
-      var f = full(p.id), boss = p.reports_to ? full(p.reports_to).title : '', dept = p.department_id ? (co.depts.filter(function (x) { return x.id === p.department_id; })[0] || {}).name : '';
-      var st = !(p.holders || []).length ? '<span class="pill grey">Vacant</span>' : (p.holders || []).some(function (h) { return h.acting; }) ? '<span class="pill blue">Acting</span>' : '<span class="pill green">Filled</span>';
-      return '<div class="item" style="flex-wrap:wrap"><div class="main"><strong>' + esc(p.title) + '</strong><span>' + ((p.holders || []).length ? gsHolderNames(p) : 'No one appointed') + (dept ? ' · ' + esc(dept) : '') + (boss ? ' · reports to ' + esc(boss) : '') + '</span>' +
-        (p.summary ? '<span class="muted" style="display:block;margin-top:2px">' + esc(p.summary) + '</span>' : '') + '</div>' + st + (owner ? '<button type="button" class="btn small ghost" data-gs-classify="position:' + p.id + '">Move</button>' : '') + '</div>';
-    }).join('') : '<p class="muted" style="margin:0">No offices in this section yet.' + (owner ? ' Place positions here from All sections.' : '') + '</p>') + '</section>';
-    out += '<section class="card stack"><h2 style="font-size:18px">Responsibilities and authority</h2>' + (ps.length ? ps.map(function (p) {
-      var f = full(p.id), lines = String(f.responsibilities || '').split('\n').filter(function (x) { return x.trim(); }), g = grants(p.id);
-      return '<details><summary><strong>' + esc(p.title) + '</strong> <span class="muted">· ' + lines.length + ' dut' + (lines.length === 1 ? 'y' : 'ies') + (owner ? ' · ' + g.length + ' permission' + (g.length === 1 ? '' : 's') : '') + '</span></summary>' +
-        (lines.length ? '<ul class="duties">' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' : '<p class="muted" style="margin:6px 0">No duties written yet.</p>') +
-        (f.authority ? '<p style="margin:6px 0"><strong>Authority:</strong> ' + esc(f.authority) + '</p>' : '') +
-        (owner ? (g.length ? '<p style="margin:6px 0"><strong>Permissions:</strong> ' + g.join(' · ') + '</p>' : '<p class="muted" style="margin:6px 0">No permissions. Holding this office gives no access by itself.</p>') : '') + '</details>';
-    }).join('') : '<p class="muted" style="margin:0">Nothing yet.</p>') + '</section>';
-    out += '<section class="card stack"><h2 style="font-size:18px">Departments and teams</h2>' + (ds.length ? ds.map(function (x) {
-      var h = x.head ? coP(x.head) : null;
-      return '<div class="item" style="flex-wrap:wrap"><div class="main"><strong>' + esc(x.name) + (x.active ? '' : ' <span class="pill grey">Inactive</span>') + '</strong><span>' + (h ? 'Head: ' + esc(h.name) : 'No head appointed') +
-        ((x.teams || []).length ? ' · Teams: ' + x.teams.map(function (t) { return esc(t.name); }).join(', ') : '') + '</span></div>' + (owner ? '<button type="button" class="btn small ghost" data-gs-classify="department:' + x.id + '">Move</button>' : '') + '</div>';
-    }).join('') : '<p class="muted" style="margin:0">No departments in this section.</p>') + '</section>';
-    if (owner) out += gsLogHtml(key);
+      '<nav class="own-tabs gs-tabs" aria-label="' + esc(s.name) + '">' + tabs.map(function (t) {
+        return '<button type="button" class="own-tab" data-gs-tab="' + t[0] + '" aria-current="' + (tab === t[0] ? 'page' : 'false') + '">' + ICN(t[1]) + '<span>' + t[2] + '</span></button>'; }).join('') +
+      extra.map(function (l) { return '<button type="button" class="own-tab gs-out" ' + (l[0].indexOf('co:') === 0 ? 'data-co-go="' + l[0].slice(3) + '"' : 'data-go="' + l[0] + '"') + '>' + ICN(l[1]) + '<span>' + esc(l[2]) + '</span>' + ICN('chev', 'gs-out-ic') + '</button>'; }).join('') + '</nav>';
+    if (tab === 'dash') {
+      var todo = owner ? [[st.vacant, 'vacant office', 'offices'], [st.noduties, 'office without written duties', 'duties'], [st.nohead, 'department without a head', 'units']].filter(function (x) { return x[0]; }) : [];
+      var n = todo.reduce(function (a, x) { return a + x[0]; }, 0);
+      out += (owner ? '<section class="card stack own-wait' + (n ? ' hot' : '') + '" style="gap:10px"><strong style="font-size:16px">' + (n ? n + ' to settle in ' + esc(s.name) : 'Nothing is waiting for you') + '</strong>' +
+          todo.map(function (x) { return '<button type="button" class="own-item linkish" data-gs-tab="' + x[2] + '" style="text-align:left"><span class="own-item-t">' + x[0] + ' ' + x[1] + (x[0] === 1 ? '' : 's').replace('ys', 'ies') + '</span></button>'; }).join('') + '</section>' : '') +
+        (GS_NOTE[key] ? '<section class="card" style="font-size:14.5px;line-height:1.6">' + esc(GS_NOTE[key]) + (key === 'founder' ? '<br><span class="muted">Founder: ' + esc(co.people.filter(function (p) { return p.level === 'owner'; }).map(function (p) { return p.name; }).join(', ') || 'Owner') + '</span>' : '') + '</section>' : '') +
+        '<div class="own-grid">' +
+        gsCard('doc', 'Offices', [['Total', st.offices], ['Filled', st.filled], ['Vacant', st.vacant], ['Acting', st.acting]], 'offices', owner && st.vacant > 0) +
+        gsCard('members', 'People', [['People serving', st.people], ['Offices with a reporting line', st.reports + ' of ' + st.offices]], 'offices', false) +
+        gsCard('checklist', 'Duties & authority', [['Duties written', st.duties + ' of ' + st.offices], ['Authority set', st.authority + ' of ' + st.offices]].concat(owner ? [['Offices with permissions', st.perms]] : []), 'duties', owner && st.noduties > 0) +
+        gsCard('team', 'Departments & teams', [['Departments', st.depts], ['Teams', st.teams], ['Without a head', st.nohead]], 'units', owner && st.nohead > 0) +
+        (owner ? gsCard('activity', 'Changes', [['Recorded changes', gsLogRows(key).length], ['Last change', gsLogRows(key).length ? when(gsLogRows(key)[0].created_at) : 'None']], 'changes', false) : '') +
+        '</div><p class="muted" style="margin:0;font-size:12.5px">Offices here sit at ' + (s.levels[0] === s.levels[1] ? lvl(s.levels[0]) : lvl(s.levels[0]) + ' to ' + lvl(s.levels[1])) + '.' + (s.active ? '' : ' This section is switched off.') + '</p>';
+    } else if (tab === 'offices') {
+      out += '<section class="card stack"><h2 style="font-size:18px">Offices and appointments</h2>' + (ps.length ? ps.map(function (p) {
+        var boss = p.reports_to ? full(p.reports_to).title : '', dept = p.department_id ? (co.depts.filter(function (x) { return x.id === p.department_id; })[0] || {}).name : '';
+        var pill = !(p.holders || []).length ? '<span class="pill grey">Vacant</span>' : (p.holders || []).some(function (h) { return h.acting; }) ? '<span class="pill blue">Acting</span>' : '<span class="pill green">Filled</span>';
+        return '<div class="item" style="flex-wrap:wrap"><div class="main"><strong>' + esc(p.title) + '</strong><span>' + ((p.holders || []).length ? gsHolderNames(p) : 'No one appointed') + (dept ? ' · ' + esc(dept) : '') + (boss ? ' · reports to ' + esc(boss) : '') + '</span>' +
+          (p.summary ? '<span class="muted" style="display:block;margin-top:2px">' + esc(p.summary) + '</span>' : '') + '</div>' + pill + (owner ? '<button type="button" class="btn small ghost" data-gs-classify="position:' + p.id + '">Move</button>' : '') + '</div>';
+      }).join('') : '<p class="muted" style="margin:0">No offices in this section yet.' + (owner ? ' Place positions here from All sections.' : '') + '</p>') + '</section>';
+    } else if (tab === 'duties') {
+      out += '<section class="card stack"><h2 style="font-size:18px">Responsibilities and authority</h2>' + (ps.length ? ps.map(function (p) {
+        var f = full(p.id), lines = String(f.responsibilities || '').split('\n').filter(function (x) { return x.trim(); });
+        var g = (co.grants || []).filter(function (x) { return x.position_id === p.id && !x.deny; }).map(function (x) { var k = (co.perms || []).filter(function (y) { return y.key === x.permission; })[0]; return esc(k ? k.description : x.permission); });
+        return '<details' + (ps.length === 1 ? ' open' : '') + '><summary><strong>' + esc(p.title) + '</strong> <span class="muted">· ' + lines.length + ' dut' + (lines.length === 1 ? 'y' : 'ies') + (owner ? ' · ' + g.length + ' permission' + (g.length === 1 ? '' : 's') : '') + '</span></summary>' +
+          (lines.length ? '<ul class="duties">' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' : '<p class="muted" style="margin:6px 0">No duties written yet.</p>') +
+          (f.authority ? '<p style="margin:6px 0"><strong>Authority:</strong> ' + esc(f.authority) + '</p>' : '') +
+          (owner ? (g.length ? '<p style="margin:6px 0"><strong>Permissions:</strong> ' + g.join(' · ') + '</p>' : '<p class="muted" style="margin:6px 0">No permissions. Holding this office gives no access by itself.</p>') : '') + '</details>';
+      }).join('') : '<p class="muted" style="margin:0">Nothing yet.</p>') + '</section>';
+    } else if (tab === 'units') {
+      out += '<section class="card stack"><h2 style="font-size:18px">Departments and teams</h2>' + (ds.length ? ds.map(function (x) {
+        var h = x.head ? coP(x.head) : null;
+        return '<div class="item" style="flex-wrap:wrap"><div class="main"><strong>' + esc(x.name) + (x.active ? '' : ' <span class="pill grey">Inactive</span>') + '</strong><span>' + (h ? 'Head: ' + esc(h.name) : 'No head appointed') +
+          ((x.teams || []).length ? ' · Teams: ' + x.teams.map(function (t) { return esc(t.name); }).join(', ') : '') + '</span></div>' + (owner ? '<button type="button" class="btn small ghost" data-gs-classify="department:' + x.id + '">Move</button>' : '') + '</div>';
+      }).join('') : '<p class="muted" style="margin:0">No departments in this section.</p>') + '</section>';
+    } else if (tab === 'changes') out += gsLogHtml(key);
     return out;
   }
   function gsClassify(ref) {

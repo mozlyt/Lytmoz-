@@ -41,6 +41,45 @@ Changes:
 
 Files: `admin.html` (one block next to `renderStruct`, two routing lines, menu entries, overview card), `assets/app.css` (styles; cache `v=54`), `tests/ui/gs-stub.js`, `tests/ui/gs_sections_ui.py`, `docs/evidence/governance-sections/*.png`.
 
+### Revision 3b: each section is its own page (owner request, 17 Dec)
+
+The owner asked for every section to work like the Owner / Founder app. Each section now has:
+
+- **Its own heading.** The section's icon, name and purpose replace the Organization heading, and the Organization heading comes back when you leave.
+- **A row of tabs you swipe sideways**, built the same way as the Owner app's tabs:
+  - Dashboard;
+  - Offices;
+  - Duties & authority;
+  - Departments & teams;
+  - Changes (owner only);
+  - the section's own links to existing screens, which have a dashed outline:
+
+| Section | Its own links |
+|---|---|
+| Founder | Vision, Decisions, Delegations, Succession, Continuity |
+| Ownership | Decisions |
+| Board and Directors | Board seats |
+| Executives | CEO, Executive team |
+| Management | Departments, Position catalogue |
+| Administration | Position catalogue |
+| Supervision | Teams |
+| Workforce | Members & staff, Time off |
+
+- **Dashboard cards in the Owner app's style.** Each card opens the tab it summarizes:
+
+| Card | Shows |
+|---|---|
+| Offices | total, filled, vacant, acting |
+| People | people serving, offices with a reporting line |
+| Duties & authority | duties written, authority set, offices with permissions (permissions: owner only) |
+| Departments & teams | departments, teams, departments without a head |
+| Changes (owner only) | recorded changes, last change |
+
+- **A "to settle" card for the owner.** It lists vacant offices, offices without written duties and departments without a head, and links to the tab where each is fixed. When there is nothing, it reads "Nothing is waiting for you". A card that needs attention is highlighted.
+- **A remembered tab.** Each section opens on the tab you last used in it. Changing tabs redraws the page without reloading.
+
+The page uses the Owner app's existing styles (`own-tabs`, `own-card`), not new ones. CSS cache is `v=55`.
+
 ## 3. Audit
 
 | # | Question | Finding |
@@ -72,9 +111,9 @@ Built on the feature branch only. No migration, merge or deploy.
 
 | Check | Result |
 |---|---|
-| `tests/ui/gs_sections_ui.py` (owner and staff, phone 412 px and desktop 1366 px, plus the not-switched-on case) | **56/56** |
+| `tests/ui/gs_sections_ui.py` (owner and staff, phone 412 px and desktop 1366 px, plus the not-switched-on case), revision 3b | **89/89** |
 | `npm test` (no-pop-up guard and other page checks) | 128 pass, 0 fail |
-| Existing UI suites: picker, admin dialogs, menu, governance, payment separation, dialogs | 59/59, 50/50, 40/40, 30/30, 7/7, 86/86 |
+| Existing UI suites: picker, admin dialogs, menu (re-run after 3b) and governance, payment separation, dialogs (first pass) | 59/59, 50/50, 40/40, 30/30, 7/7, 86/86 |
 | Stage 2 database tests on the private copy (unchanged this stage) | 66/66 (from Stage 2) |
 
 Screenshots are in `docs/evidence/governance-sections/`:

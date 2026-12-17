@@ -1,0 +1,126 @@
+// App 18 · CRM. The public consultation request from lytmoz.com is the intake record; CRM stages, owner,
+// follow-up and notes go through permission-checked database functions. Assigning a lead notifies the new owner.
+(function () {
+  if (!window.LZ) return;
+  var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;
+  var root = function () { return document.getElementById(M.target || 'leads'); };
+  var stages = [
+    ['new_prospect','New prospect'],['contacted','Contacted'],['engaged','Engaged'],
+    ['qualified','Qualified'],['proposal_requested','Proposal requested'],
+    ['proposal_sent','Proposal sent'],['won','Won'],['lost','Lost'],['nurture','Nurture']
+  ];
+  var M = { rows: [], q: '', stage: 'all', due: 'all', open: null, notes: [], busy: false, err: null, user: null, loaded: false, target: 'leads', team: [] };
+  function rpc(name, args) { return sb.rpc(name, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
+  function msg(t, kind) { var e = document.getElementById('crm-msg'); if (e) { LZ.setMsg(e, t, kind); e.hidden = !t; } }
+  function friendly(e) {
+    var s = e && e.message || 'Something went wrong. Try again.';
+    if (/schema cache|Could not find the function/i.test(s)) return 'CRM needs its database update before it can be used.';
+    if (/permission|consultations.manage|42501/i.test(s)) return 'Your account does not have permission to manage CRM leads.';
+    return s;
+  }
+  function day(v) { return v ? new Date(v).toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' }) : '—'; }
+  function dateValue(v) {
+    if (!v) return '';
+    var d = new Date(v); if (isNaN(d.getTime())) return '';
+    return d.getFullYear() + '-' + ('0'+(d.getMonth()+1)).slice(-2) + '-' + ('0'+d.getDate()).slice(-2) + 'T' + ('0'+d.getHours()).slice(-2) + ':' + ('0'+d.getMinutes()).slice(-2);
+  }
+  function stageName(v) { var x = stages.filter(function (s) { return s[0] === v; })[0]; return x ? x[1] : v || 'New prospect'; }
+  function stageOptions(v) { return stages.map(function (s) { return '<option value="'+s[0]+'"'+(s[0]===v?' selected':'')+'>'+s[1]+'</option>'; }).join(''); }
+  function dueLabel(v) {
+    if (!v) return 'No follow-up scheduled';
+    var n = new Date(v), now = new Date();
+    if (n < now) return 'Overdue · ' + n.toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    return 'Follow up · ' + n.toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  }
+  function load() {
+    M.err = null;
+    return Promise.all([
+      rpc('crm_leads_list', { q_: null, stage_: null, due_: null }),
+      sb.auth.getUser().then(function (r) { if (r.error) throw r.error; return r.data.user; }),
+      rpc('crm_team').catch(function () { return []; })
+    ]).then(function (r) { M.rows = r[0] || []; M.user = r[1]; M.team = r[2] || []; M.loaded = true; }, function (e) { M.err = friendly(e); });
+  }
+  function visible() {
+    var q = M.q.trim().toLowerCase();
+    return M.rows.filter(function (l) {
+      var text = [l.name,l.whatsapp,l.website,l.message,l.source,l.next_action,l.assigned_name].join(' ').toLowerCase();
+      if (q && text.indexOf(q) < 0) return false;
+      if (M.stage !== 'all' && l.stage !== M.stage) return false;
+      if (M.due === 'overdue' && !(l.next_action_at && new Date(l.next_action_at) < new Date())) return false;
+      if (M.due === 'today') {
+        if (!l.next_action_at) return false;
+        var d = new Date(l.next_action_at), n = new Date();
+        if (d.toDateString() !== n.toDateString()) return false;
+      }
+      if (M.due === 'unscheduled' && l.next_action_at) return false;
+      return true;
+    });
+  }
+  function counts() {
+    var o = { all:M.rows.length };
+    stages.forEach(function (s) { o[s[0]] = M.rows.filter(function (r) { return r.stage === s[0]; }).length; });
+    return o;
+  }
+  function card(l) {
+    var open = M.open === l.lead_id;
+    var wa = String(l.whatsapp || '').replace(/[^\d]/g,'');
+    var contact = wa ? '<a href="https://wa.me/'+esc(wa)+'" target="_blank" rel="noopener">WhatsApp</a>' : '';
+    var site = l.website && !/\s/.test(l.website) ? '<a href="'+esc(/^https?:\/\//i.test(l.website)?l.website:'https://'+l.website)+'" target="_blank" rel="noopener">Website</a>' : '';
+    var panel = open ? '<div class="crm-detail"><form class="crm-edit" data-crm-save="'+l.lead_id+'"><div class="crm-fields">' +
+      '<label>Pipeline stage<select name="stage">'+stageOptions(l.stage)+'</select></label>' +
+      '<label>Lead owner<select name="owner"><option value="none"'+(l.assigned_to?'':' selected')+'>Unassigned</option>'+M.team.map(function(p){return '<option value="'+esc(p.profile_id)+'"'+(p.profile_id===l.assigned_to?' selected':'')+'>'+esc(p.name)+(M.user&&p.profile_id===M.user.id?' (me)':'')+'</option>';}).join('')+'</select><small>The new owner is notified and sees the follow-up in My Day.</small></label>' +
+      '<label>Lead source<input name="source" maxlength="80" value="'+esc(l.source||'website')+'"></label>' +
+      '<label>Next action<input name="next_action" maxlength="500" value="'+esc(l.next_action||'')+'" placeholder="Call to understand the project need"></label>' +
+      '<label>Follow-up date and time<input type="datetime-local" name="next_action_at" value="'+dateValue(l.next_action_at)+'"></label>' +
+      '<label class="wide">Qualification notes<textarea name="qualification_note" rows="3" maxlength="4000" placeholder="Need, urgency, decision-maker, budget/timing fit">'+esc(l.qualification_note||'')+'</textarea></label>' +
+      '<label class="wide">Reason lost <input name="lost_reason" maxlength="1000" value="'+esc(l.lost_reason||'')+'" placeholder="Required when stage is Lost"></label>' +
+      '</div><div class="row crm-actions"><button class="btn" type="submit">Save lead</button><button class="btn ghost" type="button" data-crm-close="'+l.lead_id+'">Close</button></div></form>' +
+      '<form class="crm-note" data-crm-note="'+l.lead_id+'"><label>Add activity note<textarea name="note" rows="2" maxlength="4000" required placeholder="Record a call, decision or important update"></textarea></label><button class="btn small ghost" type="submit">Add note</button></form>' +
+      '<div class="crm-history"><strong>Recent activity</strong>'+(M.notes.length?M.notes.map(function(n){return '<div class="crm-event"><span>'+esc(n.activity_type.replace(/_/g,' '))+'</span><p>'+esc(n.body)+'</p><small>'+esc(n.actor_name||'Team member')+' · '+esc(new Date(n.created_at).toLocaleString())+'</small></div>';}).join(''):'<p class="muted">No activity recorded yet.</p>')+'</div></div>' : '';
+    return '<article class="crm-card" data-crm-card="'+l.lead_id+'"><div class="crm-card-top"><div class="crm-person"><span class="crm-avatar">'+esc((l.name||'?').trim().charAt(0).toUpperCase())+'</span><div><strong>'+esc(l.name||'Unnamed prospect')+'</strong><small>'+esc(l.whatsapp||'No WhatsApp number')+' · Added '+day(l.created_at)+'</small></div></div><span class="pill">'+esc(stageName(l.stage))+'</span></div>' +
+      '<p class="crm-message">'+esc(l.message||'No enquiry message provided.')+'</p><div class="crm-meta">'+(contact?contact+' · ':'')+(site?site+' · ':'')+'<span>'+esc(l.source||'website')+'</span><span>'+esc(l.assigned_name||'Unassigned')+'</span><span>'+esc(dueLabel(l.next_action_at))+'</span></div>' +
+      (l.next_action?'<p class="crm-next"><strong>Next:</strong> '+esc(l.next_action)+'</p>':'') +
+      '<button class="btn small ghost" type="button" data-crm-open="'+l.lead_id+'">'+(open?'Hide details':'Manage lead')+'</button>'+panel+'</article>';
+  }
+  function render() {
+    var b = root(); if (!b) return;
+    if (M.err) { b.innerHTML = '<p id="crm-msg" class="msg err">'+esc(M.err)+'</p><button class="btn ghost" type="button" data-crm-retry>Try again</button>'; return; }
+    var c = counts(), list = visible();
+    var tabs = [['all','All leads'],['new_prospect','New'],['contacted','Contacted'],['engaged','Engaged'],['qualified','Qualified'],['proposal_requested','Proposal requested'],['proposal_sent','Proposal sent'],['won','Won'],['lost','Lost'],['nurture','Nurture']];
+    b.innerHTML = '<style>.crm-wrap{display:grid;gap:12px}.crm-toolbar{display:flex;gap:8px;flex-wrap:wrap}.crm-toolbar input{flex:1;min-width:180px}.crm-list{display:grid;gap:10px}.crm-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:9px}.crm-card-top,.crm-person,.crm-meta,.crm-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.crm-card-top{justify-content:space-between}.crm-person{flex:1;min-width:180px}.crm-person small{display:block;color:var(--muted)}.crm-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:1px solid var(--line2);color:var(--copper2);font-weight:700}.crm-message{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft)}.crm-meta{font-size:12px;color:var(--muted)}.crm-meta a{color:var(--copper2)}.crm-next{margin:0;font-size:13px}.crm-detail{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:12px}.crm-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.crm-fields label,.crm-note label{display:grid;gap:5px;font-size:13px;font-weight:600}.crm-fields input,.crm-fields select,.crm-fields textarea,.crm-note textarea{width:100%;min-width:0}.crm-fields .wide{grid-column:1/-1}.crm-fields small{font-weight:400;color:var(--muted)}.crm-note{display:grid;gap:8px}.crm-history{display:grid;gap:8px}.crm-event{border-left:2px solid var(--line2);padding-left:10px}.crm-event p{margin:3px 0}.crm-event small{color:var(--muted)}.crm-empty{padding:18px;text-align:center;color:var(--muted)}@media(max-width:560px){.crm-fields{grid-template-columns:1fr}.crm-card{padding:12px}}</style>' +
+      '<div class="crm-wrap"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px"><div class="card"><small class="muted">Total leads</small><h3>'+c.all+'</h3></div><div class="card"><small class="muted">Qualified</small><h3>'+c.qualified+'</h3></div><div class="card"><small class="muted">Proposals</small><h3>'+(c.proposal_requested+c.proposal_sent)+'</h3></div><div class="card"><small class="muted">Won</small><h3>'+c.won+'</h3></div><div class="card"><small class="muted">Lost</small><h3>'+c.lost+'</h3></div></div>' +
+      '<div class="crm-toolbar"><input type="search" id="crm-search" value="'+esc(M.q)+'" placeholder="Search name, WhatsApp, website or enquiry"><select id="crm-due"><option value="all">All follow-ups</option><option value="overdue"'+(M.due==='overdue'?' selected':'')+'>Overdue</option><option value="today"'+(M.due==='today'?' selected':'')+'>Due today</option><option value="unscheduled"'+(M.due==='unscheduled'?' selected':'')+'>Unscheduled</option></select><button type="button" class="btn small ghost" data-crm-refresh>Refresh</button></div>' +
+      '<div class="own-tabs" role="tablist" aria-label="Lead stages">'+tabs.map(function(t){return '<button class="own-tab" type="button" data-crm-stage="'+t[0]+'" aria-current="'+(M.stage===t[0]?'page':'false')+'">'+t[1]+' ('+(c[t[0]]||0)+')</button>';}).join('')+'</div>' +
+      '<p id="crm-msg" class="msg" role="status" hidden></p><div class="crm-list">'+(list.length?list.map(card).join(''):'<div class="crm-empty">No leads match this view. Try another stage or search.</div>')+'</div></div>';
+  }
+  function refresh() { return load().then(function(){ M.open=null; M.notes=[]; render(); }); }
+  function open(target) { if(target) M.target=target; var b=root(); if(!b)return; if(!M.loaded)b.innerHTML='<p class="muted">Loading CRM…</p>'; return load().then(render); }
+  function notes(id) { return rpc('crm_lead_notes',{lead_id_:id}).then(function(n){M.notes=n||[];render();},function(e){msg(friendly(e),'err');}); }
+  function update(id, form) {
+    if(M.busy)return; M.busy=true;
+    var old=M.rows.filter(function(x){return x.lead_id===id;})[0]; if(!old){M.busy=false;return;}
+    var owner=form.owner.value==='none'?null:form.owner.value;
+    var raw=form.next_action_at.value, iso=raw?new Date(raw).toISOString():null;
+    return rpc('crm_lead_update',{
+      lead_id_:id,stage_:form.stage.value,assigned_to_:owner,source_:form.source.value.trim(),
+      next_action_:form.next_action.value.trim()||null,next_action_at_:iso,
+      qualification_note_:form.qualification_note.value.trim()||null,lost_reason_:form.lost_reason.value.trim()||null
+    }).then(function(){M.busy=false;return refresh().then(function(){msg('Lead updated.','ok');});},function(e){M.busy=false;msg(friendly(e),'err');});
+  }
+  document.addEventListener('click',function(e){
+    var t=e.target.closest&&e.target.closest('[data-crm-open],[data-crm-close],[data-crm-stage],[data-crm-refresh],[data-crm-retry]');
+    if(!t)return;
+    if(t.hasAttribute('data-crm-open')){var id=+t.dataset.crmOpen;M.open=M.open===id?null:id;M.notes=[];render();if(M.open)notes(id);}
+    if(t.hasAttribute('data-crm-close')){M.open=null;M.notes=[];render();}
+    if(t.hasAttribute('data-crm-stage')){M.stage=t.dataset.crmStage;M.open=null;render();}
+    if(t.hasAttribute('data-crm-refresh')||t.hasAttribute('data-crm-retry'))refresh();
+  });
+  document.addEventListener('input',function(e){if(e.target.id==='crm-search'){M.q=e.target.value;var pos=e.target.selectionStart;render();var x=document.getElementById('crm-search');if(x){x.focus();x.setSelectionRange(pos,pos);}}});
+  document.addEventListener('change',function(e){if(e.target.id==='crm-due'){M.due=e.target.value;render();}});
+  document.addEventListener('submit',function(e){
+    var f=e.target;
+    if(f.matches('[data-crm-save]')){e.preventDefault();return update(+f.dataset.crmSave,f);}
+    if(f.matches('[data-crm-note]')){e.preventDefault();var id=+f.dataset.crmNote, note=f.note.value.trim();if(note.length<2)return msg('Write a note of at least two characters.','err');if(M.busy)return;M.busy=true;rpc('crm_lead_note',{lead_id_:id,note_:note}).then(function(){M.busy=false;f.reset();return notes(id).then(function(){msg('Activity note added.','ok');});},function(er){M.busy=false;msg(friendly(er),'err');});}
+  });
+  window.LZCRM={open:open,refresh:refresh};
+})();

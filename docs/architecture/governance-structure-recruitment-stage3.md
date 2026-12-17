@@ -174,3 +174,16 @@ Screens only; no database change.
 - `npm test`: 128/0
 
 CSS cache is `v=56`.
+
+## 11. Home launcher (17 Dec 2026, owner request: "it should be part of these ones ... separate on its own ... same department, Governance and HR")
+
+Directors, Management, Administration, Supervision and Workforce / Labor each appear as their own tile on the HQ Home launcher, in the Governance & HR department. They sit right after CEO & Executive Management. Each tile looks like the other app tiles, has a one-line subtitle, and opens its own section app.
+
+They are not numbered register apps. The heading reads "All 79 apps by department, plus 5 governance section apps".
+
+Home search finds them.
+
+Tests:
+- `gs_sections_ui`: 117/117
+- `menu_ui`: 42/42 (the register still counts 79 tiles, plus 5 section tiles)
+- `npm test`: 128/0

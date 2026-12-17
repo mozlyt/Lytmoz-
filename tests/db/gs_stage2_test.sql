@@ -1,4 +1,4 @@
--- Stage 2 tests: nine governance sections (supabase/proposals/gs-stage2-governance-sections.sql). Private copy; all rolled back.
+-- Stage 2 tests: nine governance sections (supabase/migrations/20261217162313_gs_stage2_governance_sections.sql). Private copy; all rolled back.
 -- Areas: SEED nine sections, NOINF nothing classified by inference, READ who sees what, WRITE no direct writes,
 -- OWN owner-only classification with reason and log, LVL section/level consistency, TEAM team/department consistency,
 -- MAP reviewed mapping all-or-nothing, SEC section guard, MFA sign-in code, DASH dashboard data, ACC function access.

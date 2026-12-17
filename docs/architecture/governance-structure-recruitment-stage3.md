@@ -130,3 +130,21 @@ The tests use stubbed data, not the live database. The live behaviour of `gs_*` 
 
 **Passed** for review on the branch.
 It is **not** release-ready on its own: release needs the Stage 2 live migration, which needs the owner's separate authorization, and the owner's go-ahead to merge.
+
+## 9. Release (17 Dec 2026, owner authorization: "proceed to execute this one into Merge and also make it come live")
+
+1. Founder and Ownership kept in the existing Owner / Founder app, at the owner's choice. Their section cards open that app, and there is no second Founder page. `gs_sections_ui` 91/91.
+2. The branch was already up to date with main. `npm test` 128/0; menu, admin dialogs and governance UI suites pass.
+3. Live was checked before the change. It matched the tested copy: public columns `b08343e3…` and 389 functions `d54e795a…` were identical, and no migrations had been added since. The Stage 2 test was then re-run on a fresh copy: 66/66.
+4. Migration `20261217162313_gs_stage2_governance_sections` was applied live through the Supabase approval prompt.
+5. Live was fingerprinted against the tested copy after the change. Every item matched:
+   - columns: `be8ccba0…`
+   - 398 functions: `9e4bc4bf…`
+   - 134 triggers: `957a6898…`
+   - section level ranges: identical
+   - tables without row-level security: 0
+   - anonymous visitors cannot run any `gs_` function
+   - no department or position was classified
+6. PR #122 merged to main; GitHub Pages deploys `admin.html`.
+
+All 4 departments and 30 positions start unplaced. The owner places them from Organization → Governance sections → "Not yet in a section".

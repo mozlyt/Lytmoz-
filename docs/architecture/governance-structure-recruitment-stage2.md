@@ -10,7 +10,7 @@ Stage 2 extends the existing structure (Stage 1 §1). It adds no second departme
 - New guards run before the existing triggers' effects are logged. `position_guard` (reporting loops), `log_positions`, `department_guard` and `department_parent_guard` are unchanged.
 
 ## Draft (what was built)
-`supabase/proposals/gs-stage2-governance-sections.sql`:
+`supabase/migrations/20261217162313_gs_stage2_governance_sections.sql`:
 - **`governance_sections`:** the nine keys in the agreed order (Founder to Workforce / Labor). Each section has the level range its offices may sit in: Board 1, Directors 1 to 2, Executives 2, Management 3, Administration 3 to 5, Supervision 4, Workforce 5. The table is readable by staff and the owner, and nobody can write to it directly.
 - **Guards:**
   - A position's section must be switched on and match its level.
@@ -38,7 +38,7 @@ A column guard now refuses section changes made through the app anywhere except 
 
 ## Execution
 Files:
-- `supabase/proposals/gs-stage2-governance-sections.sql` (re-runnable; applied twice cleanly)
+- `supabase/migrations/20261217162313_gs_stage2_governance_sections.sql` (re-runnable; applied twice cleanly)
 - `tests/db/gs_stage2_test.sql`
 - `tests/db/fixtures/live_structure.sql`: live's 4 departments, 30 positions and 5 levels, with titles and links only and no personal data
 

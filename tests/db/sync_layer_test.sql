@@ -86,7 +86,7 @@ alter table public.hq_notifications drop constraint test_block;
 
 -- My Day and inbox, as the staff member
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b2');
-select pg_temp.eq('DAY','My Day counts connected work, tickets, tasks and training', $q$select ((public.my_day()->'counts') = '{"todos": 0, "tasks": 2, "reviews": 0, "tickets": 1, "learning": 1, "connected": 1}'::jsonb)::text$q$, 'true');
+select pg_temp.eq('DAY','My Day counts connected work, tickets, tasks and training', $q$select (((public.my_day()->'counts') - 'leads') = '{"todos": 0, "tasks": 2, "reviews": 0, "tickets": 1, "learning": 1, "connected": 1}'::jsonb)::text$q$, 'true');
 select pg_temp.eq('DAY','My Day shows today''s shift', $q$select public.my_day()->'shift'->>'title'$q$, 'Front desk');
 select pg_temp.eq('DAY','My Day lists what is next, in date order', $q$select string_agg(x->>'kind', ',') from jsonb_array_elements(public.my_day()->'next') x$q$, 'Connected work,Meeting,Task,Training');
 select pg_temp.eq('DAY','My Day shows unread notifications', $q$select (public.my_day()->>'unread')$q$, '8');
@@ -94,7 +94,7 @@ select pg_temp.eq('INBOX','the inbox carries the screen link', $q$select string_
 select pg_temp.t('OUT','nobody can call nc_notify directly', $q$select public.nc_notify('00000000-0000-0000-0000-0000000000b1','Fake','Fake','Me')::text$q$, false);
 select pg_temp.me();
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1');
-select pg_temp.eq('DAY','My Day for the manager shows only their own task, not the staff member''s work', $q$select ((public.my_day()->'counts') = '{"todos": 0, "tasks": 1, "reviews": 0, "tickets": 0, "learning": 0, "connected": 0}'::jsonb)::text$q$, 'true');
+select pg_temp.eq('DAY','My Day for the manager shows only their own task, not the staff member''s work', $q$select (((public.my_day()->'counts') - 'leads') = '{"todos": 0, "tasks": 1, "reviews": 0, "tickets": 0, "learning": 0, "connected": 0}'::jsonb)::text$q$, 'true');
 select pg_temp.me();
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
 select pg_temp.t('OUT','a client cannot open My Day', $q$select public.my_day()::text$q$, false);

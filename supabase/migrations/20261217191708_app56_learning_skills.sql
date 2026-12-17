@@ -138,4 +138,5 @@ end $$;
 
 revoke all on function public.learning_events_no_edit(),public.learning_context(),public.learning_course_save(bigint,text,text,text,text,numeric,smallint,boolean,boolean),public.learning_enrollment_assign(bigint,uuid,date,text),public.learning_progress_update(bigint,smallint,text),public.learning_record_review(bigint,text,text,text) from public,anon;
 grant execute on function public.learning_context(),public.learning_course_save(bigint,text,text,text,text,numeric,smallint,boolean,boolean),public.learning_enrollment_assign(bigint,uuid,date,text),public.learning_progress_update(bigint,smallint,text),public.learning_record_review(bigint,text,text,text) to authenticated;
+revoke all on function public.learning_events_no_edit() from public,anon,authenticated;
 commit;

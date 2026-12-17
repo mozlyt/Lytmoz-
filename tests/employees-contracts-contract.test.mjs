@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const admin = read('../admin.html');
 const app = read('../assets/employees-contracts-app.js');
-const sql = read('../supabase/migrations/20261215090000_app54_employees_contracts.sql');
+const sql = read('../supabase/migrations/20261217191541_app54_employees_contracts.sql');
 
 test('App 54 is registered as a working Employees & Contracts workspace', () => {
   assert.match(admin, /\[\s*54,\s*'Employees & Contracts',\s*'case',\s*\['employees'\]/);

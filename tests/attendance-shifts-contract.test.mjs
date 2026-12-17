@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const admin=read('../admin.html'), app=read('../assets/attendance-shifts-app.js'), sql=read('../supabase/migrations/20261215100000_app55_attendance_shifts.sql');
+const admin=read('../admin.html'), app=read('../assets/attendance-shifts-app.js'), sql=read('../supabase/migrations/20261217191627_app55_attendance_shifts.sql');
 test('App 55 is registered with its own workspace and route',()=>{assert.match(admin,/data-panel="attendance"/);assert.match(admin,/data-tab="attendance"/);assert.match(admin,/assets\/attendance-shifts-app\.js/);assert.match(admin,/LZAttendance\.open\(sub\)/);});
 test('attendance uses existing active staff identities',()=>{assert.match(sql,/references public\.profiles\(id\)/);assert.match(sql,/public\.staff where profile_id=me and status='active'/);});
 test('check-in and check-out are server timestamped and duplicate punches rejected',()=>{assert.match(sql,/clock_timestamp\(\)/);assert.match(sql,/already checked in today/);assert.match(sql,/already checked out today/);assert.match(sql,/Check in before checking out/);});

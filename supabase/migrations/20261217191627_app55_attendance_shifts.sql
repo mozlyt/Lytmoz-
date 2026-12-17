@@ -151,6 +151,7 @@ begin
  insert into public.attendance_events(record_id,profile_id,kind,details) values(record_id,rec.profile_id,'manager_adjustment',jsonb_build_object('from_status',rec.status,'to_status',status_,'note',left(coalesce(note_,''),1000)));
 end $$;
 
-revoke all on function public.attendance_context(date,date),public.attendance_shift_save(bigint,uuid,text,smallint,time,time,text,date,date,smallint,boolean),public.attendance_punch(text),public.attendance_record_adjust(bigint,text,timestamptz,timestamptz,smallint,text) from public;
+revoke all on function public.attendance_context(date,date),public.attendance_shift_save(bigint,uuid,text,smallint,time,time,text,date,date,smallint,boolean),public.attendance_punch(text),public.attendance_record_adjust(bigint,text,timestamptz,timestamptz,smallint,text) from public,anon;
 grant execute on function public.attendance_context(date,date),public.attendance_shift_save(bigint,uuid,text,smallint,time,time,text,date,date,smallint,boolean),public.attendance_punch(text),public.attendance_record_adjust(bigint,text,timestamptz,timestamptz,smallint,text) to authenticated;
+revoke all on function public.attendance_events_no_edit() from public,anon,authenticated;
 commit;

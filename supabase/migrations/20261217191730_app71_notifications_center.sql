@@ -99,4 +99,5 @@ grant execute on function public.nc_context() to authenticated;
 grant execute on function public.nc_mark_read(bigint) to authenticated;
 grant execute on function public.nc_archive(bigint) to authenticated;
 grant execute on function public.nc_publish(text,text,text,text,text) to authenticated;
+revoke all on function public.nc_events_immutable() from public,anon,authenticated;
 commit;

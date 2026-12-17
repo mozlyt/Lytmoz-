@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const admin=read('../admin.html');
 const app=read('../assets/notifications-center-app.js');
-const sql=read('../supabase/migrations/20261216003000_app71_notifications_center.sql');
+const sql=read('../supabase/migrations/20261217191730_app71_notifications_center.sql');
 
 test('App 71 is registered as Notifications Center with its own panel, route and script',()=>{
  assert.match(admin,/\[71, 'Notifications Center', 'bell', \['notifications'\], 'Alerts in one place'\]/);

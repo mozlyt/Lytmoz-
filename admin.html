@@ -3417,10 +3417,9 @@
   // Data comes from gs_sections / gs_section (they run as the viewer, so existing read rules decide what each person sees).
   // Only the owner places departments and positions in sections (gs_classify: reason required, kept in the governance log).
   var GS = { list: null, sec: {}, log: null, tab: {} };
+  var GS_OWNER_APP = { founder: 'Managed in the Owner / Founder app', ownership: 'Managed in the Owner / Founder app · owners register comes with the Equity app' };
   var GS_ICON = { founder: 'crown', ownership: 'key', board: 'gavel', directors: 'signature', executives: 'case', management: 'flow', administration: 'doc', supervision: 'team', workforce: 'members' };
   var GS_NOTE = {
-    founder: 'The founding office is the owner account. Its mandate, reserved powers and succession live in the Owner screens below.',
-    ownership: 'No ownership register yet. Owners, shareholders and their interests will appear here when the Equity app is built.',
     directors: 'Directors are individual appointments with portfolios and duties. Decide whether Board Members are also directors before placing their seats here.' };
   function gsHolderNames(p) { return (p.holders || []).map(function (h) { var x = coP(h.profile_id); return esc(x ? x.name : 'Former staff member') + (h.acting ? ' (acting)' : ''); }).join(', '); }
   function gsLoad(key) {
@@ -3433,6 +3432,7 @@
   }
   function renderGov() {
     var key = co.tab.indexOf('gs-') === 0 ? co.tab.slice(3) : null, want = co.tab;
+    if (key && GS_OWNER_APP[key]) { if (coOwner()) return void goTo('owner:dash'); co.tab = 'gov'; key = null; want = 'gov'; }
     var head = function () { var x = key && GS.sec[key] && GS.sec[key].section; gsHeadIcon(x ? GS_ICON[key] || 'org' : 'gavel');
       $('co-title').textContent = x ? x.name : 'Governance sections'; $('co-sub').textContent = x ? x.description || '' : 'Nine institutional sections, from Founder to Workforce, each with its own dashboard.'; };
     head();
@@ -3447,6 +3447,11 @@
       });
   }
   function gsCardHtml(s) {
+    if (GS_OWNER_APP[s.key]) { // Founder and Ownership live in the existing Owner / Founder app: no second page
+      var inner = '<span class="gs-ic">' + ICN(GS_ICON[s.key] || 'crown') + '</span><span class="gs-body"><strong>' + esc(s.name) + '</strong><span class="muted">' + esc(s.description || '') + '</span>' +
+        '<span class="gs-stats">' + GS_OWNER_APP[s.key] + '</span></span>';
+      return coOwner() ? '<button type="button" class="card gs-card" data-go="owner:dash">' + inner + ICN('chev', 'chev') + '</button>' : '<div class="card gs-card gs-static">' + inner + '</div>';
+    }
     return '<button type="button" class="card gs-card' + (s.active ? '' : ' off') + '" data-co-go="gs-' + esc(s.key) + '"><span class="gs-ic">' + ICN(GS_ICON[s.key] || 'org') + '</span>' +
       '<span class="gs-body"><strong>' + esc(s.name) + '</strong><span class="muted">' + esc(s.description || '') + '</span>' +
       '<span class="gs-stats">' + (s.active ? s.positions + ' office' + (s.positions === 1 ? '' : 's') + ' · ' + s.filled + ' filled · ' + s.departments + ' department' + (s.departments === 1 ? '' : 's') : 'Switched off') + '</span></span>' +
@@ -3485,8 +3490,6 @@
   // Each section is its own page: header, a sideways tab row and a dashboard of cards (same design as the Owner / Founder app).
   var GS_TABS = [['dash', 'overview', 'Dashboard'], ['offices', 'doc', 'Offices'], ['duties', 'checklist', 'Duties & authority'], ['units', 'team', 'Departments & teams']];
   var GS_EXTRA = {
-    founder: [['owner:vision', 'crown', 'Vision'], ['owner:decisions', 'scales', 'Decisions'], ['owner:delegations', 'signature', 'Delegations'], ['owner:succession', 'members', 'Succession'], ['owner:continuity', 'key', 'Continuity']],
-    ownership: [['owner:decisions', 'scales', 'Decisions']],
     board: [['co:board', 'gavel', 'Board seats']],
     directors: [['co:board', 'gavel', 'Board seats']],
     executives: [['co:ceo', 'members', 'CEO'], ['co:exec', 'case', 'Executive team']],
@@ -3532,7 +3535,7 @@
       var n = todo.reduce(function (a, x) { return a + x[0]; }, 0);
       out += (owner ? '<section class="card stack own-wait' + (n ? ' hot' : '') + '" style="gap:10px"><strong style="font-size:16px">' + (n ? n + ' to settle in ' + esc(s.name) : 'Nothing is waiting for you') + '</strong>' +
           todo.map(function (x) { return '<button type="button" class="own-item linkish" data-gs-tab="' + x[2] + '" style="text-align:left"><span class="own-item-t">' + x[0] + ' ' + x[1] + (x[0] === 1 ? '' : 's').replace('ys', 'ies') + '</span></button>'; }).join('') + '</section>' : '') +
-        (GS_NOTE[key] ? '<section class="card" style="font-size:14.5px;line-height:1.6">' + esc(GS_NOTE[key]) + (key === 'founder' ? '<br><span class="muted">Founder: ' + esc(co.people.filter(function (p) { return p.level === 'owner'; }).map(function (p) { return p.name; }).join(', ') || 'Owner') + '</span>' : '') + '</section>' : '') +
+        (GS_NOTE[key] ? '<section class="card" style="font-size:14.5px;line-height:1.6">' + esc(GS_NOTE[key]) + '</section>' : '') +
         '<div class="own-grid">' +
         gsCard('doc', 'Offices', [['Total', st.offices], ['Filled', st.filled], ['Vacant', st.vacant], ['Acting', st.acting]], 'offices', owner && st.vacant > 0) +
         gsCard('members', 'People', [['People serving', st.people], ['Offices with a reporting line', st.reports + ' of ' + st.offices]], 'offices', false) +

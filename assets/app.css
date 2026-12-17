@@ -927,3 +927,4 @@ details>summary{cursor:pointer;padding:6px 0}
 .gs-tabs{margin:0 -2px}
 .own-tab.gs-out{border-style:dashed}
 .own-tab .gs-out-ic{width:14px;height:14px;opacity:.7}
+.gs-static{cursor:default}

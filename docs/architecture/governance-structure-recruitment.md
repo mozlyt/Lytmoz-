@@ -1,6 +1,6 @@
 # Governance, Organizational Structure and Recruitment
 
-**Status:** Implementation specification — first delivery slice  
+**Status:** Implementation specification, revision 2 (17 Dec 2026). Corrected against the live schema and code by the Stage 1 and Stage 2 audits. See the change log at the end.  
 **Branch:** `feature/governance-structure-recruitment`  
 **Scope:** Lytmoz HQ institutional governance, organization design, position management and recruitment  
 **Safety:** This change documents the target architecture only. It does not alter production code, database schema, live data, permissions or deployments.
@@ -66,7 +66,9 @@ Repository inspection on the implementation branch identified existing foundatio
 
 - `public.departments`, `public.department_members`.
 - `public.teams`, `public.team_members`.
-- `public.positions`, `public.position_assignments`.
+- `public.positions` (already has `department_id`, `team_id`, `level`, `reports_to_position_id`, `responsibilities`, `authority`, `summary`, `deliverables`, `code`, `max_holders`, `is_active`), `public.position_assignments` (holder history, acting flag, dates; history kept by `position_assignment_keep_history`).
+- `public.member_changes` (append-style record of joins, moves, promotions and departures) and `public.reporting_lines`.
+- `public.org_levels` (levels 1 to 5). HR and authority rules depend on these; for example, `people.records` holders may only edit staff below level 3.
 - `public.permission_grants`, `public.org_permissions`, `public.has_permission(...)`.
 - `public.my_position_ids(...)`, `public.my_workspace()`.
 - `public.authority_settings`.
@@ -81,6 +83,10 @@ These should be extended rather than duplicated. In particular:
 - Do not use a client-side role check as the security boundary.
 - Do not repurpose the existing security Governance screen as if it were already the nine-section institutional dashboard.
 - Existing invite requests are not a complete external recruitment system; keep recruitment applications distinct from staff invitation links.
+- Do not replace or reinterpret `org_levels`. Sections are a separate classification (see 5.1).
+- The live `appointments` table belongs to App 13, Appointments (meetings and bookings). Formal appointment to office is a different thing. It is recorded in `position_assignments` and `member_changes`, shown in the UI as **Office appointments**, and no table named `appointments` is created for it.
+- Existing write paths are wider than owner-only. `structure.manage` holders may insert and edit positions, and department heads may edit their own department when the `head_edit_department` authority is on. Any new structure column therefore needs a column guard, so it cannot be changed through those paths without the governed function (see 10).
+- The final step of hiring reuses the existing gateway. A `staff_invites` row with `position_id`, once accepted, creates the staff profile and the position assignment through `invite_position_assign`. Recruitment ends by issuing that invitation; it does not write `profiles`, `staff` or assignments itself.
 
 ## 5. Target data model — additive and migration-safe
 
@@ -93,6 +99,7 @@ Add a stable `governance_sections` catalogue with:
 - Active/configuration state.
 - Dashboard configuration where genuinely needed.
 - Created/updated metadata and audit linkage.
+- The org level range its offices may sit in (`min_level`, `max_level`). A position's section must fit its level, so a section can never contradict the level rules that HR and authority depend on. Defaults: Founder, Ownership and Board 1; Directors 1 to 2; Executives 2; Management 3; Administration 3 to 5; Supervision 4; Workforce 5.
 
 Seed the nine keys in section 2. Section identity is controlled by the platform; authorized organization administrators may configure descriptions and visibility but must not accidentally delete a section with historical records.
 
@@ -101,7 +108,6 @@ Seed the nine keys in section 2. Section identity is controlled by the platform;
 Extend existing tables additively:
 
 - Add a governance-section reference to `departments`.
-- Add a team reference to `positions` where a position is team-specific.
 - Add a governance-section reference to `positions` for section-level offices that do not belong to a department.
 - Preserve existing department and position identifiers, assignment history, codes, reports-to relationships and permission grants.
 - Ensure a position's department, team and governance section are consistent.
@@ -109,7 +115,9 @@ Extend existing tables additively:
 - Keep vacancy separate from the existence of the position: a position can remain established and vacant after its holder leaves.
 - Model position status and recruitment availability explicitly; never delete a position merely because it becomes vacant.
 
-Before migration, inventory all existing departments and positions and prepare an explicit, reviewed mapping into the nine sections. Do not infer or silently backfill legal/governance classification from a numeric level alone.
+Before migration, inventory all existing departments and positions and prepare an explicit, reviewed mapping into the nine sections. Do not infer or silently backfill legal/governance classification from a numeric level alone. Every existing record starts unclassified. The owner approves the mapping, which is applied in one all-or-nothing step with a recorded reason.
+
+Founder and Ownership have no position rows: the owner is an account, not a position. Their dashboards read the existing owner records (vision, decisions, delegations, continuity). Ownership shows that no ownership register exists until the Equity app (38) is built; shareholdings are not invented.
 
 ### 5.3 Membership and authority
 
@@ -194,7 +202,7 @@ HR may have configurable positions such as HR Director, Recruitment Manager, Rec
 
 These are suggested position templates, not mandatory hardcoded roles.
 
-Permissions should be capability-based and scoped. Examples:
+Permissions should be capability-based and scoped. The new keys are `recruitment.manage`, `recruitment.panel`, `positions.establish` and `appointments.approve`. They are added without being granted to anyone, and the existing `structure.manage` and `people.records` are reused. Examples:
 - Recruitment read/manage: campaigns and candidate records.
 - People records: approved personnel records within permitted scope.
 - Appointment recommend: submit recommendations, not approve own recommendation.
@@ -222,6 +230,25 @@ Separate candidate privacy from employee directory access. HR staff should not a
 
 Each application remains the owner of its operational data. Integrations should use stable IDs, scoped APIs/database functions and minimal necessary data. Do not duplicate complete candidate or personnel records across apps.
 
+**Readiness of the connected apps (17 Dec 2026).**
+
+- **Exist and can be integrated now:**
+  - the Organization screens (Owner, Board, CEO and Executive, Departments, Teams, Positions, People, Chart);
+  - the permission engine (`gov_*`, `permission_grants`), which serves as Identity & Access;
+  - the activity log and the append-only governance log, which serve as Audit evidence;
+  - Time Off;
+  - Approvals.
+- **Registry entries only, with no code yet:**
+  - Recruitment (5);
+  - Appraisals / Performance (7);
+  - Payroll (8);
+  - Employees & Contracts / HR (54);
+  - Learning & Skills / Training (56);
+  - the Security & Access screen (74);
+  - the Audit & Compliance screen (75).
+
+For apps without code, this build delivers **integration contracts**: stable ids, read functions and hand-off records those apps will consume. It does not build the apps themselves, which is separate work for the owner's approval.
+
 ## 10. Security, privacy and audit controls
 
 - Default deny; database/server-side authorization is mandatory.
@@ -235,20 +262,21 @@ Each application remains the owner of its operational data. Integrations should 
 - Preserve who made a change, what changed, reason/reference, time, approval and outcome.
 - Historical assignments and decisions are retained; do not rewrite the past when the current structure changes.
 - Existing owner MFA, approval, security, continuity and append-only controls remain intact.
+- Structure classification and other governed fields change only through owner- or authority-checked functions. A column guard refuses changes made through ordinary table writes from the app (see 4). Every governed change takes a written reason and is recorded in the append-only governance log (`gov_security_events`).
+- Read functions run as the caller (not `SECURITY DEFINER`), so existing read rules decide what each person sees and no data is newly exposed.
 
-## 11. Implementation sequence
+## 11. Implementation sequence (revised by value)
 
-| Stage | Work | Exit evidence |
-|---:|---|---|
-| 0 | Baseline and schema inventory | Verified table/function/UI map and no duplicate-system plan |
-| 1 | Governance-section catalogue and mapping | Nine sections seeded in isolated test DB; existing positions mapped with review |
-| 2 | Shared section dashboards | All nine sections render their own data and permissions |
-| 3 | Dynamic department/team/position builder | Create/edit/deactivate and hierarchy tests pass |
-| 4 | Authority and appointment integration | Permission boundaries, delegation and appointment tests pass |
-| 5 | Recruitment data model and HR workspace | Campaign/application/interview/recommendation workflow tests pass |
-| 6 | Appointment and onboarding integration | Accepted hire becomes a personnel record and approved position assignment |
-| 7 | Identity/access, training, payroll and performance integrations | End-to-end reference and least-privilege tests pass |
-| 8 | HQsequence examination and release review | Evidence-based review against all 37 principles and production acceptance gates |
+| Stage | Work | Exit evidence | State |
+|---:|---|---|---|
+| 1 | Baseline and schema inventory | Verified table, function and UI map; audit and repairs | Done (Stage 1 report) |
+| 2 | Governance-section catalogue, guards and mapping functions | Tests on an isolated copy; existing suites unchanged | Done on copy (Stage 2 report); live needs authorization |
+| 3 | Section dashboards inside the existing Organization area | Nine sections render their own data within each viewer's rights; owner can classify with a reason | Next |
+| 4 | Structure builder and position establishment (proposer is never the approver) | Create, edit and deactivate tests; hierarchy, scope and separation-of-duties tests | Then |
+| 5 | Authority and Office-appointment integration (reuse `position_assignments`, `member_changes`) | Permission-boundary, delegation and appointment tests | Then |
+| 6 | Recruitment, sized to need: **lean** (vacancy, applications, one interview stage, recommendation, owner approval, offer, invitation) by default; **full** model (campaigns, scorecards, panels, conflict-of-interest declarations, onboarding checklist) if HQ is sold as a product | Workflow, privacy and panel-access tests | Waits for the owner's sizing decision |
+| 7 | Hand-off contracts for Payroll, Training, Performance and HR records | Contract tests; no app duplicated | When those apps are scheduled |
+| 8 | Release review | Section 12 checklist with evidence | Final |
 
 Deliver in small, reviewable slices. Do not start by rewriting the whole `admin.html` file or replacing the current Position Catalogue.
 
@@ -280,7 +308,22 @@ Deliver in small, reviewable slices. Do not start by rewriting the whole `admin.
 - [ ] Existing owner, staff, client, Position Catalogue and HR flows pass regression tests.
 - [ ] Database migrations are tested on a disposable database before any live migration.
 - [ ] No production deployment or live data change occurs without separate explicit authorization.
-- [ ] HQsequence report records evidence and unresolved gaps; no readiness claim is made without test evidence.
+- [ ] Each stage report records sequence, draft, audit, repair, recommendation, execution, verification and readiness, with evidence and unresolved gaps. No readiness claim is made without test evidence.
+
+### Release standard (replaces the undefined "HQsequence / 37 principles" gate until the owner supplies that document)
+- [ ] Governance Code F4.1 release path:
+  - branch;
+  - isolated copy built to match live;
+  - pull request;
+  - live migration only through the owner's approval prompt;
+  - fingerprint match;
+  - merge;
+  - record on issue #37.
+- [ ] Every new test is also shown failing without the change.
+- [ ] All existing database suites give identical results before and after.
+- [ ] `npm test` (source guards) passes. Phone and desktop browser tests pass for any screen change.
+- [ ] Function access is checked: visitors can call nothing new, and guards cannot be called directly.
+- [ ] Plain-word errors, and the Lytmoz dialog and dropdown standard, apply to every new screen.
 
 ## 13. Explicit non-goals for this first slice
 
@@ -292,3 +335,21 @@ This specification does not authorize:
 - Automatically classifying existing departments/positions without reviewed mapping.
 - Treating the nine sections as a universal legal hierarchy.
 - Giving HR blanket access to all employee, governance, financial or security data.
+- Building Payroll, Training, Performance, HR records, Security & Access or Audit & Compliance apps (contracts only; see 9).
+
+## Change log
+**Revision 2, 17 Dec 2026, after the Stage 1 and Stage 2 audits**
+- **Corrected:**
+  - positions already have `team_id`;
+  - write access is wider than owner-only, so the column guard requirement was added;
+  - the `appointments` name is taken by App 13, so formal appointments are called Office appointments and reuse existing records.
+- **Added:**
+  - section level ranges, so sections cannot contradict `org_levels`;
+  - the Founder and Ownership data sources;
+  - the concrete new permission keys;
+  - the readiness of the connected apps;
+  - caller-scoped reads;
+  - an owner-approved, all-or-nothing mapping;
+  - the reuse of the staff invitation gateway for hiring.
+- **Resized:** recruitment is lean by default, with the full model as an option. Connections to apps that don't exist yet are delivered as contracts.
+- **Replaced:** the undefined "HQsequence / 37 principles" gate, with a concrete release standard until the owner supplies the original document.

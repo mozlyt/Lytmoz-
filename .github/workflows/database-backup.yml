@@ -66,6 +66,30 @@ jobs:
           mkdir -p "$RUNNER_TEMP/restore" && cd "$RUNNER_TEMP/restore"
           supabase init --force
           supabase db start
+      - name: Verify IPv4 Session Pooler connectivity before backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r DB_HOST DB_PORT < <(python3 - "$DB_URL" <<'PY'
+          import sys
+          from urllib.parse import urlsplit
+          u = urlsplit(sys.argv[1])
+          host = u.hostname or ""
+          port = u.port or 5432
+          if host.startswith("db.") and host.endswith(".supabase.co"):
+              raise SystemExit("Direct Supabase database endpoint detected. Replace the GitHub secret with the project's Session Pooler URI.")
+          if not host.endswith(".pooler.supabase.com"):
+              raise SystemExit("Expected a Supabase Session Pooler hostname; refusing to attempt an unverified endpoint.")
+          if port != 5432:
+              raise SystemExit(f"Expected Session Pooler port 5432, got {port}.")
+          print(host, port)
+          PY
+          )
+          echo "Checking IPv4 DNS for ${DB_HOST}:${DB_PORT}"
+          getent ahostsv4 "$DB_HOST" >/dev/null || { echo "::error::Session Pooler hostname has no IPv4 DNS answer on this runner."; exit 1; }
+          CONTAINER="supabase_db_restore"
+          docker exec "$CONTAINER" psql "$DB_URL" -X -Atqc 'select 1' | grep -qx '1'
+          echo "Authenticated PostgreSQL connection through Session Pooler verified."
 
       - name: Back up, encrypt, restore and check
         env:

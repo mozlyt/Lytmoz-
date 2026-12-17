@@ -25,10 +25,10 @@ async def main():
       live=await ev("[...document.querySelectorAll('#side-nav .dm-a:not(.planned)')].filter(b=>!b.closest('#dm-more')).length")
       planned=await ev("document.querySelectorAll('#side-nav .dm-a.planned').length")
       ok(who+"working apps open; the rest say Planned", live+planned==79 and planned>=40, f"{live} working, {planned} planned")
-      for n,dept in ((57,'ps'),(79,'smw'),(66,'sco'),(68,'fle'),(74,'isc'),(78,'isc')):
+      for n,dept in ((79,'smw'),(66,'sco'),(74,'isc'),(78,'isc')):
         ok(who+f"app {n} is under its department", await ev(f"!!document.querySelector('#dm-{dept} [data-dm-planned=\"{n}\"]')"))
-      for key,dept in (('employees','ghr'),('attendance','ghr'),('learning','ghr'),('notifications','ck')):
-        ok(who+f"Wave 1 app {key} is live under its department", await ev(f"!!document.querySelector('#dm-{dept} .dm-a[data-go=\"{key}\"]:not(.planned)')"))
+      for key,dept in (('employees','ghr'),('attendance','ghr'),('learning','ghr'),('notifications','ck'),('servicecontracts','ps'),('fixedassets','fle'),('budget','fle')):
+        ok(who+f"released app {key} is live under its department", await ev(f"!!document.querySelector('#dm-{dept} .dm-a[data-go=\"{key}\"]:not(.planned)')"))
       ok(who+"existing apps still open their screens", await ev("!!document.querySelector('#dm-ps .dm-a[data-go=\"hd\"]') && !!document.querySelector('#dm-ghr .dm-a[data-go=\"timeoff\"]') && !!document.querySelector('#dm-smw .dm-a[data-go=\"wb\"]')"))
       await ev("(()=>{var m=document.getElementById('menu-btn')||document.querySelector('[data-side-open],.menu-btn'); if(m && getComputedStyle(m).display!='none') m.click();})()"); await pg.wait_for_timeout(300)
       await ev("document.querySelector('[data-dm-dept=smw]').click()"); await pg.wait_for_timeout(300)

@@ -383,7 +383,7 @@
 <script src="assets/employees-contracts-app.js?v=1"></script>
 <script src="assets/attendance-shifts-app.js?v=1"></script>
 <script src="assets/learning-skills-app.js?v=1"></script>
-<script src="assets/notifications-center-app.js?v=1"></script>
+<script src="assets/notifications-center-app.js?v=2"></script>
 <script src="assets/fixed-assets-app.js?v=1"></script>
 <script src="assets/service-contracts-app.js?v=1"></script>
 <script src="assets/lz-layout.js?v=1"></script>
@@ -1426,7 +1426,7 @@
     $('ws-view').innerHTML = out;
     if (ws.tab === 'messages' && ws.dept !== null) { var lastP = co.posts.filter(function (p) { return p.department_id === ws.dept; })[0]; if (lastP) roomMarkRead('dept:' + ws.dept, lastP.id); }
     if (ws.tab.indexOf('b:') === 0) wsBlock(ws.tab.slice(2));
-    if (ws.tab === 'overview') wsFocusLoad();
+    if (ws.tab === 'overview') { wsFocusLoad(); myDayLoad(); }
     if (ws.tab === 'timeoff' && window.LZTimeOff) LZTimeOff.mount($('to-ws'));
     var th = $('ws-thread'); if (th) th.scrollTop = th.scrollHeight;
   }
@@ -1898,12 +1898,43 @@
       '<section class="wsx-brand"><strong>Work · Collaborate · Grow</strong><span>— Lytmoz</span></section></aside>';
     return '<div class="wsx-hero"><div><h3>Good ' + (h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening') + ', ' + esc(first) + '</h3><p>' + esc((ws.me && ws.me.settings && ws.me.settings.welcome) || 'Your work environment is ready. Let\'s make it happen today.') + '</p></div>' +
       '<div class="wsx-clock">' + IC('activity') + '<div><b id="wsx-day">' + c.day + '</b><span id="wsx-time">' + c.time + '</span></div></div></div>' +
+      '<div id="wsx-myday" class="stack" style="gap:10px"></div>' +
       '<div class="wsx-grid"><div class="wsx-main">' +
         wsApps(wc, posts) +
         '<div class="wsx-two">' + wsCard('case', 'My Tasks', 'work', tasks) + wsCard(f.icon, f.title, f.k ? 'b:' + f.k : null, '<div id="wsx-focus"><p class="muted" style="margin:0">Loading…</p></div>') + '</div>' +
         '<div class="wsx-three">' + wsCard('chat', 'Team Chat', 'messages', chat) + wsCard('activity', 'This Week', 'work', cal) + wsCard('megaphone', 'Announcements', 'orgroom', news) + '</div>' +
         '<div class="wsx-three">' + wsCard('team', 'My Team', myTeams().length ? 'teamroom' : null, myTeamCard()) + wsCard('chart', 'My Performance', 'work', myPerfCard()) + wsCard('bell', 'My Notifications', 'notify', (myNotes().slice(0, 5).map(noteRow).join('') || '<div class="wsx-empty">' + IC('bell') + '<p>Nothing new. Tasks, reviews, news and decisions about you appear here.</p></div>')) + '</div>' +
       '</div>' + side + '</div>';
+  }
+  // ---- My Day: everything waiting for this person, from every app, in one place (sync layer, 17 Dec 2026) ----
+  function myDayLoad() {
+    var el = $('wsx-myday'); if (!el) return;
+    sb.rpc('my_day').then(check).then(function (d) { if ($('wsx-myday')) $('wsx-myday').innerHTML = myDayHtml(d || {}); }, function () { if ($('wsx-myday')) $('wsx-myday').innerHTML = ''; });
+  }
+  function myDayHtml(d) {
+    var c = d.counts || {}, sh = d.shift, at = d.attendance, t = function (x) { return String(x || '').slice(0, 5); };
+    var hm = function (iso) { var x = new Date(iso); return isNaN(x) ? '' : x.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
+    var shiftLine = sh ? sh.title + ' · ' + t(sh.starts_at) + '–' + t(sh.ends_at) : 'No shift today';
+    var atLine = at && at.check_in_at ? (at.check_out_at ? 'Checked out ' + hm(at.check_out_at) : 'Checked in ' + hm(at.check_in_at) + (at.status === 'late' ? ' · late' : '')) : (sh ? 'Not checked in yet' : '—');
+    var work = (c.connected || 0) + (c.tickets || 0) + (c.tasks || 0) + (c.todos || 0);
+    var card = function (icon, title, rows, go, hot) {
+      return '<button type="button" class="own-card' + (hot ? ' hot' : '') + '"' + (go ? ' data-go="' + go + '"' : ' data-ws-go="work"') + '><span class="own-card-h">' + IC(icon) + '<strong>' + title + '</strong></span>' +
+        rows.map(function (r) { return '<span class="own-row"><small>' + esc(r[0]) + '</small><b>' + esc(String(r[1])) + '</b></span>'; }).join('') + '</button>';
+    };
+    var next = (d.next || []).map(function (x) {
+      var day = x.at ? new Date(x.at + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+      return '<button type="button" class="wsx-task"' + (x.link ? ' data-go="' + esc(x.link) + '"' : ' data-ws-go="work"') + '><span class="wk-dot"></span><span><strong>' + esc(x.title) + '</strong><small>' + esc(x.kind) + (day ? ' · ' + day : '') + '</small></span></button>';
+    }).join('');
+    return '<section class="card stack" style="gap:12px"><div class="row between" style="gap:8px;flex-wrap:wrap"><h2 style="font-size:18px;margin:0">My day</h2>' +
+      '<span class="muted" style="font-size:13px">' + esc(new Date((d.today || '') + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })) + '</span></div>' +
+      '<div class="own-grid">' +
+        card('clock', 'Shift', [['Today', shiftLine], ['Attendance', atLine]], 'attendance', sh && !(at && at.check_in_at)) +
+        card('case', 'Work waiting', [['Connected work', c.connected || 0], ['Tickets', c.tickets || 0], ['Tasks', c.tasks || 0], ['To-dos due', c.todos || 0]], null, work > 0) +
+        (c.reviews ? card('checklist', 'To review', [['Submitted to you', c.reviews]], null, true) : '') +
+        card('cap', 'Training', [['In progress or assigned', c.learning || 0]], 'learning', false) +
+        card('bell', 'Messages', [['Unread', d.unread || 0]], 'notifications', (d.unread || 0) > 0) +
+        (d.leave_next ? card('sun', 'Time off', [['Next', d.leave_next.starts_on + ' to ' + d.leave_next.ends_on]], 'timeoff', false) : '') +
+      '</div>' + (next ? '<div class="stack" style="gap:6px"><small class="muted">Next up</small>' + next + '</div>' : '') + '</section>';
   }
   function wsFocusLoad() {
     var f = wsFocus(), put = function (h) { var el = $('wsx-focus'); if (el) el.innerHTML = h; }, none = function (icon, t) { return '<div class="wsx-empty">' + IC(icon) + '<p>' + t + '</p></div>'; };
@@ -2967,7 +2998,7 @@
   // click handler above only runs in owner mode, so staff need their own, limited to these workspace buttons.
   document.addEventListener('click', function (e) {
     if (!document.body.classList.contains('staff-mode')) return;
-    var x = e.target.closest('.hq-nav .ws-b[data-go]'); if (!x) return;
+    var x = e.target.closest('.hq-nav .ws-b[data-go], [data-panel="notifications"] [data-go], #wsx-myday [data-go]'); if (!x) return;
     e.preventDefault(); goTo(x.dataset.go);
   });
   function goTo(key) {

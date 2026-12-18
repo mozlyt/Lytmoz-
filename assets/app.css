@@ -1047,3 +1047,9 @@ input[type=checkbox],input[type=radio]{background:none;width:auto}
 .sg-agree input{width:auto;margin:3px 0 0;flex:none}
 .sg-note{font-size:12px}
 .sg-pad .lz-dlg-btns{flex-wrap:wrap}
+/* Data & storage (App 50): usage bars */
+.ds-use{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--panel)}
+.ds-use p{margin:6px 0}
+.ds-bar{height:10px;border-radius:6px;background:var(--field);border:1px solid var(--line);overflow:hidden;margin:4px 0 10px}
+.ds-bar i{display:block;height:100%;background:var(--copper);border-radius:6px}
+.ds-bar i.warn{background:#d9822b}

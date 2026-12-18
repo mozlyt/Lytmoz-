@@ -17,6 +17,24 @@
   F.viewFor = function (canOversee) { return document.body.classList.contains('owner-mode') || canOversee ? 'overseer' : 'staff'; };
   F.isOwner = function () { return document.body.classList.contains('owner-mode'); };
 
+  // One line, owner's rule (18 Dec 2026): an app's action buttons ("+ Candidate", "+ Job", "Run checks now" …) never sit
+  // on a line of their own under the tabs. Any .lzf-actions line that directly follows a tab row is moved into the end
+  // of that row, after a thin divider, so tabs and actions scroll sideways together. Runs for every app, now and later.
+  F.oneRow = function (root) {
+    (root || document).querySelectorAll('.lzf-tabs, .own-tabs').forEach(function (t) {
+      var n = t.nextElementSibling;
+      while (n && n.classList.contains('lzf-actions')) {
+        var next = n.nextElementSibling, kids = [].slice.call(n.children);
+        if (kids.length) {
+          if (!t.querySelector('.lzf-tab-sep')) t.insertAdjacentHTML('beforeend', '<span class="lzf-tab-sep" aria-hidden="true"></span>');
+          kids.forEach(function (k) { k.classList.add('lzf-tab-act'); t.appendChild(k); });
+        }
+        n.remove(); n = next;
+      }
+    });
+  };
+  if (window.MutationObserver) new MutationObserver(function () { F.oneRow(document); }).observe(document.documentElement, { childList: true, subtree: true });
+
   // Sideways tab row. tabs: [[key, label, count?]]; attr: the app's own data attribute, e.g. 'data-rr-tab'.
   F.tabs = function (tabs, current, attr) {
     return '<div class="own-tabs lzf-tabs" role="tablist">' + tabs.map(function (t) {

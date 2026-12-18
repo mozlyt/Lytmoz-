@@ -1001,3 +1001,7 @@ input[type=checkbox],input[type=radio]{background:none;width:auto}
 @media (max-width:760px){.lzf-table td.lzf-cm~td.lzf-cm{flex:1 1 100%;max-width:none;text-align:left}}
 @media (max-width:760px){.lzf-kpi-w{grid-column:span 2}.lzf-kpi b{font-size:17px}}
 @media (max-width:760px){.lzf-kpis{grid-auto-flow:dense}}
+
+/* One line: app actions live at the end of the sideways tab row (lz-appframe F.oneRow). */
+.own-tabs .lzf-tab-sep{flex:none;width:1px;align-self:stretch;margin:6px 2px;background:var(--line2)}
+.own-tabs .lzf-tab-act{flex:none;white-space:nowrap;border-radius:999px;padding:10px 14px;font-size:14px;margin:0;min-height:0}

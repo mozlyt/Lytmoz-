@@ -1020,3 +1020,19 @@ input[type=checkbox],input[type=radio]{background:none;width:auto}
   .bc-lname{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bc-lcode{margin-top:1mm}
 }
+/* App 33 Kitchen Display: big cards, three columns on a wide screen, one under the other on a phone */
+.kd-cols{display:grid;gap:12px}
+@media (min-width:900px){.kd-cols{grid-template-columns:repeat(3,1fr);align-items:start}}
+.kd-col h3{font-size:16px;margin:0 0 8px;display:flex;gap:8px;align-items:center}
+.kd-empty{margin:4px 0 12px}
+.kd-card{background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--line2);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.kd-card.kd-green{border-left-color:#3f9b6b}.kd-card.kd-amber{border-left-color:#d49a2a}.kd-card.kd-red{border-left-color:#c8553d}
+.kd-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.kd-label{font-size:20px}
+.kd-wait{font-weight:700;font-variant-numeric:tabular-nums}
+.kd-red .kd-wait{color:#e0765f}.kd-amber .kd-wait{color:#e0b155}
+.kd-ref{font-size:13px;color:var(--muted)}
+.kd-items{list-style:none;padding:0;margin:8px 0;font-size:17px;line-height:1.5}
+.kd-note{background:var(--field);border-radius:8px;padding:6px 10px;font-size:15px;margin:0 0 8px}
+.kd-acts{gap:8px;flex-wrap:wrap}
+.kd-acts .kd-big{font-size:16px;padding:10px 18px}

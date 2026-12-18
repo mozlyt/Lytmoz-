@@ -3,7 +3,7 @@
 // home page, and, once ownership is proven, lists its pages from the sitemap and detects its technology
 // (WordPress, a WordPress blog, Shopify or WooCommerce catalogues, Wix, Squarespace, Webflow).
 
-export type Fetch = (url: string, init?: { method?: string; signal?: AbortSignal; headers?: Record<string, string>; redirect?: "follow" }) => Promise<{ status: number; ok: boolean; url?: string; headers: { get(n: string): string | null }; text(): Promise<string> }>;
+export type Fetch = (url: string, init?: { method?: string; signal?: AbortSignal; headers?: Record<string, string>; redirect?: "manual" }) => Promise<{ status: number; ok: boolean; url?: string; headers: { get(n: string): string | null }; text(): Promise<string> }>;
 
 export type ScanResult = {
   reachable: boolean; status_code: number | null; ms: number | null; verified: boolean; title: string | null;
@@ -21,6 +21,12 @@ export function safeUrl(u: string): URL | null {
   if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || h.endsWith("lytmoz.com")) return null;
   if (x.username || x.password || (x.port && x.port !== "443")) return null;
   return x;
+}
+
+// The same site: the same https host, or that host with/without "www." (site.com <-> www.site.com).
+export function sameSite(a: URL, b: URL): boolean {
+  const h = (u: URL) => u.hostname.toLowerCase().replace(/^www\./, "");
+  return a.protocol === b.protocol && a.port === b.port && h(a) === h(b);
 }
 
 export function hasToken(html: string, token: string): boolean {
@@ -52,10 +58,37 @@ export function sitemapLocs(xml: string): string[] {
 
 async function get(f: Fetch, url: string, ms = 10_000) {
   const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+  const start = safeUrl(url);
+  if (!start) throw new Error("Unsafe website address.");
+  let current = start;
   try {
-    const r = await f(url, { signal: c.signal, redirect: "follow", headers: { "User-Agent": "LytmozHQ-ConnectionCheck/1.0 (+https://lytmoz.com)" } });
-    const body = (await r.text()).slice(0, MAX_BYTES);
-    return { status: r.status, ok: r.ok, body, type: r.headers.get("content-type") || "", finalUrl: r.url || url };
+    // Fetch redirects manually. Automatic redirect following could contact a private host
+    // before the final URL is inspected, which is too late to prevent SSRF.
+    for (let hop = 0; hop <= 5; hop++) {
+      if (!safeUrl(current.href) || !sameSite(current, start)) {
+        throw new Error("Unsafe website redirect.");
+      }
+      const r = await f(current.href, {
+        signal: c.signal,
+        redirect: "manual",
+        headers: { "User-Agent": "LytmozHQ-ConnectionCheck/1.0 (+https://lytmoz.com)" }
+      });
+      const location = r.headers.get("location");
+      if ([301, 302, 303, 307, 308].includes(r.status) && location) {
+        if (hop === 5) throw new Error("Too many website redirects.");
+        let next: URL;
+        try { next = new URL(location, current); } catch { throw new Error("Unsafe website redirect."); }
+        if (!safeUrl(next.href) || !sameSite(next, start)) throw new Error("Unsafe website redirect.");
+        current = next;
+        continue;
+      }
+      const finalUrl = r.url || current.href;
+      const final = safeUrl(finalUrl);
+      if (!final || !sameSite(final, start)) throw new Error("Unsafe website redirect.");
+      const body = (await r.text()).slice(0, MAX_BYTES);
+      return { status: r.status, ok: r.ok, body, type: r.headers.get("content-type") || "", finalUrl };
+    }
+    throw new Error("Too many website redirects.");
   } finally { clearTimeout(t); }
 }
 
@@ -63,16 +96,23 @@ export async function scanSite(f: Fetch, siteUrl: string, token: string, verifie
   const out: ScanResult = { reachable: false, status_code: null, ms: null, verified: false, title: null, tech: {}, pages: [], error: null };
   const base = safeUrl(siteUrl);
   if (!base) { out.error = "The address is not a public https site."; return out; }
-  const origin = base.origin;
+  let origin = base.origin;
   let home;
   const t0 = now();
   try { home = await get(f, base.href); }
-  catch (e) { out.error = (e as Error).name === "AbortError" ? "The site did not answer within 10 seconds." : "The site could not be reached."; return out; }
+  catch (e) {
+    const message = (e as Error).message || "";
+    out.error = (e as Error).name === "AbortError" ? "The site did not answer within 10 seconds."
+      : message.startsWith("Unsafe website") || message.startsWith("Too many website") ? "The site redirected to an address that is not a permitted public https address."
+      : "The site could not be reached.";
+    return out;
+  }
   out.ms = Math.max(0, Math.round(now() - t0));
   out.status_code = home.status;
   out.reachable = true;
   const finalOk = safeUrl(home.finalUrl);
   if (!finalOk) { out.error = "The site redirected to an address that is not a public https site."; return out; }
+  origin = finalOk.origin;   // e.g. site.com -> www.site.com: read the pages where the site actually lives
   out.title = pageTitle(home.body);
   out.verified = hasToken(home.body, token);
   if (!out.verified && !verifiedBefore) return out;          // nothing more is read until ownership is proven

@@ -45,7 +45,7 @@ async def main():
       # sources
       await pg.click("[data-ec-tab='sources']"); await w(pg,300)
       await pg.click("#ec-shop button[type=submit]"); await w(pg)
-      ok(who+"the proven Shopify shop is added", 'Shop added' in await ev(TXT,"ec-root") and 'Not synced yet' in await ev(TXT,"ec-root"))
+      ok(who+"the proven Shopify shop is added", 'shop added' in (await ev(TXT,"ec-root")).lower() and 'Not synced yet' in await ev(TXT,"ec-root"))
       await pg.fill("#ec-conn [name=label]","MOZLYT Ghana products"); await pg.fill("#ec-conn [name=fn]","get country catalog"); await pg.click("#ec-conn button[type=submit]"); await w(pg)
       ok(who+"a bad function name is refused", "public catalogue function" in await ev(TXT,"ec-root"))
       await pg.fill("#ec-conn [name=fn]","get_country_catalog"); await pg.fill("#ec-conn [name=argk]","p_country"); await pg.fill("#ec-conn [name=argv]","gh")

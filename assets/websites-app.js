@@ -45,7 +45,14 @@
   }
   function paint() { var b = $('wb-root'); if (b) b.innerHTML = render(); watch(); }
   function go() { var b = $('wb-root'); if (!b) return; if (!b.innerHTML) b.innerHTML = '<p class="muted">Loading websites…</p>'; return load().then(paint); }
-  function open(sub) { W.view = sub && /^\d+$/.test(sub) ? 'detail' : 'list'; W.id = W.view === 'detail' ? +sub : null; W.who = null; var b = $('wb-root'); if (b) b.innerHTML = ''; go(); }
+  function open(sub) {
+    var projectStart = !!W.prefillProjectId;
+    W.view = projectStart ? 'new' : (sub && /^\d+$/.test(sub) ? 'detail' : 'list');
+    W.id = W.view === 'detail' ? +sub : null;
+    W.who = null;
+    var b = $('wb-root'); if (b) b.innerHTML = '';
+    go();
+  }
   // while a prototype is being made, look again every 6 seconds (up to 4 minutes)
   function watch() {
     clearTimeout(W.poll);
@@ -74,13 +81,14 @@
   }
   function newForm() {
     var c = W.choices || { clients: [], projects: [] }, conn = W.mode === 'connect';
+    var selectedProject = c.projects.filter(function (x) { return String(x.id) === String(W.prefillProjectId || ''); })[0] || null;
     return '<button type="button" class="btn ghost small" data-wb-back style="align-self:flex-start">Back</button>' +
       '<form id="wb-new" class="card stack" style="gap:10px" novalidate><h3 style="margin:0">' + (conn ? 'Connect a site the client already has' : 'Create a new website') + '</h3>' +
       '<p class="muted" style="margin:0;font-size:14px">' + (conn ? 'Their site keeps its own design, pages and code. Lytmoz only reads it to check it and list its pages, after the client proves it is theirs.' : 'You will answer questions about the business, make a plan, generate a prototype with AI, check it, get the client\'s approval and publish it to its own link.') + '</p>' +
       '<label>Name<input name="name" maxlength="120" required placeholder="' + (conn ? 'e.g. Ama Bakes main site' : 'e.g. Ama Bakes') + '"></label>' +
       (conn ? '<label>Address of the site<input name="url" inputmode="url" maxlength="300" placeholder="https://their-site.com" required></label>' : '<label>Link name (optional)<input name="slug" maxlength="40" placeholder="ama-bakes"><small class="muted">The site will open at lytmoz.com/site/?p=link-name</small></label>') +
-      '<label>Client<select name="client"><option value="">No client yet</option>' + c.clients.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
-      '<label>Project (optional)<select name="project"><option value="">None</option>' + c.projects.map(function (x) { return '<option value="' + x.id + '" data-client="' + esc(x.client_id || '') + '">' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
+      '<label>Client<select name="client"><option value="">No client yet</option>' + c.clients.map(function (x) { return '<option value="' + x.id + '"' + (selectedProject && selectedProject.client_id === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
+      '<label>Project (optional)<select name="project"><option value="">None</option>' + c.projects.map(function (x) { return '<option value="' + x.id + '" data-client="' + esc(x.client_id || '') + '"' + (selectedProject && String(selectedProject.id) === String(x.id) ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
       '<p id="wb-new-msg" class="msg" role="alert" hidden></p><div><button class="btn" type="submit">' + (conn ? 'Connect' : 'Start') + '</button></div></form>';
   }
   function steps(p) {
@@ -264,7 +272,7 @@
       var conn = W.mode === 'connect', body = { kind: 'website', mode: W.mode, name: f.name.value.trim(), client_id: f.client.value || null, project_id: f.project.value || null };
       if (body.name.length < 2) return formErr('wb-new-msg', 'Give it a name.');
       if (conn) { body.url = f.url.value.trim(); if (!body.url) return formErr('wb-new-msg', 'Give the address of the site.'); } else if (f.slug.value.trim()) body.slug = f.slug.value.trim().toLowerCase();
-      return void act(rpc('pf_create', { f: body })).then(function (id) { W.view = 'detail'; W.id = id; return go(); }).catch(function (er) { formErr('wb-new-msg', friendly(er)); });
+      return void act(rpc('pf_create', { f: body })).then(function (id) { W.prefillProjectId = null; W.view = 'detail'; W.id = id; return go(); }).catch(function (er) { formErr('wb-new-msg', friendly(er)); });
     }
     if (f.id === 'wb-answers') {
       var a = {}; W.data.questions.forEach(function (q) {
@@ -283,5 +291,19 @@
     rpc('pf_who').then(function (w) { b.hidden = !(w && w.view); }, function () { b.hidden = true; });
   }
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.nav-i[data-tab="wb"]') && !document.body.classList.contains('owner-mode')) open(null); });
-  window.LZWebsites = { open: open, staffEntry: staffEntry };
+  window.LZWebsites = {
+    open: open,
+    staffEntry: staffEntry,
+    openForProject: function (projectId) {
+      if (!(Number(projectId) > 0)) return Promise.reject(new Error('Open a saved project first.'));
+      return rpc('pf_who').then(function (who) {
+        if (!who || !who.websites) throw new Error('You need Website Builder access to start a website build. Ask your manager to grant it.');
+        W.prefillProjectId = Number(projectId);
+        W.mode = 'create';
+        var nav = document.querySelector('.hq-nav .nav-i[data-tab="wb"]');
+        if (!nav) throw new Error('Website Builder is not available in this workspace.');
+        nav.click();
+      });
+    }
+  };
 })();

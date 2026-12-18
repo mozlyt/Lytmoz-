@@ -137,7 +137,8 @@
       '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;font-size:14px">' +
       [['Client', p.client_name], ['Accountable owner', p.owner_name || 'Not set'], ['Starts', day(p.starts_on) || 'Not set'], ['Due', p.due_on ? (late ? 'Overdue · ' : '') + day(p.due_on) : 'Not set'], ['Client stage', (LZ.stages && LZ.stages[(p.stage || 1) - 1]) || p.stage]]
         .map(function (x) { return '<div><small class="muted">' + x[0] + '</small><div>' + esc(String(x[1] || '')) + '</div></div>'; }).join('') + '</div>' +
-      (p.description ? '<p style="margin:0;white-space:pre-wrap">' + esc(p.description) + '</p>' : '') + '</div>' +
+      (p.description ? '<p style="margin:0;white-space:pre-wrap">' + esc(p.description) + '</p>' : '') +
+      (!closed ? '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-pt-website>Open builder for this project</button><small class="muted">Starts a build from this project; builder access is checked before opening.</small></div>' : '') + '</div>' +
       '<p id="pt-msg" class="msg" role="status" hidden></p>' + (P.form === 'edit' ? form(p) : '');
     var tasks = d.tasks || [];
     var add = closed ? '<p class="muted" style="margin:0">This project is ' + esc(STATUS[p.status].toLowerCase()) + ' and takes no new tasks.</p>' :
@@ -171,6 +172,10 @@
     if (t.closest('[data-pt-edit]')) { P.form = 'edit'; return paint(); }
     if (t.closest('[data-pt-cancel]')) { P.form = null; return paint(); }
     if ((x = t.closest('[data-pt-open]'))) { window.scrollTo(0, 0); return open(x.dataset.ptOpen); }
+    if (t.closest('[data-pt-website]')) {
+      if (!window.LZWebsites || !window.LZWebsites.openForProject) return msg('Website Builder is not available right now.', 'err');
+      return void window.LZWebsites.openForProject(P.open).catch(function (err) { msg(friendly(err), 'err'); });
+    }
     if (t.closest('[data-pt-back]')) { window.scrollTo(0, 0); return open(null); }
     if ((x = t.closest('[data-pt-act]'))) {
       var a = x.dataset.ptAct, id = +x.dataset.id;

@@ -24,7 +24,7 @@ async def main():
          str(await ev("document.querySelectorAll('#side-nav .dm-a').length")))
       live=await ev("[...document.querySelectorAll('#side-nav .dm-a:not(.planned)')].filter(b=>!b.closest('#dm-more')).length")
       planned=await ev("document.querySelectorAll('#side-nav .dm-a.planned').length")
-      ok(who+"working apps open; the rest say Planned", live+planned==79 and planned>=10, f"{live} working, {planned} planned")
+      ok(who+"working apps open; the rest say Planned", live+planned==79 and live>=71 and planned>=1, f"{live} working, {planned} planned")
       for n,dept in ((76,'isc'),):
         ok(who+f"app {n} is under its department", await ev(f"!!document.querySelector('#dm-{dept} [data-dm-planned=\"{n}\"]')"))
       for key,dept in (('employees','ghr'),('attendance','ghr'),('learning','ghr'),('notifications','ck'),('servicecontracts','ps'),('fixedassets','fle'),('budget','fle'),('leads','smw'),('emailmarketing','smw'),('socialmedia','smw'),('marketingautomation','smw'),('events','smw'),('surveys','smw'),('loyalty','smw'),('plm','sco'),('repairsreturns','sco'),('shippingdelivery','sco'),('inventory','sco'),('pos','smw'),('expenses','fle'),('money','fle'),('partners','smw'),('dataio','isc'),('meetings','ck'),('workflow','isc'),('security','isc'),('audit','isc'),('monitor','isc'),('payroll','ghr'),('fleet','ghr'),('recruitment','ghr'),('appraisals','ghr'),('purchase','sco'),('barcode','sco'),('maintenance','sco'),('manufacturing','sco'),('shopfloor','sco'),('kitchen','sco')):

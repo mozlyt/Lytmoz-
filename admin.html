@@ -475,6 +475,7 @@
     return sb.rpc('my_org_role').then(function (r) { return r.data || null; }, function () { return null; });
   }
   function showApp(p, role) {
+    var savedNav = navSaved(); // the screen this tab was on before a refresh (or a fresh sign-in in the same tab)
     co.me = p; co.role = role || 'owner';
     $('login').hidden = true; $('app').hidden = false;
     if (co.role !== 'owner') { // staff and department heads: Organization only
@@ -484,7 +485,10 @@
       $('greet').textContent = new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening';
       $('today').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
       document.body.classList.toggle('is-head', co.role === 'head');
+      if (savedNav) navLock = true; // the overview below is only a base; the saved screen replaces it in history
       document.querySelector('.nav-i[data-tab="ws"][data-ws-tab="overview"]').click();
+      navLock = false;
+      if (!navResume(savedNav, false)) { try { history.replaceState(navSnap(), ''); } catch (x) {} }
       if (window.LZStudio) LZStudio.start();
       if (window.LZAssist) LZAssist.start();
       if (window.LZProjects) LZProjects.staffEntry();
@@ -508,7 +512,7 @@
     $('greet').textContent = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
     $('today').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
     load();
-    goTo('home');
+    if (!navResume(savedNav, true)) { navReplaceNext = !!savedNav; goTo('home'); }
   }
   function fail(e) { console.error(e); if (/JWT|session/i.test(e.message)) showLogin(); }
 
@@ -3175,12 +3179,56 @@
     if (document.body.classList.contains('staff-mode')) return { p: panel, w: ws.tab, d: ws.dept, c: co.tab, s: panel === 'studio' ? st : null };
     return null;
   }
-  function navSame(a, b) { return !!a && !!b && JSON.stringify(Object.assign({}, a, { drawer: 0, ai: 0 })) === JSON.stringify(Object.assign({}, b, { drawer: 0, ai: 0 })); }
+  function navSame(a, b) { var z = { drawer: 0, ai: 0, y: 0, u: 0 }; return !!a && !!b && JSON.stringify(Object.assign({}, a, z)) === JSON.stringify(Object.assign({}, b, z)); }
+  function navStore(st) { try { sessionStorage.setItem('lz-nav', JSON.stringify(st)); } catch (x) {} }
   function navPush() {
     if (navLock) return; var snap = navSnap(); if (!snap) return;
-    if (navReplaceNext) { navReplaceNext = false; history.replaceState(snap, ''); return; }
+    snap.u = co.me && co.me.id; snap.y = 0;
+    if (navReplaceNext) { navReplaceNext = false; history.replaceState(snap, ''); navStore(snap); return; }
     if (!history.state || !(history.state.o || history.state.p)) history.replaceState(snap, '');
     else if (!navSame(history.state, snap)) history.pushState(snap, '');
+    else return;
+    navStore(snap);
+  }
+  // ===== Where you were on a screen: its scroll position is saved in its step, so Back and a refresh return there =====
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (x) {}
+  var navScrollT = 0, navHold = 0;
+  function navMarkY() { // save the current screen's scroll position in its step (and for a refresh)
+    clearTimeout(navScrollT); if (navLock || navHold) return;
+    var st = history.state; if (!st || !(st.o || st.p)) return;
+    var y = Math.round(window.scrollY || 0); if (st.y === y) return;
+    var n = Object.assign({}, st, { y: y }); try { history.replaceState(n, ''); } catch (x) {} navStore(n);
+  }
+  window.addEventListener('scroll', function () { clearTimeout(navScrollT); navScrollT = setTimeout(navMarkY, 150); }, { passive: true });
+  document.addEventListener('click', navMarkY, true); // before any screen changes, so a quick tap still saves the place
+  window.addEventListener('pagehide', navMarkY);
+  function navRestoreScroll(y) { // wait for the screen's list to load, then go back to the same place (up to 3 s)
+    y = Math.max(0, +y || 0); var token = ++navHold, t0 = Date.now(), held = 0;
+    function stop() { if (navHold === token) navHold = 0; ['touchstart', 'wheel', 'keydown', 'mousedown'].forEach(function (k) { window.removeEventListener(k, stop, true); }); }
+    ['touchstart', 'wheel', 'keydown', 'mousedown'].forEach(function (k) { window.addEventListener(k, stop, true); }); // the person scrolls themselves: stop
+    (function tick() {
+      if (navHold !== token) return;
+      var max = document.documentElement.scrollHeight - window.innerHeight;
+      if (max >= y - 2) { window.scrollTo(0, y); if (!held) held = Date.now(); }
+      else held = 0;
+      if (held && Date.now() - held > 500) return stop();
+      if (Date.now() - t0 > 3000) { if (max > 0) window.scrollTo(0, Math.min(y, max)); return stop(); }
+      setTimeout(tick, 80);
+    })();
+  }
+  function navSaved() {
+    var st = history.state;
+    if (!(st && (st.o || st.p))) { try { st = JSON.parse(sessionStorage.getItem('lz-nav') || 'null'); } catch (x) { st = null; } }
+    return st && (st.o || st.p) ? st : null;
+  }
+  function navResume(st, owner) { // reopen the saved screen after a refresh; false when it does not belong to this person or cannot open
+    if (!st || !co.me || st.u !== co.me.id || (owner ? !st.o : !st.p)) return false;
+    var ok = false; navLock = true;
+    try { ok = navApply(st); } catch (x) { ok = false; } finally { navLock = false; }
+    if (!ok) return false;
+    try { history.replaceState(st, ''); } catch (x) {} navStore(st);
+    navRestoreScroll(st.y);
+    return true;
   }
   window.LZNav = { push: function () { setTimeout(navPush, 0); } };
   window.addEventListener('popstate', function (e) {
@@ -3188,12 +3236,19 @@
     if (navIgnorePop) { navIgnorePop = false; return; }
     if (document.body.classList.contains('side-open')) { navLock = true; sideOpen(false); navLock = false; if (s && navSame(s, navSnap())) return; }
     if (!s || !(s.o || s.p)) return;
-    if (navSame(s, navSnap())) return;
+    if (navSame(s, navSnap())) { navRestoreScroll(s.y); return; }
     navLock = true;
-    try {
+    try { navApply(s); } finally { setTimeout(function () { navLock = false; }, 0); }
+    navStore(s);
+    navRestoreScroll(s.y);
+  });
+  function navApply(s) { // open the screen a step describes; true when it opened
       if (s.o) {
-        goTo(s.o);
+        var before = hqKey; hqKey = ''; goTo(s.o); if (!hqKey) { hqKey = before; return false; }
         if (s.set && s.set.length) { setStack = s.set.slice(); if (siteLoaded) setRender(); }
+      } else if (s.p && ['ws', 'company', 'studio'].indexOf(s.p) < 0) { // a staff app opened from My Workspace (Maintenance, Shop Floor, …)
+        if (!document.querySelector('.hq-nav .nav-i[data-tab="' + s.p + '"]')) return false;
+        goTo(s.p);
       } else if (s.p === 'studio') { if (window.LZStudio) LZStudio.open(s.s && s.s !== 'studio' ? 'build:' + s.s.split(':')[1] : null); }
       else if (s.p === 'company') { var cb = document.querySelector('.nav-i[data-tab="company"][data-co-tab="' + s.c + '"]') || document.querySelector('.nav-i[data-tab="company"]'); if (cb) cb.click(); co.tab = s.c || co.tab; if (co.loaded) renderCompany(); }
       else {
@@ -3201,8 +3256,8 @@
         if (wb) wb.click(); else { var home = document.querySelector('.nav-i[data-tab="ws"][data-ws-tab="overview"]'); if (home) home.click(); }
         ws.tab = s.w || 'overview'; if (s.d != null) ws.dept = s.d; wsGo(ws.tab);
       }
-    } finally { setTimeout(function () { navLock = false; }, 0); }
-  });
+    return true;
+  }
   function sideOpen(on, byNav) {
     var was = document.body.classList.contains('side-open');
     if (on && !was && !navLock && history.state && (history.state.o || history.state.p)) history.pushState(Object.assign({}, history.state, { drawer: 1 }), '');

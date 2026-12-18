@@ -19,3 +19,7 @@ Owner approved the spec (18 Dec 2026): a simple order screen linked to Point of 
 - `tests/db/kitchen_display_test.sql` 54/54 (payment all-or-nothing; seller vs store sale; prices hidden from kitchen staff); 36 other DB suites unchanged.
 - `tests/ui/kitchen_ui.py` 51/51 (owner phone + desktop, kitchen staff, seller; refresh and beep; three columns on desktop); all 16 browser suites pass (one-row 100/100, menu 104/104); contract 272/272.
 - Evidence: `docs/evidence/kitchen/`.
+
+## Live release (18 Dec 2026)
+- `20261218174015_app33_kitchen_display` applied with owner approval. Before `3af61ff3`; after `93b3f278` = tested copy (678 functions, 189 triggers, rls_off 0, nothing new open to anon).
+- Live read-only check as the owner: Kitchen Display opens (take + work + manager; settings 10/20 minutes, beep on; no products yet), Point of Sale still opens, Needs you works.

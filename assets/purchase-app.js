@@ -42,7 +42,7 @@
     var lows = low().map(function (p) { var s = sup(p.supplier_id); return { title: p.name + ' · ' + p.stock + ' left (alert at ' + p.low_stock + ')', meta: (p.on_order ? p.on_order + ' on order' : 'nothing on order') + ' · ' + (s ? 'usual supplier ' + s.name : 'no usual supplier'),
       actions: d.can_manage && !p.on_order ? btn('data-pu-act="order" data-product="' + p.id + '"', 'Order', true) : '' }; });
     var feed = (d.events || []).slice(0, 10).map(function (e) { return { when: e.at, ref: e.po || 'Suppliers', what: e.event.replace(/_/g, ' '), note: e.actor || '' }; });
-    return k + fr.needs(needs, 'Nothing waits: no order to approve, receive late or pay.') + fr.section('Low stock', lows.length ? fr.needs(lows, '') : fr.empty('Nothing is low.'), { open: lows.length > 0, count: lows.length }) +
+    return k + fr.needs(needs, 'Nothing waits: no order to approve, receive late or pay.') + fr.section('Low stock', fr.list(lows, 'Nothing is low.'), { open: lows.length > 0, count: lows.length }) +
       fr.section('Latest purchase activity', fr.feed(feed, 'No activity yet.'), { open: false, count: feed.length });
   }
   function ordersTab() {

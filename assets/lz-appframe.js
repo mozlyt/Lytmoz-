@@ -70,6 +70,15 @@
       }).join('') + '</div></details>';
   };
 
+  // The same one-line rows as Needs you, without its heading, for use inside a section.
+  F.list = function (items, emptyText) {
+    if (!items.length) return F.empty(emptyText || 'Nothing here yet.');
+    return '<div class="lzf-list">' + items.map(function (x) {
+      return '<details class="lzf-row"><summary><span class="lzf-row-t"><b>' + esc(x.title) + '</b><small>' + esc(x.meta || '') + '</small></span>' + (x.since ? F.age(x.since) : '') + '</summary>' +
+        (x.detail ? '<p class="lzf-row-d">' + esc(x.detail) + '</p>' : '') + (x.actions ? '<div class="lzf-acts">' + x.actions + '</div>' : '') + '</details>';
+    }).join('') + '</div>';
+  };
+
   // A titled block. body is HTML.
   // A folding section: title and count always visible, body opens on tap. opt: {open, count, extra (html shown inside)}
   F.section = function (title, body, opt) {

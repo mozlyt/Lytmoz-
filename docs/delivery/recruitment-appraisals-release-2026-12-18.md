@@ -20,3 +20,7 @@ Owner approved the Wave B spec (18 Dec 2026) with the recommended choices (staff
 - `tests/db/recruitment_appraisals_test.sql` 70/70; every other DB suite unchanged.
 - `tests/ui/recruitment_appraisals_ui.py` 46/46 (owner phone + desktop, manager, staff); menu 92/92; regression suites unchanged; contract 272/272.
 - Evidence: `docs/evidence/recruitment-appraisals/`.
+
+## Live release (18 Dec 2026)
+- `20261218090412_app5_7_recruitment_appraisals` applied with owner approval. Before `5f5901ec`; after `4c1c5bbd` = tested copy (628 functions, rls_off 0, nothing new open to anon). Scheduled job `recruitment-purge` (02:23 on the 1st of each month) created.
+- Live read-only check as the owner: Recruitment opens (manage; positions and departments listed), Appraisals opens (manage; no cycles yet), Needs you works.

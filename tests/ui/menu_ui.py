@@ -25,9 +25,9 @@ async def main():
       live=await ev("[...document.querySelectorAll('#side-nav .dm-a:not(.planned)')].filter(b=>!b.closest('#dm-more')).length")
       planned=await ev("document.querySelectorAll('#side-nav .dm-a.planned').length")
       ok(who+"working apps open; the rest say Planned", live+planned==79 and planned>=25, f"{live} working, {planned} planned")
-      for n,dept in ((74,'isc'),(76,'isc'),(72,'isc')):
+      for n,dept in ((74,'isc'),(76,'isc'),(77,'isc')):
         ok(who+f"app {n} is under its department", await ev(f"!!document.querySelector('#dm-{dept} [data-dm-planned=\"{n}\"]')"))
-      for key,dept in (('employees','ghr'),('attendance','ghr'),('learning','ghr'),('notifications','ck'),('servicecontracts','ps'),('fixedassets','fle'),('budget','fle'),('leads','smw'),('emailmarketing','smw'),('socialmedia','smw'),('marketingautomation','smw'),('events','smw'),('surveys','smw'),('loyalty','smw'),('plm','sco'),('repairsreturns','sco'),('shippingdelivery','sco'),('inventory','sco'),('pos','smw'),('expenses','fle'),('money','fle'),('partners','smw'),('dataio','isc')):
+      for key,dept in (('employees','ghr'),('attendance','ghr'),('learning','ghr'),('notifications','ck'),('servicecontracts','ps'),('fixedassets','fle'),('budget','fle'),('leads','smw'),('emailmarketing','smw'),('socialmedia','smw'),('marketingautomation','smw'),('events','smw'),('surveys','smw'),('loyalty','smw'),('plm','sco'),('repairsreturns','sco'),('shippingdelivery','sco'),('inventory','sco'),('pos','smw'),('expenses','fle'),('money','fle'),('partners','smw'),('dataio','isc'),('meetings','ck'),('workflow','isc')):
         ok(who+f"released app {key} is live under its department", await ev(f"!!document.querySelector('#dm-{dept} .dm-a[data-go=\"{key}\"]:not(.planned)')"))
       ok(who+"existing apps still open their screens", await ev("!!document.querySelector('#dm-ps .dm-a[data-go=\"hd\"]') && !!document.querySelector('#dm-ghr .dm-a[data-go=\"timeoff\"]') && !!document.querySelector('#dm-smw .dm-a[data-go=\"wb\"]')"))
       await ev("(()=>{var m=document.getElementById('menu-btn')||document.querySelector('[data-side-open],.menu-btn'); if(m && getComputedStyle(m).display!='none') m.click();})()"); await pg.wait_for_timeout(300)

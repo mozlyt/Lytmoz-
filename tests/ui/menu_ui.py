@@ -25,16 +25,16 @@ async def main():
       live=await ev("[...document.querySelectorAll('#side-nav .dm-a:not(.planned)')].filter(b=>!b.closest('#dm-more')).length")
       planned=await ev("document.querySelectorAll('#side-nav .dm-a.planned').length")
       ok(who+"working apps open; the rest say Planned", live+planned==79 and planned>=25, f"{live} working, {planned} planned")
-      for n,dept in ((79,'smw'),(74,'isc'),(78,'isc')):
+      for n,dept in ((74,'isc'),(76,'isc'),(72,'isc')):
         ok(who+f"app {n} is under its department", await ev(f"!!document.querySelector('#dm-{dept} [data-dm-planned=\"{n}\"]')"))
-      for key,dept in (('employees','ghr'),('attendance','ghr'),('learning','ghr'),('notifications','ck'),('servicecontracts','ps'),('fixedassets','fle'),('budget','fle'),('leads','smw'),('emailmarketing','smw'),('socialmedia','smw'),('marketingautomation','smw'),('events','smw'),('surveys','smw'),('loyalty','smw'),('plm','sco'),('repairsreturns','sco'),('shippingdelivery','sco'),('inventory','sco'),('pos','smw'),('expenses','fle'),('money','fle')):
+      for key,dept in (('employees','ghr'),('attendance','ghr'),('learning','ghr'),('notifications','ck'),('servicecontracts','ps'),('fixedassets','fle'),('budget','fle'),('leads','smw'),('emailmarketing','smw'),('socialmedia','smw'),('marketingautomation','smw'),('events','smw'),('surveys','smw'),('loyalty','smw'),('plm','sco'),('repairsreturns','sco'),('shippingdelivery','sco'),('inventory','sco'),('pos','smw'),('expenses','fle'),('money','fle'),('partners','smw'),('dataio','isc')):
         ok(who+f"released app {key} is live under its department", await ev(f"!!document.querySelector('#dm-{dept} .dm-a[data-go=\"{key}\"]:not(.planned)')"))
       ok(who+"existing apps still open their screens", await ev("!!document.querySelector('#dm-ps .dm-a[data-go=\"hd\"]') && !!document.querySelector('#dm-ghr .dm-a[data-go=\"timeoff\"]') && !!document.querySelector('#dm-smw .dm-a[data-go=\"wb\"]')"))
       await ev("(()=>{var m=document.getElementById('menu-btn')||document.querySelector('[data-side-open],.menu-btn'); if(m && getComputedStyle(m).display!='none') m.click();})()"); await pg.wait_for_timeout(300)
-      await ev("document.querySelector('[data-dm-dept=smw]').click()"); await pg.wait_for_timeout(300)
-      await ev("document.querySelector('[data-dm-planned=\"79\"]').scrollIntoView({block:'center'}); document.querySelector('[data-dm-planned=\"79\"]').click()"); await pg.wait_for_timeout(300)
-      note=await ev("document.getElementById('dm-note-79').hidden?'':document.getElementById('dm-note-79').innerText")
-      ok(who+"tapping a Planned app explains it", 'App 79 is in the approved plan and not built yet' in note, note)
+      await ev("document.querySelector('[data-dm-dept=isc]').click()"); await pg.wait_for_timeout(300)
+      await ev("document.querySelector('[data-dm-planned=\"76\"]').scrollIntoView({block:'center'}); document.querySelector('[data-dm-planned=\"76\"]').click()"); await pg.wait_for_timeout(300)
+      note=await ev("document.getElementById('dm-note-76').hidden?'':document.getElementById('dm-note-76').innerText")
+      ok(who+"tapping a Planned app explains it", 'App 76 is in the approved plan and not built yet' in note, note)
       await pg.screenshot(path=f"{SHOTS}/menu-owner-{name}-sales-marketing.png")
       await ev("document.querySelector('[data-dm-dept=isc]').click()"); await pg.wait_for_timeout(300)
       ok(who+"apps 19 and 73 now open their screens", await ev("!!document.querySelector('#dm-smw .dm-a[data-go=\"sl\"]') && !!document.querySelector('#dm-isc .dm-a[data-go=\"cx\"]')"))

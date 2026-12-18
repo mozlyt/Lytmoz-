@@ -1036,3 +1036,14 @@ input[type=checkbox],input[type=radio]{background:none;width:auto}
 .kd-note{background:var(--field);border-radius:8px;padding:6px 10px;font-size:15px;margin:0 0 8px}
 .kd-acts{gap:8px;flex-wrap:wrap}
 .kd-acts .kd-big{font-size:16px;padding:10px 18px}
+/* Sign (App 37): the signing pad, shared by HQ and the client portal */
+.sg-pad .lz-dlg-body p{margin:6px 0}
+.sg-step{margin:14px 0 6px!important}
+.sg-fp{font-size:13px}
+.sg-box{position:relative;border:1px dashed var(--line2);border-radius:12px;background:var(--field);overflow:hidden}
+.sg-box canvas{display:block;width:100%;touch-action:none;cursor:crosshair}
+.sg-clear{position:absolute;top:6px;right:6px}
+.sg-pad .sg-agree{display:flex;flex-direction:row;gap:10px;align-items:flex-start;margin:12px 0 4px;font-size:14px;font-weight:400;line-height:1.4;color:var(--text)}
+.sg-agree input{width:auto;margin:3px 0 0;flex:none}
+.sg-note{font-size:12px}
+.sg-pad .lz-dlg-btns{flex-wrap:wrap}

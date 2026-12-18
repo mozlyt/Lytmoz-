@@ -9,7 +9,7 @@ SHOT='docs/evidence/wave1'
 R=[]
 def ok(n,c,i=''): R.append((n,bool(c),i))
 GO="(k)=>{var b=document.createElement('button');b.dataset.go=k;b.hidden=true;document.body.appendChild(b);b.click();b.remove();}"
-PANEL="(k)=>{var p=document.querySelector('[data-panel=\"'+k+'\"]');return p&&!p.hidden?p.innerText:''}"
+PANEL="(k)=>{var p=document.querySelector('[data-panel=\"'+k+'\"]');return p&&!p.hidden?p.textContent:''}"
 APPS=[('employees','Employees & Contracts','Senior Web Developer',54),('attendance','Attendance & Shifts','Team register',55),('learning','Learning & Skills','Client data protection',56),('notifications','Notifications Center','Notifications',71)]
 async def page(b, vp, dsf, role=None):
   ctx=await b.new_context(viewport=vp,device_scale_factor=dsf); pg=await ctx.new_page(); errs=[]

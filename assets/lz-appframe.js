@@ -289,5 +289,5 @@
   };
 
   LZ.frame = F;
-  F.auto(['plm', 'shippingdelivery', 'emailmarketing', 'socialmedia', 'marketingautomation', 'events', 'surveys', 'loyalty', 'leads']);
+  F.auto(['plm', 'shippingdelivery', 'emailmarketing', 'socialmedia', 'marketingautomation', 'events', 'surveys', 'loyalty', 'leads', 'employees', 'attendance', 'learning', 'notifications', 'budget', 'fixedassets', 'servicecontracts']);
 })();

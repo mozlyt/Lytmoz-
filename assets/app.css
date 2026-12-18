@@ -994,3 +994,5 @@ input[type=checkbox],input[type=radio]{background:none;width:auto}
   .lzf-table tr.late{border-color:#5a2e2a}.lzf-table tr.slow{border-color:#5a4330}
   .lzf-table tr.late td:first-child,.lzf-table tr.slow td:first-child{box-shadow:none}
 }
+.lzf-kpi{overflow:hidden}.lzf-kpi h3,.lzf-kpi strong,.lzf-kpi b{overflow-wrap:anywhere;word-break:break-word}
+@media (max-width:760px){.lzf-kpi h3,.lzf-kpi strong{font-size:16px}.lzf-kpi small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}}

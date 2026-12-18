@@ -29,3 +29,7 @@ Owner approved the Wave D spec (18 Dec 2026) with the recommended choices. This 
 - 38 other DB suites unchanged on the copy with this release.
 - `tests/ui/documents_sign_ui.py` 102/102 (owner phone + desktop; a staff member signing and declining; a changed file flagged; a client signing in the portal; the signed record and its check). All 18 browser suites pass (portal dialogs 32/32, one-row 104/104, menu 104/104); contract 272/272.
 - Evidence: `docs/evidence/documents-sign/`.
+
+## Live release (18 Dec 2026)
+- `20261218192201_app43_37_documents_sign` applied with owner approval (the first approval request timed out unanswered; nothing was changed then). Before `93b3f278`; after `0c973b0c` = tested copy (708 functions, 195 triggers, rls_off 0, nothing new open to anon). Bucket `hq-documents` private, 25 MB; three storage rules added, all limited to that bucket; existing storage rules are each limited to their own bucket.
+- Live read-only check as the owner: Documents opens (owner, manager, can send to sign; no folders yet; 4 departments to choose from), Sign opens (4 people can be asked to sign; contracts listed), Needs you works, Kitchen Display still opens, no files visible in the new storage.

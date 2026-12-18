@@ -24,3 +24,7 @@ until switched on (PAYE added per payslip); therapists become HQ staff with cont
 - `tests/db/payroll_fleet_test.sql` 76/76; every other DB suite unchanged.
 - `tests/ui/payroll_fleet_ui.py` 56/56 (owner phone + desktop, preparer, staff, driver); menu 88/88; regression suites unchanged; contract 272/272.
 - Evidence: `docs/evidence/payroll-fleet/`.
+
+## Live release (18 Dec 2026)
+- `20261218083809_app8_9_payroll_fleet` applied with owner approval (the first approval prompt timed out unanswered; nothing was applied then). Before `dc8ac5ea`; after `5f5901ec` = tested copy (600 functions, rls_off 0, nothing new open to anon).
+- Live read-only check as the owner: Payroll opens (can prepare; GHS contracts; 1 active staff member has no pay in an active contract), Fleet opens (no vehicles yet), Needs you works.

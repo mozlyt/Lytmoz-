@@ -159,5 +159,135 @@
       }, done: 'Sent. Your manager has been told.' });
   });
 
+  // The one "Needs you" card (Home and the staff workspace): everything waiting for this person, across the apps.
+  // Each line opens its own app (data-go). Help requests can be answered here. hideEmpty: show nothing when clear.
+  F.needsCard = function (el, opt) {
+    if (!el || !LZ.sb) return;
+    opt = opt || {};
+    LZ.sb.rpc('needs_you').then(function (r) {
+      if (r.error) throw r.error;
+      var d = r.data || {}, items = d.items || [];
+      if (!items.length && opt.hideEmpty) { el.innerHTML = ''; return; }
+      el.innerHTML = F.needs(items.map(function (x) {
+        var open = x.link ? '<button type="button" class="btn small" data-go="' + esc(x.link) + '">Open ' + esc(x.app) + '</button>' : '<button type="button" class="btn small" data-ws-go="team">Open</button>';
+        var answer = x.kind === 'help' && x.help_id ? '<button type="button" class="btn small ghost" data-lzf-answer="' + esc(x.help_id) + '">Answer</button>' : '';
+        return { title: x.title, meta: x.app + (x.meta ? ' · ' + x.meta : ''), since: x.since, actions: open + answer };
+      }), 'Nothing is waiting for you in any app.');
+    }).catch(function () { el.innerHTML = ''; });
+  };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-lzf-answer]'); if (!b || !LZ.ui || !LZ.ui.for) return;
+    var UI = LZ.ui.for('Need help', 'info'), card = b.closest('[data-lzf-needs-card]');
+    UI.ask({ title: 'Answer this help request', points: ['The person who asked is told your answer.'],
+      fields: [{ name: 'answer', label: 'Your answer', type: 'textarea', required: true, min: 2 }], action: 'Send answer',
+      run: function (v) { return LZ.sb.rpc('help_resolve', { help_id_: +b.dataset.lzfAnswer, response_: v.answer }).then(function (r) { if (r.error) throw r.error; return r.data; }); },
+      done: 'Answer sent.' }).then(function (ok) { if (ok && card) F.needsCard(card, { hideEmpty: card.hasAttribute('data-hide-empty') }); });
+  });
+
+  // ---- Compact layer for apps that paint their own screens (owner, 18 Dec 2026: "not bulky; split; drop-downs") ----
+  // Runs after each repaint of the listed app panels and tidies them the same way, without touching their logic:
+  //   creation forms fold behind a "+ ..." bar; figure boxes become small tiles; lists of cards become one-line
+  //   rows that open on tap; tables show the key column (plus status) on a phone with the rest under "Details";
+  //   overseers get this app's "Needs you" items on top.
+  F.AUTO = {};
+  function q(el, sel) { return [].slice.call(el.querySelectorAll(sel)); }
+  function kids(el) { return [].slice.call(el.children); }
+  function compactStats(root) {
+    q(root, '.grid').forEach(function (g) {
+      if (g.classList.contains('lzf-kpis') || g.closest('form,.lzf')) return;
+      var c = kids(g); if (c.length < 2 || !c.every(function (x) { return x.classList.contains('card') && x.querySelector('small') && x.querySelector('h3,strong,b'); })) return;
+      g.classList.add('lzf-kpis'); g.removeAttribute('style'); c.forEach(function (x) { x.classList.remove('card'); x.classList.add('lzf-kpi'); });
+    });
+  }
+  function compactForms(root) {
+    var hasContent = !!root.querySelector('table, .lzf-table, article, .card ~ .card');
+    if (!hasContent) return;
+    q(root, 'form').forEach(function (f) {
+      if (f.closest('.lzf-new,.lzf-row,.lzf,td,dd,.lzf-acts') || f.dataset.lzfKeep) return;
+      var head = f.firstElementChild; if (!head || head.tagName !== 'STRONG') return;
+      if (!f.classList.contains('card') && !f.classList.contains('stack')) return;
+      var d = document.createElement('details'); d.className = 'lzf-sec lzf-new';
+      d.innerHTML = '<summary class="lzf-sec-h"><strong>+ ' + esc(head.textContent.trim()) + '</strong></summary>';
+      f.parentNode.insertBefore(d, f); d.appendChild(f); head.hidden = true; f.classList.remove('card'); f.classList.add('lzf-form');
+    });
+  }
+  function compactCards(root) {
+    var groups = [];
+    q(root, 'article.card, div.card.stack').forEach(function (c) {
+      if (c.closest('form,.lzf-row,.lzf-new,.lzf') || c.tagName === 'FORM') return;
+      var h = c.firstElementChild; if (!h || !h.classList.contains('row') || !h.querySelector('strong')) return;
+      var sib = kids(c.parentNode).filter(function (x) { return x !== c && (x.tagName === 'ARTICLE' || x.classList.contains('card')); });
+      if (!sib.length && c.tagName !== 'ARTICLE') return;
+      groups.push(c);
+    });
+    groups.forEach(function (c) {
+      var h = c.firstElementChild, d = document.createElement('details'); d.className = 'lzf-row lzf-task';
+      var sm = document.createElement('summary'); sm.className = 'lzf-row-s';
+      sm.appendChild(h); h.classList.add('lzf-row-head');
+      var body = document.createElement('div'); body.className = 'lzf-row-b';
+      while (c.firstChild) body.appendChild(c.firstChild);
+      d.appendChild(sm); d.appendChild(body); c.parentNode.replaceChild(d, c);
+    });
+  }
+  function compactTables(root) {
+    q(root, 'table.data-table').forEach(function (t) {
+      if (t.classList.contains('lzf-table') || !t.tHead || !t.tBodies[0]) return;
+      var labels = [].map.call(t.tHead.rows[0].cells, function (c) { return c.textContent.trim(); });
+      t.classList.add('lzf-table'); var w = t.closest('.table-wrap'); if (w) w.classList.add('lzf-tw');
+      [].forEach.call(t.tBodies[0].rows, function (tr) {
+        var cells = [].slice.call(tr.cells); if (cells.length < 2) return;
+        var main = cells.slice(1).filter(function (c) { return c.querySelector('.pill'); }).slice(0, 2);
+        var dl = '';
+        cells.forEach(function (c, i) {
+          c.setAttribute('data-label', labels[i] || '');
+          if (i === 0) { c.classList.add('lzf-c1'); return; }
+          if (main.indexOf(c) >= 0) { c.classList.add('lzf-cm'); return; }
+          c.classList.add('lzf-cx');
+          if (c.textContent.trim() || c.querySelector('form,button')) dl += '<dt>' + esc(labels[i] || '') + '</dt><dd>' + c.innerHTML + '</dd>';
+        });
+        if (dl) cells[0].insertAdjacentHTML('beforeend', '<details class="lzf-more"><summary>Details</summary><dl>' + dl + '</dl></details>');
+      });
+    });
+  }
+  var needsCache = { at: 0, data: null, p: null };
+  function needsFor(link) {
+    if (Date.now() - needsCache.at < 30000 && needsCache.data) return Promise.resolve(needsCache.data);
+    if (needsCache.p) return needsCache.p;
+    needsCache.p = LZ.sb.rpc('needs_you').then(function (r) { needsCache.p = null; if (r.error) throw r.error; needsCache = { at: Date.now(), data: r.data || {}, p: null }; return needsCache.data; },
+      function (e) { needsCache.p = null; throw e; });
+    return needsCache.p;
+  }
+  F.refreshNeeds = function () { needsCache.at = 0; };
+  function needsStrip(panel, key) {
+    var box = panel.querySelector(':scope > .lzf-needs-strip');
+    if (!box) { box = document.createElement('div'); box.className = 'lzf-needs-strip'; var h = panel.querySelector(':scope > .head'); panel.insertBefore(box, h ? h.nextSibling : panel.firstChild); }
+    needsFor(key).then(function (d) {
+      var items = (d.items || []).filter(function (x) { return x.link === key; });
+      box.innerHTML = items.length ? F.needs(items.map(function (x) { return { title: x.title, meta: x.meta, since: x.since }; })) : '';
+    }).catch(function () { box.innerHTML = ''; });
+  }
+  F.compact = function (panel) {
+    var key = panel.getAttribute('data-panel'), root = panel.querySelector('[id$="-root"]') || panel;
+    if (root.querySelector(':scope > .lzf')) return;   // apps already built on the frame tidy themselves
+    compactStats(root); compactForms(root); compactCards(root); compactTables(root);
+  };
+  F.auto = function (keys) {
+    keys.forEach(function (k) { F.AUTO[k] = 1; });
+    var pending = false;
+    function run() {
+      pending = false;
+      Object.keys(F.AUTO).forEach(function (k) {
+        var p = document.querySelector('[data-panel="' + k + '"]'); if (!p || p.hidden) return;
+        F.compact(p);
+        if (!p.dataset.lzfNeeds && (document.body.classList.contains('owner-mode') || document.body.classList.contains('staff-mode'))) { p.dataset.lzfNeeds = '1'; needsStrip(p, k); }
+      });
+    }
+    function schedule() { if (pending) return; pending = true; requestAnimationFrame(run); }
+    function start() { run(); new MutationObserver(function (m) { if (m.some(function (x) { return x.addedNodes.length || x.attributeName === 'hidden'; })) schedule(); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+    document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-go]'); if (b) { var p = document.querySelector('[data-panel="' + b.dataset.go.split(':')[0] + '"]'); if (p) delete p.dataset.lzfNeeds; } }, true);
+  };
+
   LZ.frame = F;
+  F.auto(['plm', 'shippingdelivery', 'emailmarketing', 'socialmedia', 'marketingautomation', 'events', 'surveys', 'loyalty', 'leads']);
 })();

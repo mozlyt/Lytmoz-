@@ -11,7 +11,7 @@ _os.makedirs(SHOT, exist_ok=True)
 R=[]
 def ok(n,c,i=''): R.append((n,bool(c),i))
 GO="(k)=>{var b=document.createElement('button');b.dataset.go=k;b.hidden=true;document.body.appendChild(b);b.click();b.remove();}"
-PANEL="(k)=>{var p=document.querySelector('[data-panel=\"'+k+'\"]');return p&&!p.hidden?p.innerText:''}"
+PANEL="(k)=>{var p=document.querySelector('[data-panel=\"'+k+'\"]');return p&&!p.hidden?p.textContent:''}"
 APPS=[('plm','Product Lifecycle','Starter kit',64),('repairsreturns','Repairs & Returns','RP-1',65),('shippingdelivery','Shipping & Delivery','DLV-1',66)]
 MANAGER='00000000-0000-0000-0000-0000000000b1'
 async def page(b, vp, dsf, role=None, perms=None):

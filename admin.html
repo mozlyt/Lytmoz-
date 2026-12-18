@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/hq-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=59">
+<link rel="stylesheet" href="assets/app.css?v=61">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -150,7 +150,7 @@
 <div class="card stat"><div class="k">Invoices due</div><div class="v" id="s-due">$0</div></div>
 </section>
 
-<section data-panel="home" class="stack" hidden style="gap:22px"><div class="hh-top"><div><p class="hh-eyebrow">Lytmoz Admin HQ</p><h1 class="serif hh-title" id="hh-hello">Welcome back</h1></div><label class="hh-search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="hh-q" type="search" placeholder="Search HQ: tasks, payments, AI, settings…" aria-label="Search HQ" autocomplete="off"></label></div><div id="hh-results" hidden></div><div id="hh-body" class="stack" style="gap:22px"></div></section>
+<section data-panel="home" class="stack" hidden style="gap:22px"><div class="hh-top"><div><p class="hh-eyebrow">Lytmoz Admin HQ</p><h1 class="serif hh-title" id="hh-hello">Welcome back</h1></div><label class="hh-search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="hh-q" type="search" placeholder="Search HQ: tasks, payments, AI, settings…" aria-label="Search HQ" autocomplete="off"></label></div><div id="hh-results" hidden></div><div id="hh-needs" data-lzf-needs-card></div><div id="hh-body" class="stack" style="gap:22px"></div></section>
 <section data-panel="dash" class="stack" hidden style="gap:20px">
 <div class="dash-head"><div class="row" style="gap:14px;flex-wrap:nowrap"><span class="co-ic"><svg class="ic" aria-hidden="true"><use href="#i-overview"/></svg></span><div><h1 class="serif" style="font-size:34px;line-height:1.1;margin:0;font-weight:400">Admin Dashboard</h1><p class="muted" style="margin:4px 0 0">Manage client requests, monitor activities and grow the platform.</p></div></div>
 <div class="row" style="gap:10px"><select id="d-period" aria-label="Period"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option><option value="0">All time</option></select><select id="d-biz" aria-label="Business"><option value="">All businesses</option></select></div></div>
@@ -381,7 +381,7 @@
 <script src="config.js?v=4"></script>
 <script src="assets/api.js?v=6"></script>
 <script src="assets/lz-ui.js?v=2"></script>
-<script src="assets/lz-appframe.js?v=2"></script>
+<script src="assets/lz-appframe.js?v=5"></script>
 <script src="assets/chat.js?v=4"></script>
 <script src="assets/studio.js?v=6"></script>
 <script src="assets/assistant.js?v=3"></script>
@@ -1917,7 +1917,7 @@
       '<section class="wsx-brand"><strong>Work · Collaborate · Grow</strong><span>— Lytmoz</span></section></aside>';
     return '<div class="wsx-hero"><div><h3>Good ' + (h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening') + ', ' + esc(first) + '</h3><p>' + esc((ws.me && ws.me.settings && ws.me.settings.welcome) || 'Your work environment is ready. Let\'s make it happen today.') + '</p></div>' +
       '<div class="wsx-clock">' + IC('activity') + '<div><b id="wsx-day">' + c.day + '</b><span id="wsx-time">' + c.time + '</span></div></div></div>' +
-      '<div id="wsx-myday" class="stack" style="gap:10px"></div>' +
+      '<div id="wsx-needs" data-lzf-needs-card data-hide-empty></div>' + '<div id="wsx-myday" class="stack" style="gap:10px"></div>' +
       '<div class="wsx-grid"><div class="wsx-main">' +
         wsApps(wc, posts) +
         '<div class="wsx-two">' + wsCard('case', 'My Tasks', 'work', tasks) + wsCard(f.icon, f.title, f.k ? 'b:' + f.k : null, '<div id="wsx-focus"><p class="muted" style="margin:0">Loading…</p></div>') + '</div>' +
@@ -1928,6 +1928,7 @@
   // ---- My Day: everything waiting for this person, from every app, in one place (sync layer, 17 Dec 2026) ----
   function myDayLoad() {
     var el = $('wsx-myday'); if (!el) return;
+    if (window.LZ && LZ.frame && $('wsx-needs')) LZ.frame.needsCard($('wsx-needs'), { hideEmpty: true });
     sb.rpc('my_day').then(check).then(function (d) { if ($('wsx-myday')) $('wsx-myday').innerHTML = myDayHtml(d || {}); }, function () { if ($('wsx-myday')) $('wsx-myday').innerHTML = ''; });
   }
   function myDayHtml(d) {
@@ -2939,6 +2940,7 @@
         '<div class="hh-grid">' + g.items.map(function (i) { var n = badgeCounts()[i[0]] || 0; return '<button type="button" class="hh-card" data-go="' + i[0] + '"><span class="side-app-icon">' + ICN(i[1]) + (n ? '<b class="side-app-n">' + (n > 99 ? '99+' : n) + '</b>' : '') + '</span><strong>' + esc(i[2]) + '</strong>' + (i[3] ? '<small>' + esc(i[3]) + '</small>' : '') + '</button>'; }).join('') + '</div>';
       return;
     }
+    if (window.LZ && LZ.frame && $('hh-needs')) LZ.frame.needsCard($('hh-needs'));
     if (!co.loaded || !wk.loaded) { clearTimeout(renderHome.t); renderHome.t = setTimeout(function () { if (hqKey === 'home') renderHome(); }, 1500); }
     var cnt = badgeCounts(), staff = co.loaded ? co.people.filter(function (p) { return p.level !== 'owner'; }).length : null, depts = co.loaded ? (co.depts || []).length : null;
     var today = new Date().toISOString().slice(0, 10), act = wk.loaded ? wk.items.filter(wkActive) : null, late = act ? act.filter(function (w) { return w.due_on && w.due_on < today; }).length : null;
@@ -3017,7 +3019,7 @@
   // click handler above only runs in owner mode, so staff need their own, limited to these workspace buttons.
   document.addEventListener('click', function (e) {
     if (!document.body.classList.contains('staff-mode')) return;
-    var x = e.target.closest('.hq-nav .ws-b[data-go], [data-panel="notifications"] [data-go], #wsx-myday [data-go]'); if (!x) return;
+    var x = e.target.closest('.hq-nav .ws-b[data-go], [data-panel="notifications"] [data-go], #wsx-myday [data-go], #wsx-needs [data-go]'); if (!x) return;
     e.preventDefault(); goTo(x.dataset.go);
   });
   function goTo(key) {

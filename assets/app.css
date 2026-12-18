@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-:root{--bg:#0E0D0C;--panel:#171513;--line:#2A2622;--line2:#3A342E;--text:#F2EDE4;--muted:#A9A096;--soft:#C9C0B4;--copper:#C98A5E;--copper2:#E2A97F}
+:root{--bg:#0E0D0C;--panel:#171513;--line:#2A2622;--line2:#3A342E;--text:#F2EDE4;--muted:#A9A096;--soft:#C9C0B4;--copper:#C98A5E;--copper2:#E2A97F;--field:#1E1B18;--field-h:#24201C}
 body{margin:0;background:var(--bg);color:var(--text);font-family:Manrope,system-ui,sans-serif;font-size:15px}
 a{color:var(--copper)}a:hover{color:var(--copper2)}
 h1,h2,h3{margin:0}
@@ -23,7 +23,7 @@ h1,h2,h3{margin:0}
 .stat .k{font-size:13px;color:var(--muted)}
 .stat .v{font-family:'Instrument Serif',Georgia,serif;font-size:44px;line-height:1.1;margin-top:6px}
 label{display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:600;color:var(--soft)}
-input,select,textarea{font-family:inherit;font-size:15px;padding:12px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--bg);color:var(--text);width:100%}
+input,select,textarea{font-family:inherit;font-size:15px;padding:12px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--field);color:var(--text);width:100%;color-scheme:dark}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--copper);outline-offset:1px;border-color:transparent}
 a:focus-visible,button:focus-visible{outline:2px solid var(--copper);outline-offset:3px}
 .table{overflow-x:auto}
@@ -978,4 +978,19 @@ details>summary{cursor:pointer;padding:6px 0}
   .lzf-more{display:block;margin-top:4px;font-size:12.5px}.lzf-more>summary{color:var(--copper2);cursor:pointer;list-style:none}.lzf-more>summary::-webkit-details-marker{display:none}
   .lzf-more dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:8px 0 0}.lzf-more dt{color:var(--muted)}.lzf-more dd{margin:0;overflow-wrap:anywhere}.lzf-more dd form{width:100%}
   .lzf-tw{border:0;background:none;overflow:visible}
+}
+.lzf-kpi h3,.lzf-kpi strong{margin:0;font-size:20px;line-height:1.15;font-weight:700;color:var(--text)}
+.lzf-new{border-style:dashed}.lzf-new[open]{border-style:solid}.lzf-new>summary strong{color:var(--copper2)}.lzf-form{display:flex;flex-direction:column;gap:10px}
+.lzf-row-s{list-style:none;cursor:pointer;padding:10px 0}.lzf-row-s::-webkit-details-marker{display:none}.lzf-row-head{margin:0}
+.lzf-needs-strip:empty{display:none}
+/* Owner, 18 Dec 2026: boxes and fields are never black inside — same soft surface as the app rows */
+input:hover,select:hover,textarea:hover{background:var(--field-h)}
+input:focus,select:focus,textarea:focus{background:var(--field-h)}
+input[type=checkbox],input[type=radio]{background:none;width:auto}
+.card,.lzf-sec,.lzf-new,.lzf-task{background:var(--panel)}
+.lzf-tw{border:0;background:none}
+@media (max-width:760px){
+  .lzf-table tr,.lzf-table tr:first-child{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,#1D1A17,#151310);margin-bottom:8px}
+  .lzf-table tr.late{border-color:#5a2e2a}.lzf-table tr.slow{border-color:#5a4330}
+  .lzf-table tr.late td:first-child,.lzf-table tr.slow td:first-child{box-shadow:none}
 }

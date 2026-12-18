@@ -134,6 +134,18 @@ select pg_temp.me(); select set_config('request.jwt.claims','',true);
 select pg_temp.eq('MO','77: the scheduler runs the daily check without a signed-in person', $q$select (public.mo_run('daily') is not null)::text$q$, 'true');
 select pg_temp.eq('MO','77: … marked daily', $q$select count(distinct run_id)::text from public.hq_health_checks where source='daily' and check_key='database'$q$, '1');
 
+-- Web answers: a stand-in for pg_net's response table (the real one exists on live only).
+create schema if not exists net; create table if not exists net._http_response (id bigint, status_code int, content_type text, headers jsonb, content text, timed_out boolean, error_msg text, created timestamptz default now());
+insert into net._http_response (id,status_code,content,timed_out) values (9001,404,'{"error":"Not found"}',false),(9002,404,'{"code":"NOT_FOUND","message":"Requested function was not found"}',false),(9003,200,'ok',false),(9004,503,'down',false);
+insert into public.hq_health_checks (run_id,source,check_key,label,detail,request_id) values
+ (gen_random_uuid(),'manual','functions','Edge functions','Waiting',9001),(gen_random_uuid(),'manual','functions','Edge functions','Waiting',9002),
+ (gen_random_uuid(),'manual','website','Website','Waiting',9003),(gen_random_uuid(),'manual','signin','Sign-in service','Waiting',9004);
+select pg_temp.eq('MO','77: the answers are collected', $q$select public.mo_collect()::text$q$, '4');
+select pg_temp.eq('MO','77: an edge function answering its own "Not found" is working', $q$select ok::text from public.hq_health_checks where request_id=9001$q$, 'true');
+select pg_temp.eq('MO','77: the gateway NOT_FOUND (function missing) is a failure', $q$select ok::text from public.hq_health_checks where request_id=9002$q$, 'false');
+select pg_temp.eq('MO','77: HTTP 200 is working, HTTP 503 is failing', $q$select (select ok::text from public.hq_health_checks where request_id=9003)||'/'||(select ok::text from public.hq_health_checks where request_id=9004)$q$, 'true/false');
+drop table net._http_response; drop schema net;
+
 -- ======================= Tables and access
 select pg_temp.eq('KEY','no new permission keys (the governance capabilities are reused)', $q$select count(*)::text from public.org_permissions where app_no in (74,75,77)$q$, '0');
 select pg_temp.eq('TBL','no new function is open to anonymous visitors', $q$select count(*)::text from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname ~ '^(au_|sc_|mo_|ny_)' and has_function_privilege('anon',p.oid,'execute')$q$, '0');

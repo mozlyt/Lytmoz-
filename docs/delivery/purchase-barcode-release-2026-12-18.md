@@ -23,3 +23,7 @@ Owner approved the Wave C spec (18 Dec 2026): owner approval above GH₵5,000; o
 - `tests/db/purchase_barcode_test.sql` 53/53; every other DB suite (32) unchanged on the new copy.
 - `tests/ui/purchase_barcode_ui.py` 68/68 (owner phone + desktop, buyer, approver, seller); one-row 89/89; menu 96/96; stock & money 68/68; contract 272/272.
 - Evidence: `docs/evidence/purchase-barcode/`.
+
+## Live release (18 Dec 2026)
+- `20261218124221_app29_30_purchase_barcode` applied with owner approval. Before `4c1c5bbd`; after `89f9c06f` = tested copy (645 functions, rls_off 0, nothing new open to anon).
+- Live read-only check as the owner: Purchase opens (manage + approve, limit GH₵5,000, no suppliers or orders yet), Barcode opens (labels allowed; no products yet), an unknown code says not found, Needs you works.

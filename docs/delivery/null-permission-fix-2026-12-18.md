@@ -18,3 +18,6 @@ Migration `…_fix_null_permission_checks.sql`: each function is the live defini
 ## Tests
 - `tests/db/null_permission_fix_test.sql`: on a copy of live **9/13** (the holes show); after the fix **13/13**. The driver, the selling seller and the owner can still do their own work.
 - All 34 other DB suites unchanged. No screen change.
+
+## Live release (18 Dec 2026)
+- `20261218154416_fix_null_permission_checks` applied with owner approval. Before `ac255f48`; after `46a6ab66` = tested copy (656 functions, rls_off 0). The four functions keep the same callers (signed-in users only); live has no task without an "assigned by" person.

@@ -242,8 +242,9 @@
           c.setAttribute('data-label', labels[i] || '');
           if (i === 0) { c.classList.add('lzf-c1'); return; }
           if (main.indexOf(c) >= 0) { c.classList.add('lzf-cm'); return; }
+          if (c.querySelector('form,button,input,select,textarea,a[href]')) { c.classList.add('lzf-cact'); return; }   // actions stay in view, never copied
           c.classList.add('lzf-cx');
-          if (c.textContent.trim() || c.querySelector('form,button')) dl += '<dt>' + esc(labels[i] || '') + '</dt><dd>' + c.innerHTML + '</dd>';
+          if (c.textContent.trim()) dl += '<dt>' + esc(labels[i] || '') + '</dt><dd>' + c.innerHTML + '</dd>';
         });
         if (dl) cells[0].insertAdjacentHTML('beforeend', '<details class="lzf-more"><summary>Details</summary><dl>' + dl + '</dl></details>');
       });
@@ -266,10 +267,14 @@
       box.innerHTML = items.length ? F.needs(items.map(function (x) { return { title: x.title, meta: x.meta, since: x.since }; })) : '';
     }).catch(function () { box.innerHTML = ''; });
   }
+  // Older apps (built before the frame) get the light tidy: small figure tiles and one-line phone rows, but nothing is
+  // folded away, because their screens rely on buttons and forms being in view.
+  F.LIGHT = {};
   F.compact = function (panel) {
     var key = panel.getAttribute('data-panel'), root = panel.querySelector('[id$="-root"]') || panel;
     if (root.querySelector(':scope > .lzf')) return;   // apps already built on the frame tidy themselves
-    compactStats(root); compactForms(root); compactCards(root); compactTables(root);
+    compactStats(root); compactTables(root);
+    if (!F.LIGHT[key]) { compactForms(root); compactCards(root); }
   };
   F.auto = function (keys) {
     keys.forEach(function (k) { F.AUTO[k] = 1; });
@@ -289,5 +294,6 @@
   };
 
   LZ.frame = F;
-  F.auto(['plm', 'shippingdelivery', 'emailmarketing', 'socialmedia', 'marketingautomation', 'events', 'surveys', 'loyalty', 'leads', 'employees', 'attendance', 'learning', 'notifications', 'budget', 'fixedassets', 'servicecontracts']);
+  F.auto(['plm', 'shippingdelivery', 'emailmarketing', 'socialmedia', 'marketingautomation', 'events', 'surveys', 'loyalty', 'leads', 'employees', 'attendance', 'learning', 'notifications', 'budget', 'fixedassets', 'servicecontracts', 'pt', 'ts', 'pl', 'ap', 'fs', 'hd', 'td', 'av', 'wb', 'ec', 'sl']);
+  ['pt', 'ts', 'pl', 'ap', 'fs', 'hd', 'td', 'av', 'wb', 'ec', 'sl'].forEach(function (k) { F.LIGHT[k] = 1; });
 })();

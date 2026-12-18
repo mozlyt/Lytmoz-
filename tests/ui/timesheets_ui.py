@@ -9,7 +9,7 @@ SHOTS=os.path.join(ROOT,'..','..','docs','evidence','app11'); os.makedirs(SHOTS,
 R=[]
 def ok(n,c,i=''): R.append((n,bool(c),i))
 GO="(k)=>{var b=document.createElement('button');b.dataset.go=k;b.hidden=true;document.body.appendChild(b);b.click();b.remove();}"
-TXT="()=>(document.getElementById('ts-root')||{}).innerText||''"
+TXT="()=>{var r=document.getElementById('ts-root');if(!r)return '';return r.innerText+' '+[].map.call(r.querySelectorAll('.lzf-more dl'),function(d){return d.textContent}).join(' ')}"
 async def page(b,vp,dsf,pre=""):
   ctx=await b.new_context(viewport=vp,device_scale_factor=dsf); pg=await ctx.new_page(); errs=[]
   pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", native(errs)); await pg.add_init_script(auto_js('Split the workshop time'))

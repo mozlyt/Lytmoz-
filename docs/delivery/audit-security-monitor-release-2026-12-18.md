@@ -20,3 +20,7 @@ Owner approved the Wave A spec (18 Dec 2026). Rebuilt from drafts #107, #106 and
 - `tests/db/audit_security_monitor_test.sql` 60/60; every other DB suite unchanged.
 - `tests/ui/audit_security_monitor_ui.py` 58/58 (owner phone + desktop, audit holder, security holder); menu 84/84; regression suites unchanged; contract 272/272.
 - Evidence: `docs/evidence/audit-security-monitor/`.
+
+## Live release (18 Dec 2026)
+- `20261218075928_app75_74_77_audit_security_monitor` applied with owner approval. Before `2f705a25`; after `24cca6ea` = tested copy (570 functions, rls_off 0, nothing new open to anon). Scheduled jobs `monitor-daily` (06:07) and `monitor-collect` (06:12) created.
+- The first real check on live found a defect in the edge-function check: the function's own `{"error":"Not found"}` matched the pattern `%NOT_FOUND%` because `_` is a LIKE wildcard. Fixed by `20261218080048_app77_monitor_function_check_fix` (literal match); the DB test now covers both answers (64/64). After: `dc8ac5ea` = tested copy.

@@ -73,42 +73,34 @@ returns jsonb language plpgsql stable security definer set search_path to '' as 
 declare me uuid := auth.uid(); adm boolean := public.is_admin(); items jsonb := '[]'::jsonb; g json;
 begin
   if me is null or not public.is_staff() then raise exception 'Active staff access is required.' using errcode = '42501'; end if;
-  -- governance approvals whose next step is the caller's (Approvals app)
   begin g := public.gov_my_approvals(); exception when others then g := '[]'::json; end;
   items := items || coalesce((select jsonb_agg(jsonb_build_object('app', 'Approvals', 'kind', 'decide', 'title', 'Decide: ' || (x->>'title'),
       'meta', coalesce(x->>'requester', ''), 'since', x->>'created_at', 'link', 'av')) from json_array_elements(g) x), '[]'::jsonb);
-  -- time off requests this person may decide
   items := items || coalesce((select jsonb_agg(jsonb_build_object('app', 'Time Off', 'kind', 'decide', 'title', 'Time off: ' || coalesce(p.name, 'staff member'),
       'meta', r.starts_on::text || ' to ' || r.ends_on::text, 'since', r.created_at, 'link', 'timeoff'))
       from public.leave_requests r left join public.profiles p on p.id = r.profile_id
      where r.status = 'requested' and public.leave_can_decide(r.id)), '[]'::jsonb);
-  -- budgets waiting for review (never the preparer's own)
   if adm or public.has_permission('budget.approve') then
     items := items || coalesce((select jsonb_agg(jsonb_build_object('app', 'Budgets', 'kind', 'decide', 'title', 'Review budget: ' || b.title,
         'meta', coalesce((select name from public.profiles where id = b.created_by), ''), 'since', coalesce(b.submitted_at, b.created_at), 'link', 'budget'))
         from public.hq_budget_plans b where b.status = 'submitted' and b.created_by is distinct from me), '[]'::jsonb);
   end if;
-  -- returns waiting for authorisation
   if adm or public.has_permission('repairs.review') then
     items := items || coalesce((select jsonb_agg(jsonb_build_object('app', 'Repairs & Returns', 'kind', 'decide', 'title', 'Approve return ' || c.case_ref,
         'meta', c.customer_name || ' · ' || c.product_code, 'since', c.created_at, 'link', 'repairsreturns'))
         from public.hq_repairs_cases c where c.case_type = 'return' and c.status = 'requested'), '[]'::jsonb);
   end if;
-  -- engineering changes waiting for review (never the submitter's own)
   if adm or public.has_permission('plm.review') then
     items := items || coalesce((select jsonb_agg(jsonb_build_object('app', 'Product Lifecycle', 'kind', 'decide', 'title', 'Review change ' || c.change_ref,
         'meta', c.title, 'since', coalesce(c.submitted_at, c.created_at), 'link', 'plm'))
         from public.hq_plm_changes c where c.status = 'submitted' and c.submitted_by is distinct from me), '[]'::jsonb);
   end if;
-  -- work submitted to the caller for review
   items := items || coalesce((select jsonb_agg(jsonb_build_object('app', 'Work', 'kind', 'review', 'title', 'Review: ' || w.title,
       'meta', coalesce((select name from public.profiles where id = w.assignee), ''), 'since', coalesce(w.submitted_at, w.updated_at), 'link', null))
       from public.work_items w where w.reviewer = me and w.status = 'submitted'), '[]'::jsonb);
-  -- help requests from people the caller looks after
   items := items || coalesce((select jsonb_agg(jsonb_build_object('app', h.app, 'kind', 'help', 'title', 'Help needed: ' || coalesce((select name from public.profiles where id = h.requester), 'staff member'),
       'meta', h.note, 'since', h.created_at, 'link', h.link, 'help_id', h.id))
       from public.hq_help_requests h where h.status = 'open' and public.help_can_answer(h.requester)), '[]'::jsonb);
-  -- open work nobody is handling (one line per app)
   if adm or public.has_permission('repairs.manage') then
     items := items || coalesce((select jsonb_agg(jsonb_build_object('app', 'Repairs & Returns', 'kind', 'assign', 'title', n || case when n = 1 then ' case has' else ' cases have' end || ' no one handling it',
         'meta', 'Assign a handler', 'since', oldest, 'link', 'repairsreturns'))

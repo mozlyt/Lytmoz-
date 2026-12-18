@@ -52,7 +52,7 @@
   function bar(buttons) { return buttons.length ? '<div class="row lzf-actions" style="gap:8px;flex-wrap:wrap">' + buttons.join('') + '</div>' : ''; }
   function btn(attr, label, primary) { return '<button type="button" class="btn small' + (primary ? '' : ' ghost') + '" ' + attr + '>' + esc(label) + '</button>'; }
   function productOptions(onlyMine, sellerId) {
-    return (S.data.products || []).filter(function (p) { return p.active; }).map(function (p) {
+    return (S.data.products || []).filter(function (p) { return p.active && p.kind !== 'material'; }).map(function (p) {
       var have = onlyMine ? p.mine : sellerId ? null : p.store;
       return [p.id, p.code + ' · ' + p.name + (have != null ? ' (' + have + ' available)' : '')];
     });

@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/icon-180.png?v=3">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=31">
+<link rel="stylesheet" href="assets/app.css?v=33">
 <style>.bub{max-width:82%;padding:12px 15px;border-radius:16px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word}.bub.me{align-self:flex-end;background:#2A2017;border:1px solid #4A3626}.bub.them{align-self:flex-start;background:#1E1B18;border:1px solid var(--line2)}.bub small{display:block;color:var(--muted);font-size:11px;margin-top:6px}</style>
 <link rel="manifest" href="/app.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
@@ -105,6 +105,7 @@
 <button type="button" class="card tile" data-go="sites"><svg class="ic" aria-hidden="true"><use href="#i-sites"/></svg><span class="k">Websites & apps</span><span class="v" id="t-sites">0 live</span></button>
 <button type="button" class="card tile" data-go="support"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg><span class="k">Messages</span><span class="v" id="t-msgs">Say hello</span></button>
 </div>
+<section id="sg-portal" class="card stack" hidden><h2 style="font-size:18px">Documents to sign</h2><div id="sg-list" class="stack"></div><p class="muted" style="margin:0;font-size:13px">You open the document, type your name and draw your signature. Lytmoz keeps a record of who signed, when, and the exact file.</p></section>
 <div id="rate-prompt" class="card rate-prompt" hidden><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><div><strong id="rate-prompt-t">How did we do?</strong><p class="muted" style="margin:2px 0 0;font-size:14px">Your project has been delivered. Rate it in a few seconds; it goes straight to Lytmoz.</p></div><button type="button" class="btn small" data-go="projects" data-rate-jump>Rate the project</button></div>
 <div id="empty" class="card stack" hidden><p style="margin:0;line-height:1.6;color:var(--soft)">Tell us about your idea or your business any time. Our team replies in <button type="button" class="linkish" data-go="support">Support</button> and on WhatsApp. When we start a project together, its progress and invoices appear here.</p><div class="row"><a class="btn ghost small" href="/services/">Explore our services</a><a class="btn ghost small" href="/#pricing">See pricing</a></div></div>
 <section class="card stack"><h2 style="font-size:18px">Quick actions</h2><div class="row" style="gap:10px">
@@ -327,6 +328,7 @@
 <script src="config.js?v=4"></script>
 <script src="assets/api.js?v=6"></script>
 <script src="assets/lz-ui.js?v=2"></script>
+<script src="assets/sign-pad.js?v=1"></script>
 <script src="assets/chat.js?v=4"></script>
 <script>
 (function () {
@@ -720,6 +722,25 @@
   // Files
   var BUCKET = 'client-files';
   function size(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function loadSign() {
+    // Sign (App 37): documents Lytmoz has asked this client to sign. Hidden when there is nothing to show.
+    return sb.rpc('sg_context').then(function (r) {
+      var box = $('sg-portal'); if (r.error || !r.data) { box.hidden = true; return; }
+      var rs = (r.data.requests || []).filter(function (x) { return x.status === 'sent' || x.status === 'completed'; }).slice(0, 10);
+      box.hidden = !rs.length; sgReqs = rs;
+      $('sg-list').innerHTML = rs.map(function (x) {
+        var st = x.my_turn ? 'Waiting for your signature' : x.status === 'completed' ? 'Signed by everyone' : 'Waiting for others to sign';
+        return '<div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px"><div><strong>' + esc(x.title) + '</strong><div class="muted" style="font-size:13px">' + esc(x.ref) + ' · ' + esc(st) + '</div></div><div class="row" style="gap:6px">' +
+          (x.my_turn ? '<button type="button" class="btn small" data-sg-sign="' + x.id + '">Open and sign</button>' : '') + '<button type="button" class="btn small ghost" data-sg-record="' + x.id + '">Record</button></div></div>';
+      }).join('');
+    });
+  }
+  var sgReqs = [];
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-sg-sign],[data-sg-record]'); if (!b || !LZ.signPad) return;
+    var x = sgReqs.filter(function (r) { return String(r.id) === (b.dataset.sgSign || b.dataset.sgRecord); })[0]; if (!x) return;
+    if (b.dataset.sgSign) LZ.signPad.open(x, { after: loadSign }); else LZ.signPad.record(x);
+  });
   function loadFiles() {
     return sb.from('client_files').select('*').order('id', { ascending: false }).limit(200).then(check).then(function (rows) {
       $('file-list').innerHTML = rows.length ? rows.map(function (r) {
@@ -1086,7 +1107,7 @@
         if (rows.length > 1) $('t-project').textContent = rows.length + ' projects';
         fillAccount();
         show((location.hash || '').slice(1) || 'overview');
-        return Promise.all([loadThread(), loadSites(), loadAccounts(), loadServices(), loadFiles(), loadSubs(), loadBilling(), loadGroups(), loadFollows()].map(function (x) { return x.catch(function (e) { console.error(e); }); }));
+        return Promise.all([loadThread(), loadSites(), loadAccounts(), loadServices(), loadFiles(), loadSubs(), loadBilling(), loadGroups(), loadFollows(), loadSign()].map(function (x) { return x.catch(function (e) { console.error(e); }); }));
       });
     });
   }

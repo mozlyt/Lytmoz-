@@ -26,3 +26,7 @@ Grants unchanged.
 - `tests/db/manufacturing_test.sql` 69/69 (Money still counts only what was bought; true cost GH₵7.89 flows into the sale); 35 other DB suites unchanged.
 - `tests/ui/manufacturing_ui.py` 60/60 (owner phone + desktop, manager, confirmer, worker, Point of Sale list); all 14 browser suites pass (one-row 97/97, menu 102/102); contract 272/272.
 - Evidence: `docs/evidence/manufacturing/`.
+
+## Live release (18 Dec 2026)
+- `20261218161133_app27_28_manufacturing_shopfloor` applied with owner approval. Before `46a6ab66`; after `3af61ff3` = tested copy (668 functions, 187 triggers, rls_off 0, nothing new open to anon). `sm_money`, `sm_context`, `pos_sale_add` keep their callers.
+- Live read-only check as the owner: Manufacturing opens (manage + confirm; 2 staff to give orders to), Stock & Money still opens with the Money summary, Needs you works. No materials yet.

@@ -25,3 +25,7 @@ Findings are worked out from the records each time the screen opens; nothing cha
 - `tests/db/data_cleaning_storage_test.sql` 47/47 on a private copy of live. Covers who can open each app, every check, the spacing, capitals and phone formats, set-aside and bring-back, refused merges, customer and supplier merges (a paid order stays, a draft order moves), History, Data & storage figures and access. The 39 other DB suites are unchanged.
 - `tests/ui/data_cleaning_storage_ui.py` 50/50 (owner on phone and desktop; the warning colour near the limit; staff with and without `data.clean`). Contract tests 272/272; all 19 browser suites pass (menu test updated for 71 working apps, one-row 106/106).
 - Evidence: `docs/evidence/data-cleaning-storage/`.
+
+## Live release (18 Dec 2026)
+- `20261218221812_app49_50_data_cleaning_storage` applied with owner approval. Before `0c973b0c`; after `2a6fffdb` = tested copy (718 functions, 196 triggers, rls_off 0, nothing new open to anon).
+- Live read-only check as the owner: Data Cleaning opens with 1 finding on real data (two client accounts sharing a phone) and no gaps; Needs you shows it. Data & storage: database 32.3 MB of 500 MB; 3 storage areas, all empty; 26 record types counted; largest table `activity_logs`. Documents still opens.

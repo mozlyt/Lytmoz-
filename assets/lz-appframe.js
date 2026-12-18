@@ -42,17 +42,28 @@
   F.when = function (iso) { if (!iso) return '—'; var d = new Date(iso); return isNaN(d) ? '—' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
 
   // "Needs you": items waiting for this person's decision. items: [{title, meta, since, actions (html)}]
+  // Each item is one line; tap it to open its actions.
   F.needs = function (items, emptyText) {
-    if (!items.length) return '<section class="lzf-sec lzf-needs ok"><div class="lzf-sec-h"><strong>Needs you</strong><span class="pill green">All clear</span></div><p class="muted">' + esc(emptyText || 'Nothing is waiting for your decision.') + '</p></section>';
-    return '<section class="lzf-sec lzf-needs"><div class="lzf-sec-h"><strong>Needs you</strong><span class="pill amber">' + items.length + '</span></div>' +
+    if (!items.length) return '<details class="lzf-sec lzf-needs ok"><summary class="lzf-sec-h"><strong>Needs you</strong><span class="pill green">All clear</span></summary><p class="muted">' + esc(emptyText || 'Nothing is waiting for your decision.') + '</p></details>';
+    return '<details class="lzf-sec lzf-needs" open><summary class="lzf-sec-h"><strong>Needs you</strong><span class="pill amber">' + items.length + '</span></summary><div class="lzf-list">' +
       items.map(function (x) {
-        return '<div class="lzf-need"><div class="lzf-need-t"><b>' + esc(x.title) + '</b><small>' + esc(x.meta || '') + '</small></div>' + F.age(x.since) + (x.actions ? '<div class="lzf-acts">' + x.actions + '</div>' : '') + '</div>';
-      }).join('') + '</section>';
+        return '<details class="lzf-row"><summary><span class="lzf-row-t"><b>' + esc(x.title) + '</b><small>' + esc(x.meta || '') + '</small></span>' + F.age(x.since) + '</summary>' +
+          (x.detail ? '<p class="lzf-row-d">' + esc(x.detail) + '</p>' : '') + (x.actions ? '<div class="lzf-acts">' + x.actions + '</div>' : '') + '</details>';
+      }).join('') + '</div></details>';
   };
 
   // A titled block. body is HTML.
-  F.section = function (title, body, extra) {
-    return '<section class="lzf-sec"><div class="lzf-sec-h"><strong>' + esc(title) + '</strong>' + (extra || '') + '</div>' + body + '</section>';
+  // A folding section: title and count always visible, body opens on tap. opt: {open, count, extra (html shown inside)}
+  F.section = function (title, body, opt) {
+    opt = typeof opt === 'string' ? { extra: opt } : (opt || {});
+    return '<details class="lzf-sec"' + (opt.open ? ' open' : '') + '><summary class="lzf-sec-h"><strong>' + esc(title) + '</strong>' +
+      (opt.count != null ? '<span class="pill grey">' + esc(opt.count) + '</span>' : '') + '</summary>' + (opt.extra ? '<div class="lzf-sec-x">' + opt.extra + '</div>' : '') + body + '</details>';
+  };
+
+  // A compact task line for "My work": one line (title, who, status, age); tap to open details and actions.
+  F.task = function (o) {
+    return '<details class="lzf-row lzf-task' + (o.tone ? ' ' + o.tone : '') + '"><summary><span class="lzf-row-t"><b>' + esc(o.title) + '</b><small>' + esc(o.meta || '') + '</small></span>' +
+      (o.status ? '<span class="pill">' + esc(o.status) + '</span>' : '') + (o.since ? F.age(o.since, o.amber, o.red) : '') + '</summary><div class="lzf-row-b">' + (o.body || '') + '</div></details>';
   };
 
   // The standard results table.
@@ -76,8 +87,11 @@
       rows.map(function (r) {
         var keys = (opt.filters || []).map(function (f) { return ' data-f-' + esc(f.k) + '="' + esc(r[f.k] == null ? '' : r[f.k]) + '"'; }).join('');
         var hay = cols.map(function (c) { return val(c, r); }).join(' ').toLowerCase();
-        return '<tr class="' + (opt.rowClass ? esc(opt.rowClass(r)) : '') + '" data-q="' + esc(hay) + '"' + keys + '>' + cols.map(function (c) {
-          return '<td data-label="' + esc(c.label) + '">' + (c.html ? c.html(r) : esc(val(c, r) == null ? '' : val(c, r))) + '</td>';
+        var cell = function (c) { return c.html ? c.html(r) : esc(val(c, r) == null ? '' : val(c, r)); };
+        var rest = cols.slice(1).filter(function (c) { return !c.main; });
+        var more = rest.length ? '<details class="lzf-more"><summary>Details</summary><dl>' + rest.map(function (c) { return '<dt>' + esc(c.label) + '</dt><dd>' + cell(c) + '</dd>'; }).join('') + '</dl></details>' : '';
+        return '<tr class="' + (opt.rowClass ? esc(opt.rowClass(r)) : '') + '" data-q="' + esc(hay) + '"' + keys + '>' + cols.map(function (c, i) {
+          return '<td data-label="' + esc(c.label) + '"' + (i === 0 ? ' class="lzf-c1"' : c.main ? ' class="lzf-cm"' : ' class="lzf-cx"') + '>' + cell(c) + (i === 0 ? more : '') + '</td>';
         }).join('') + '</tr>';
       }).join('') + '</tbody></table><p class="muted lzf-none" hidden>No rows match.</p></div>';
   };

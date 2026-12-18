@@ -33,20 +33,21 @@
   var late=open.filter(function(c){return fr.days(c.created_at)>=14;});
   var k=fr.kpis([{label:'Open cases',value:open.length},{label:'Returns waiting for a decision',value:waiting.length,tone:waiting.length?'warn':''},{label:'Active repairs',value:open.filter(function(c){return c.case_type==='repair';}).length},{label:'Ready for the customer',value:a.filter(function(c){return c.status==='ready';}).length,tone:'good'},{label:'Open 14+ days',value:late.length,tone:late.length?'bad':'',hint:'Needs chasing'}]);
   var needs=[];
-  if(S.data.can_review)waiting.forEach(function(c){needs.push({title:'Return '+c.reference+' · '+c.customer_name,meta:c.product_code+' · '+lbl(c.warranty_status)+' · '+c.reason,since:c.created_at,actions:decide(c)});});
-  if(S.data.can_manage)unassigned.forEach(function(c){needs.push({title:'No one is handling '+c.reference,meta:(c.case_type==='return'?'Return':'Repair')+' · '+c.customer_name+' · '+lbl(c.status),since:c.created_at,actions:assign(c,true)});});
+  if(S.data.can_review)waiting.forEach(function(c){needs.push({title:'Approve return '+c.reference,meta:c.customer_name+' · '+c.product_code,detail:c.reason+' · warranty: '+lbl(c.warranty_status),since:c.created_at,actions:decide(c)});});
+  if(S.data.can_manage)unassigned.forEach(function(c){needs.push({title:'Assign '+c.reference,meta:(c.case_type==='return'?'Return':'Repair')+' · '+c.customer_name+' · '+lbl(c.status),detail:c.reason,since:c.created_at,actions:assign(c,true)});});
   var people={};open.concat(a.filter(function(c){return !isOpen(c)&&fr.days(c.updated_at)<=30;})).forEach(function(c){var n=c.handler_name||'Not assigned';var p=people[n]||(people[n]={name:n,open:0,done:0,oldest:null});if(isOpen(c)){p.open++;if(!p.oldest||c.created_at<p.oldest)p.oldest=c.created_at;}else p.done++;});
   var prow=Object.keys(people).map(function(n){return people[n];}).sort(function(x,y){return y.open-x.open;});
-  var ptable=fr.table('rr-people',[{k:'name',label:'Person'},{k:'open',label:'Open cases'},{k:'oldest',label:'Oldest open',html:function(r){return r.oldest?fr.age(r.oldest,7,14):'—';},text:function(r){return r.oldest?fr.days(r.oldest)+' days':'';}},{k:'done',label:'Closed (30 days)'}],prow,{empty:'No cases yet. When cases are registered and handed out, each person\'s workload shows here.',share:'repairs-people'});
+  var ptable=fr.table('rr-people',[{k:'name',label:'Person'},{k:'open',label:'Open',main:true},{k:'oldest',label:'Oldest open',main:true,html:function(r){return r.oldest?fr.age(r.oldest,7,14):'—';},text:function(r){return r.oldest?fr.days(r.oldest)+' days':'';}},{k:'done',label:'Closed (30 days)'}],prow,{empty:'No cases yet. When cases are registered and handed out, each person\'s workload shows here.',share:'repairs-people'});
   var ev=(S.data.events||[]).slice(0,8);
   var atable=fr.feed(ev.map(function(e){return {when:e.created_at,ref:e.case_reference,what:lbl(e.event_type),note:e.note&&e.note!=='Case registered.'?e.note:''};}),'Nothing has happened yet.');
-  return k+fr.needs(needs,'No return is waiting for your decision and every open case has someone handling it.')+fr.section('People and their cases',ptable)+fr.section('Latest activity',atable,'<button type="button" class="btn small ghost" data-rr-tab="history">Full history</button>');
+  return k+fr.needs(needs,'No return is waiting for your decision and every open case has someone handling it.')+fr.section('People and their cases',ptable,{count:prow.length})+fr.section('Latest activity',atable,{count:ev.length,extra:'<button type="button" class="btn small ghost" data-rr-tab="history">Full history</button>'});
  }
  // ---- My work (staff) ----
  function myWork(){
   var fr=F(),a=(S.data.cases||[]).filter(function(c){return mine(c)&&isOpen(c);}).sort(function(x,y){return x.created_at<y.created_at?-1:1;});
   if(!a.length)return fr.empty('Nothing is handed to you right now. When a manager gives you a case, it appears here and in My Day.');
-  return '<div class="lzf-work">'+a.map(function(c){return '<article class="lzf-item '+tone(c)+'"><div class="lzf-item-h"><div><b>'+esc(c.reference)+' · '+(c.case_type==='return'?'Return':'Repair')+'</b><br><small>'+esc(c.customer_name)+(c.contact?' · '+esc(c.contact):'')+' · '+esc(c.product_code)+(c.serial_number?' · '+esc(c.serial_number):'')+'</small></div><div class="row" style="gap:6px"><span class="pill">'+esc(lbl(c.status))+'</span>'+fr.age(c.created_at,7,14)+'</div></div><p>'+esc(c.reason)+'</p><small>Warranty: '+esc(lbl(c.warranty_status))+(c.order_reference?' · Order '+esc(c.order_reference):'')+'</small>'+action(c)+'<div>'+fr.helpButton('Repairs & Returns',c.reference,'repairsreturns')+'</div></article>';}).join('')+'</div>';
+  return '<div class="lzf-work">'+a.map(function(c){return fr.task({title:c.reference+' · '+(c.case_type==='return'?'Return':'Repair'),meta:c.customer_name+' · '+c.product_code,status:lbl(c.status),since:c.created_at,amber:7,red:14,tone:tone(c),
+   body:'<p>'+esc(c.reason)+'</p><small class="muted">'+esc([c.contact,c.serial_number?'Serial '+c.serial_number:'','Warranty: '+lbl(c.warranty_status),c.order_reference?'Order '+c.order_reference:''].filter(Boolean).join(' · '))+'</small>'+action(c)+'<div>'+fr.helpButton('Repairs & Returns',c.reference,'repairsreturns')+'</div>'});}).join('')+'</div>';
  }
  // ---- Cases (the function tab: results as a table) ----
  function cases(){
@@ -55,11 +56,10 @@
   var handlers={};a.forEach(function(c){handlers[c.handler_name||'Not assigned']=1;});
   var add=S.data.can_manage?(S.showNew?form():'<div><button type="button" class="btn" data-rr-new="1">Register a case</button></div>'):'';
   return add+fr.table('rr-cases',[
-   {k:'reference',label:'Case',html:function(c){return '<b>'+esc(c.reference)+'</b><span class="lzf-sub">'+(c.case_type==='return'?'Return':'Repair')+' · '+esc(c.product_code)+'</span>';},text:function(c){return c.reference+' '+c.case_type+' '+c.product_code;}},
-   {k:'customer_name',label:'Customer'},
-   {k:'status',label:'Status',html:function(c){return '<span class="pill">'+esc(lbl(c.status))+'</span>';},text:function(c){return lbl(c.status);}},
+   {k:'reference',label:'Case',html:function(c){return '<b>'+esc(c.reference)+' · '+esc(c.customer_name)+'</b><span class="lzf-sub">'+(c.case_type==='return'?'Return':'Repair')+' · '+esc(c.product_code)+'</span>';},text:function(c){return c.reference+' '+c.customer_name+' '+c.case_type+' '+c.product_code;}},
+   {k:'status',label:'Status',main:true,html:function(c){return '<span class="pill">'+esc(lbl(c.status))+'</span>';},text:function(c){return lbl(c.status);}},
    {k:'handler_name',label:'Handled by',html:function(c){return S.data.can_manage&&isOpen(c)?assign(c):esc(c.handler_name||'Not assigned');},text:function(c){return c.handler_name||'Not assigned';}},
-   {k:'created_at',label:'Waiting',html:function(c){return isOpen(c)?fr.age(c.created_at,7,14):'<span class="muted">Closed</span>';},text:function(c){return isOpen(c)?fr.days(c.created_at)+' days':'closed';}},
+   {k:'created_at',label:'Waiting',main:true,html:function(c){return isOpen(c)?fr.age(c.created_at,7,14):'<span class="muted">Closed</span>';},text:function(c){return isOpen(c)?fr.days(c.created_at)+' days':'closed';}},
    {k:'id',label:'Next step',html:function(c){return action(c)||'<span class="muted">—</span>';},text:function(){return '';}}
   ],a.map(function(c){var r=Object.assign({},c);r.handler_key=c.handler_name||'Not assigned';return r;}),{search:'Search case, customer or product',filters:[{k:'status',label:'Status',options:Object.keys(statuses).map(function(s){return [s,lbl(s)];})},{k:'handler_key',label:'Handled by',options:Object.keys(handlers).map(function(h){return [h,h];})}],empty:S.data.can_manage?'No cases here yet. Register the first one with the button above.':'No cases here yet.',share:'repairs-cases',rowClass:tone});
  }

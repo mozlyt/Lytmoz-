@@ -28,7 +28,7 @@
   // Headline figures. items: [{label, value, tone: ''|'good'|'warn'|'bad', hint}]
   F.kpis = function (items) {
     return '<div class="lzf-kpis">' + items.map(function (k) {
-      return '<div class="lzf-kpi' + (k.tone ? ' ' + k.tone : '') + '"><small>' + esc(k.label) + '</small><b>' + esc(k.value) + '</b>' + (k.hint ? '<span>' + esc(k.hint) + '</span>' : '') + '</div>';
+      return '<div class="lzf-kpi' + (k.tone ? ' ' + k.tone : '') + (String(k.value).length > 8 ? ' lzf-kpi-w' : '') + '"><small>' + esc(k.label) + '</small><b>' + esc(k.value) + '</b>' + (k.hint ? '<span>' + esc(k.hint) + '</span>' : '') + '</div>';
     }).join('') + '</div>';
   };
 
@@ -88,10 +88,11 @@
         var keys = (opt.filters || []).map(function (f) { return ' data-f-' + esc(f.k) + '="' + esc(r[f.k] == null ? '' : r[f.k]) + '"'; }).join('');
         var hay = cols.map(function (c) { return val(c, r); }).join(' ').toLowerCase();
         var cell = function (c) { return c.html ? c.html(r) : esc(val(c, r) == null ? '' : val(c, r)); };
-        var rest = cols.slice(1).filter(function (c) { return !c.main; });
-        var more = rest.length ? '<details class="lzf-more"><summary>Details</summary><dl>' + rest.map(function (c) { return '<dt>' + esc(c.label) + '</dt><dd>' + cell(c) + '</dd>'; }).join('') + '</dl></details>' : '';
+        var rest = cols.slice(1).filter(function (c) { return !c.main && !c.act; });   // act columns (buttons) stay in view and are never copied
+        var restFilled = rest.filter(function (c) { var x = val(c, r); return c.html ? String(cell(c)).replace(/<[^>]*>/g, '').trim() : x != null && String(x).trim() !== ''; });
+        var more = restFilled.length ? '<details class="lzf-more"><summary>Details</summary><dl>' + restFilled.map(function (c) { return '<dt>' + esc(c.label) + '</dt><dd>' + cell(c) + '</dd>'; }).join('') + '</dl></details>' : '';
         return '<tr class="' + (opt.rowClass ? esc(opt.rowClass(r)) : '') + '" data-q="' + esc(hay) + '"' + keys + '>' + cols.map(function (c, i) {
-          return '<td data-label="' + esc(c.label) + '"' + (i === 0 ? ' class="lzf-c1"' : c.main ? ' class="lzf-cm"' : ' class="lzf-cx"') + '>' + cell(c) + (i === 0 ? more : '') + '</td>';
+          return '<td data-label="' + esc(c.label) + '"' + (i === 0 ? ' class="lzf-c1"' : c.act ? ' class="lzf-cact"' : c.main ? ' class="lzf-cm"' : ' class="lzf-cx"') + '>' + cell(c) + (i === 0 ? more : '') + '</td>';
         }).join('') + '</tr>';
       }).join('') + '</tbody></table><p class="muted lzf-none" hidden>No rows match.</p></div>';
   };

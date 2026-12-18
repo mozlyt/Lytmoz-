@@ -9,7 +9,7 @@ SHOTS=os.path.join(ROOT,'..','..','docs','evidence','app13'); os.makedirs(SHOTS,
 R=[]
 def ok(n,c,i=''): R.append((n,bool(c),i))
 GO="(k)=>{var b=document.createElement('button');b.dataset.go=k;b.hidden=true;document.body.appendChild(b);b.click();b.remove();}"
-TXT="()=>(document.getElementById('ap-root')||{}).innerText||''"
+TXT="()=>{var r=document.getElementById('ap-root');if(!r)return '';return r.innerText+' '+[].map.call(r.querySelectorAll('.lzf-more dl'),function(d){return d.textContent}).join(' ')}"
 TOMORROW=(datetime.date.today()+datetime.timedelta(days=1)).isoformat()
 async def page(b,vp,dsf,pre=""):
   ctx=await b.new_context(viewport=vp,device_scale_factor=dsf); pg=await ctx.new_page(); errs=[]

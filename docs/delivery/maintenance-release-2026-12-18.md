@@ -16,3 +16,7 @@ Owner approved the plan (18 Dec 2026): fault reports, assignment, regular servic
 - `tests/db/maintenance_test.sql` 58/58; every other DB suite (33) unchanged on the new copy.
 - `tests/ui/maintenance_ui.py` 44/44 (owner phone + desktop, manager, technician with no grant, reporting staff); one-row 92/92; menu 98/98; all 13 browser suites pass; contract 272/272.
 - Evidence: `docs/evidence/maintenance/`.
+
+## Live release (18 Dec 2026)
+- `20261218132506_app31_maintenance` applied with owner approval. Before `89f9c06f`; after `ac255f48` = tested copy (656 functions, 185 triggers, rls_off 0, nothing new open to anon). Meetings (`mt_context`) unchanged on live.
+- Live read-only check as the owner: Maintenance opens (view + manage; 2 staff to assign; no Fixed Assets items yet, so faults are described), Meetings still opens, Needs you works.

@@ -382,5 +382,11 @@
     if (b.dataset.smRetry !== undefined) { open(S.panel); return; }
     var f = ACT[b.dataset.smAct]; if (f) { e.preventDefault(); f(b); }
   });
-  window.LZStockMoney = { open: open };
+  // Lets another app (Barcode) open a Stock or POS dialog for one product, after this panel has loaded its data.
+  function act(panel, name, productId) {
+    if (!APPS[panel] || !ACT[name]) return Promise.resolve(false);
+    S.panel = panel; var b = document.createElement('button'); if (productId != null) b.dataset.product = String(productId);
+    return (S.data ? Promise.resolve() : load().then(paint)).then(function () { if (S.error) throw new Error(S.error); return ACT[name](b); });
+  }
+  window.LZStockMoney = { open: open, act: act };
 })();

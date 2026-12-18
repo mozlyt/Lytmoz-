@@ -11,7 +11,7 @@ from lz_auto import native
 ORDER=['owner-stub.js','gs-stub.js']
 BASE="\n".join(open('tests/ui/'+f).read() for f in ORDER)+"\n"+"\n".join(open(f).read() for f in sorted(glob.glob('tests/ui/*-stub.js')) if _os.path.basename(f) not in ORDER and _os.path.basename(f) not in ('client-stub.js',))
 PANELS=re.findall(r'<section data-panel="([a-z0-9-]+)"', open('admin.html').read())
-EXPECT={'recruitment':'+ Candidate','appraisals':'+ Review cycle','payroll':'+ New pay run','fleet':'+ Vehicle','meetings':'+ New meeting','workflow':'+ New rule','monitor':'Run checks now','inventory':'+ Stock in','pos':'+ Record a sale','expenses':'+ Record an expense'}
+EXPECT={'purchase':'+ Order','barcode':'Scan with camera','recruitment':'+ Candidate','appraisals':'+ Review cycle','payroll':'+ New pay run','fleet':'+ Vehicle','meetings':'+ New meeting','workflow':'+ New rule','monitor':'Run checks now','inventory':'+ Stock in','pos':'+ Record a sale','expenses':'+ Record an expense'}
 R=[]
 def ok(n,c,i=''): R.append((n,bool(c),i))
 GO="(k)=>{var b=document.createElement('button');b.dataset.go=k;b.hidden=true;document.body.appendChild(b);b.click();b.remove();}"

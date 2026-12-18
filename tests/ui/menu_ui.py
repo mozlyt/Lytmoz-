@@ -24,10 +24,10 @@ async def main():
          str(await ev("document.querySelectorAll('#side-nav .dm-a').length")))
       live=await ev("[...document.querySelectorAll('#side-nav .dm-a:not(.planned)')].filter(b=>!b.closest('#dm-more')).length")
       planned=await ev("document.querySelectorAll('#side-nav .dm-a.planned').length")
-      ok(who+"working apps open; the rest say Planned", live+planned==79 and planned>=25, f"{live} working, {planned} planned")
-      for n,dept in ((74,'isc'),(76,'isc'),(77,'isc')):
+      ok(who+"working apps open; the rest say Planned", live+planned==79 and planned>=20, f"{live} working, {planned} planned")
+      for n,dept in ((76,'isc'),):
         ok(who+f"app {n} is under its department", await ev(f"!!document.querySelector('#dm-{dept} [data-dm-planned=\"{n}\"]')"))
-      for key,dept in (('employees','ghr'),('attendance','ghr'),('learning','ghr'),('notifications','ck'),('servicecontracts','ps'),('fixedassets','fle'),('budget','fle'),('leads','smw'),('emailmarketing','smw'),('socialmedia','smw'),('marketingautomation','smw'),('events','smw'),('surveys','smw'),('loyalty','smw'),('plm','sco'),('repairsreturns','sco'),('shippingdelivery','sco'),('inventory','sco'),('pos','smw'),('expenses','fle'),('money','fle'),('partners','smw'),('dataio','isc'),('meetings','ck'),('workflow','isc')):
+      for key,dept in (('employees','ghr'),('attendance','ghr'),('learning','ghr'),('notifications','ck'),('servicecontracts','ps'),('fixedassets','fle'),('budget','fle'),('leads','smw'),('emailmarketing','smw'),('socialmedia','smw'),('marketingautomation','smw'),('events','smw'),('surveys','smw'),('loyalty','smw'),('plm','sco'),('repairsreturns','sco'),('shippingdelivery','sco'),('inventory','sco'),('pos','smw'),('expenses','fle'),('money','fle'),('partners','smw'),('dataio','isc'),('meetings','ck'),('workflow','isc'),('security','isc'),('audit','isc'),('monitor','isc')):
         ok(who+f"released app {key} is live under its department", await ev(f"!!document.querySelector('#dm-{dept} .dm-a[data-go=\"{key}\"]:not(.planned)')"))
       ok(who+"existing apps still open their screens", await ev("!!document.querySelector('#dm-ps .dm-a[data-go=\"hd\"]') && !!document.querySelector('#dm-ghr .dm-a[data-go=\"timeoff\"]') && !!document.querySelector('#dm-smw .dm-a[data-go=\"wb\"]')"))
       await ev("(()=>{var m=document.getElementById('menu-btn')||document.querySelector('[data-side-open],.menu-btn'); if(m && getComputedStyle(m).display!='none') m.click();})()"); await pg.wait_for_timeout(300)
@@ -43,9 +43,9 @@ async def main():
       tiles=await ev("document.querySelectorAll('.hl-app:not(.hl-sec)').length")
       ok(who+"HQ Home also shows the 5 governance section apps in Governance & HR", await ev("[...document.querySelectorAll('.hl-app.hl-sec')].map(b=>b.dataset.go).join(',')")=='co:gs-directors,co:gs-management,co:gs-administration,co:gs-supervision,co:gs-workforce')
       ok(who+"HQ Home shows all 79 app tiles", tiles==79 and "All 79 apps" in await ev("document.querySelector('.hl-key').innerText"), str(tiles))
-      await ev("document.querySelector('.hl-app[data-hl-planned=\"74\"]').scrollIntoView({block:'center'}); document.querySelector('.hl-app[data-hl-planned=\"74\"]').click()"); await pg.wait_for_timeout(300)
-      hn=await ev("document.querySelector('.hl-app[data-hl-planned=\"74\"]').closest('.hl-dept').querySelector('.hl-note').innerText")
-      ok(who+"HQ Home explains a Planned tile", 'Security & Access Control' in hn and 'Governance tab' in hn, hn)
+      await ev("document.querySelector('.hl-app[data-hl-planned=\"76\"]').scrollIntoView({block:'center'}); document.querySelector('.hl-app[data-hl-planned=\"76\"]').click()"); await pg.wait_for_timeout(300)
+      hn=await ev("document.querySelector('.hl-app[data-hl-planned=\"76\"]').closest('.hl-dept').querySelector('.hl-note').innerText")
+      ok(who+"HQ Home explains a Planned tile", 'Backup & Recovery' in hn and 'not built yet' in hn, hn)
       await pg.screenshot(path=f"{SHOTS}/menu-owner-{name}-home.png")
       ok(who+"no page errors", not errs, "; ".join(errs[:3]))
       await ctx.close()

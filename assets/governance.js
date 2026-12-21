@@ -149,8 +149,8 @@
       '.gov-node{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;min-height:44px}' +
       '.gov-node .gov-name{flex:1 1 180px;min-width:0}.gov-node .gov-name strong{display:block;overflow-wrap:anywhere}.gov-node .gov-name small{display:block}' +
       '.gov-tree summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 0;color:var(--text);font-size:15px}' +
-      '.gov-tree summary::-webkit-details-marker{display:none}.gov-tree summary:before{content:"\25B8";color:var(--copper,#c8814f);width:12px}' +
-      '.gov-tree details[open]>summary:before{content:"\25BE"}.gov-tree summary small{color:var(--muted,#9a8f84);font-weight:400}' +
+      '.gov-tree summary::-webkit-details-marker{display:none}.gov-tree summary:before{content:"\u25B8";color:var(--copper,#c8814f);width:12px}' +
+      '.gov-tree details[open]>summary:before{content:"\u25BE"}.gov-tree summary small{color:var(--muted,#9a8f84);font-weight:400}' +
       '.gov-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:2px 12px;border:0;padding:0;margin:0}' +
       '.gov-checks legend{font-weight:600;font-size:14px;padding:6px 0}.gov-checks label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14.5px;margin:0}' +
       '.gov-checks input{width:20px;height:20px;flex:none;margin:0}';

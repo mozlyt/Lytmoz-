@@ -14,7 +14,7 @@ test("Governance screen gains an Organization tab, not a second admin home", asy
   assert.match(js, /\['org', 'Organization'\]/);
   assert.equal((js.match(/LZOwner\.addPage\(/g) || []).length, 1);
   const html = await read("../admin.html");
-  assert.match(html, /assets\/governance\.js\?v=4/);
+  assert.match(html, /assets\/governance\.js\?v=5/);
 });
 
 test("App units and department placement change only through the checked database functions", async () => {
@@ -42,4 +42,10 @@ test("Only the Application capability changes an app's units, with a reason, and
   assert.match(fn, /perform public\.gov_log\('app\.units', 'allowed'/);
   assert.match(sql, /revoke execute on function public\.gov_app_open_for\(uuid, smallint\) from public, anon, authenticated;/);
   assert.match(sql, /revoke all on public\.gov_application_units from anon, authenticated;\s+grant select on public\.gov_application_units to authenticated;/);
+});
+
+test("Tree arrows are real characters, not octal escapes that print stray text", async () => {
+  const js = await read("../assets/governance.js");
+  assert.doesNotMatch(js, /content:"\\[0-9]/);
+  assert.match(js, /content:"\\u25B8"/);
 });

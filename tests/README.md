@@ -128,3 +128,8 @@ Browser checks (stubbed data, no network): serve the repo on port 8765, then `py
 - Database: `psql -d <private copy> -f tests/db/app22_website_builder_test.sql` (97 checks: creating, planning, prototypes and checks, approval and publishing, connecting existing sites, the existing Websites & apps list, access, history).
 - Connection checker logic: `node --experimental-strip-types tests/edge/platform_scan_test.mjs` (39 checks with simulated websites; no internet).
 - Browser: serve the repo on :8765, then `python3 tests/ui/websites_ui.py` (69 checks, phone and desktop, owner, staff, viewer, the public site page).
+## Organization tree and apps per unit (HQ architecture plan steps 2 and 3)
+
+- `tests/governance-units.test.mjs` (in `npm test`): the Governance screen gains an Organization tab instead of a second admin home; app units and department placement change only through `gov_set_app_units` and `gs_classify`; the migration is additive, keeps today's answers while no app has units, and logs every attempt.
+- `tests/db/apps_per_unit_test.sql`: 20 checks (team, department, parent department, section, owner, refusals, reason, security log). It ends by raising its report as an error, so every row it writes is rolled back. Read the PASS/FAIL lines in the error text.
+- Browser checks: the Governance stub now includes sections, departments, teams and app units; `python3 tests/ui/governance_ui.py` also covers Organization and Who can use it. Screenshots land in `docs/evidence/governance/`.

@@ -169,9 +169,10 @@ test('records MP4 with sound first, so WhatsApp and Instagram take it', () => {
 });
 
 test('the video tools are switched on in the Creative House menu, and the paid ones stay off', () => {
-  for (const k of ['video', 'captions', 'slides', 'vo', 'music', 'resize', 'drama', 'board', 'aivoice', 'aiscript']) {
+  for (const k of ['video', 'captions', 'slides', 'vo', 'music', 'resize', 'drama', 'board', 'aiscript']) {
     assert.match(app, new RegExp("\\['" + k + "', '[^']+', '[^']+', 'new:(video|drama|whiteboard)"), k + ' opens a tool');
   }
+  assert.match(app, /\['aivoice', '[^']+', '[^']+', 'view:ai:voice'\]/, 'AI voice opens AI Create on its voice tab (round 4)');
   for (const k of ['aivideo', 'avatar', 'aimusic', 'upscale']) assert.match(app, new RegExp("\\['" + k + "', '[^']+', '[^']+', 'paid'\\]"), k + ' stays a paid tool, off');
   assert.match(app, /LZCreativeVideo\.open\(p, helpers\(\)/); assert.match(app, /LZCreativeScenes\.open\(p, helpers\(\)/);
   assert.match(app, /function closeEditors\(\)/);

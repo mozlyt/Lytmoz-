@@ -227,7 +227,15 @@ Rules:
     if (!p || !p.html) return json(req, { error: "Choose a finished prototype to revise" }, 400);
     parent = p;
   }
-  const provider = String(body.provider || parent?.provider || settings.default_provider);
+  // A screen that names an AI (AI Studio) gets that AI. Otherwise (Website Builder, revisions) use the earlier
+  // prototype's AI or the Default AI, and if that one is not connected, fall back to one that is, like the chat does.
+  const readyAI: string[] = access.ai_ready || [];
+  let provider = String(body.provider || "");
+  if (!provider) {
+    const wanted = String(parent?.provider || settings.default_provider);
+    provider = readyAI.includes(wanted) || !readyAI.length ? wanted
+      : readyAI.includes(settings.default_provider) ? settings.default_provider : readyAI[0];
+  }
   if (!AI_PROVIDERS.includes(provider)) return json(req, { error: "Choose Gemini, Claude or OpenAI" }, 400);
   const model = modelFor(settings, provider);
   const title = String(body.title || parent?.title || "").trim().slice(0, 160);

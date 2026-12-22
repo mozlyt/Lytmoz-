@@ -133,3 +133,19 @@ Browser checks (stubbed data, no network): serve the repo on port 8765, then `py
 - `tests/governance-units.test.mjs` (in `npm test`): the Governance screen gains an Organization tab instead of a second admin home; app units and department placement change only through `gov_set_app_units` and `gs_classify`; the migration is additive, keeps today's answers while no app has units, and logs every attempt.
 - `tests/db/apps_per_unit_test.sql`: 20 checks (team, department, parent department, section, owner, refusals, reason, security log). It ends by raising its report as an error, so every row it writes is rolled back. Read the PASS/FAIL lines in the error text.
 - Browser checks: the Governance stub now includes sections, departments, teams and app units; `python3 tests/ui/governance_ui.py` also covers Organization and Who can use it. Screenshots land in `docs/evidence/governance/`.
+
+## HQ plan, rest of the plan: security routine, All staff, businesses, four-section menu
+
+Migration `supabase/migrations/20261222001516_gov_admin_code_access_review.sql` (additive; applied to the Lytmoz project only):
+
+- **2-step sign-in for administrators** (`gov_policy.require_admin_code`, starts **off**). When the owner switches it on, a delegated administrator's capabilities count only in a session confirmed with their authenticator code (`gov_admin_code_ok`, used inside `gov_has_capability` and `gov_can_administer`). Everyday permissions are untouched and the owner is never affected. Only the owner, in a code session, switches it (`gov_set_admin_code_rule`, reason required, logged). Staff set up their code from a card above My Workspace (`assets/admin-code.js`, which reads `gov_my_admin_code`); the existing sign-in code step asks anyone with a code for it.
+- **Monthly access review** (`gov_access_reviews`, `gov_access_review_items`, `gov_review_start/decide/finish`): lists every live administrator role and sensitive permission; Remove goes through `gov_revoke_admin` / `gov_end_grant` with a reason. One review open at a time. The Security overview shows it as due when none was finished in the last 30 days.
+- **Security trail check** (`gov_trail_check`): confirms the security log refuses changes, and that every admin role given or removed, app switch, "Who can use it" change, department placement, 2-step rule change and finished review has its line in the log.
+
+Screens (`assets/governance.js?v=6`): Governance is grouped into four sections, Users (Administrators, Sessions & devices), Organization, Apps (Applications) and Security (Overview, Access review, Security log). Organization adds the **Businesses** level (Lytmoz and each connected business such as MOZLYT, from `bz_overview`; MOZLYT's own database is never read) and the **All staff** group (worked out from active staff; shows where it is used: Organization Room, Documents folders shared with All staff, apps not limited by Who can use it).
+
+Checks:
+
+- `tests/security-routine.test.mjs` (in `npm test`): the rule ships off and spares the owner; only the owner in a code session switches it, with a reason, logged; review removals use the existing doors; the migration is additive; the screens call only the checked functions; the business level reads HQ's record only; the staff card grants nothing.
+- `tests/db/security_routine_test.sql`: 24 checks on a database with the migration applied; rolls itself back.
+- Browser checks: the Governance stub now includes the 2-step status, trail check, reviews, staff, folders and a connected business; `python3 tests/ui/governance_ui.py` also covers the four sections, the 2-step switch, the access review and the Organization additions.

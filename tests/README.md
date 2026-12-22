@@ -190,3 +190,12 @@ Checks:
   read and use a Gemini key, Gemini counting as a connected AI, the Gemini settings, and that Claude, OpenAI and the
   other services still work.
 - The `ai-build` server function must be deployed again after this change, so that it can call Gemini.
+
+## Apps 41 WhatsApp and 52 Studio
+
+- `npm test` runs `tests/whatsapp-studio-contract.test.mjs`: WhatsApp numbers and wa.me links (no paid WhatsApp
+  service), the closed and guarded conversation log, and that Studio only ever asks a business for `summary` and `list`
+  and never reaches a business database directly.
+- `tests/db/whatsapp_studio_test.sql` runs after migration `20261222080000` and rolls everything back: logging and
+  voiding WhatsApp conversations, who may use WhatsApp and Studio, the app switches in Governance, HQ's figures and the
+  connected businesses in Studio, and that the log cannot be rewritten.

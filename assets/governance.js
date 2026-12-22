@@ -85,7 +85,8 @@
   function loadOrgExtras() {
     return Promise.all([
       soft(sb.from('staff').select('profile_id, status').eq('status', 'active').then(check)),
-      soft(sb.from('hq_dc_folders').select('id, name, access, active').eq('active', true).then(check)),
+      // Folders come from the Documents app's own call: staff cannot read the folders table directly.
+      soft(rpc('dc_context').then(function (c) { return c && Array.isArray(c.folders) ? c.folders.filter(function (x) { return x.active; }) : null; })),
       soft(rpc('bz_overview'))
     ]).then(function (r) { G.allStaff = Array.isArray(r[0]) ? r[0] : null; G.folders = Array.isArray(r[1]) ? r[1] : null; G.biz = r[2]; });
   }

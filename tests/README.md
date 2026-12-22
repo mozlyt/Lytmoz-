@@ -163,3 +163,12 @@ Checks:
 
 - `tests/push-alerts.test.mjs` (in `npm test`): additive migrations with secrets in the Vault; a bell alert never fails because of a push; only daily checks alert, once per run; `push-send` accepts only the database's secret; the switch uses only the checked functions; the service worker shows a push and opens only HQ's own screens.
 - `tests/db/push_alerts_test.sql`: 14 checks on a database with both migrations applied; rolls itself back (pg_net sends only after a commit, so no push leaves).
+
+## Apps 38 Equity, 39 ESG, 24 Blog, 25 Forum and 76 Backup & Recovery
+
+- `npm test` runs `tests/equity-esg-contract.test.mjs`, `tests/blog-forum-contract.test.mjs` and `tests/backup-recovery-contract.test.mjs`
+  (catalogue entries, permission checks in every function, row-level security, append-only histories, and the screens'
+  own calculations: cap table percentages, ESG goal progress, blog web address parts and backup file names).
+- Database checks, each in one rolled-back transaction, run as the database admin after the matching migration:
+  `tests/db/equity_esg_test.sql`, `tests/db/blog_forum_test.sql`, `tests/db/backup_recovery_test.sql`. They act as the
+  owner, a staff member and a client, and check every refusal as well as every allowed step.

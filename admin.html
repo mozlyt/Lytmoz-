@@ -30,6 +30,7 @@
 <button class="btn" type="submit">Log in</button>
 <button data-install class="btn ghost small" type="button" hidden style="align-self:flex-start"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4.5v11M7.5 11 12 15.5 16.5 11M4.5 19.5h15"/></svg>Install the app</button>
 <button id="forgot" class="btn ghost small" type="button" style="align-self:flex-start">Forgot password?</button>
+<button id="have-code" class="btn ghost small" type="button" style="align-self:flex-start">I have a reset code</button>
 <button id="setup-toggle" class="btn ghost small" type="button" style="align-self:flex-start">First time? Set up HQ</button>
 </form>
 <form id="mfa-form" class="card stack" hidden>
@@ -41,6 +42,16 @@
 <p id="mfa-msg" class="msg" role="status"></p>
 <button class="btn" type="submit">Continue</button>
 <button id="mfa-out" class="btn ghost small" type="button" style="align-self:flex-start">Use another account</button>
+</form>
+<form id="code-form" class="card stack" hidden>
+<a class="brand" href="/"><img src="assets/favicon.svg" width="36" height="36" alt=""><span>Lytmoz</span><span class="tag">HQ</span></a>
+<h1 class="serif" style="font-size:34px">Enter your reset code.</h1>
+<p class="muted" style="margin:0;font-size:14px;line-height:1.6">Open the email from Lytmoz HQ, type the code here, then choose a new password.</p>
+<label>Email<input type="email" name="email" autocomplete="username" required></label>
+<label>Reset code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,12}" minlength="6" maxlength="12" required></label>
+<p id="code-msg" class="msg" role="status"></p>
+<button class="btn" type="submit">Continue</button>
+<button id="code-back" class="btn ghost small" type="button" style="align-self:flex-start">Back to log in</button>
 </form>
 <form id="newpw-form" class="card stack" hidden>
 <a class="brand" href="/"><img src="assets/favicon.svg" width="36" height="36" alt=""><span>Lytmoz</span><span class="tag">HQ</span></a>
@@ -4006,16 +4017,36 @@
     });
   }
 
-  // Forgotten password: email a reset link, then choose a new password here
+  // Forgotten password: email a reset code (and link), then choose a new password here
+  function showCode(email, note) {
+    var f = $('code-form');
+    $('login-form').hidden = true; if ($('setup-form')) $('setup-form').hidden = true; f.hidden = false;
+    if (email) f.email.value = email;
+    LZ.setMsg($('code-msg'), note || '', note ? 'ok' : '');
+    (email ? f.code : f.email).focus();
+  }
+  function hideCode() { $('code-form').hidden = true; $('login-form').hidden = false; LZ.setMsg($('code-msg'), ''); }
   $('forgot').addEventListener('click', function () {
     var email = $('login-form').email.value.trim();
     if (!email) return LZ.setMsg($('login-msg'), 'Type your email above, then tap “Forgot password?” again.', 'err');
     sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }).then(check)
-      .then(function () { LZ.setMsg($('login-msg'), 'If that email has an HQ account, a reset link is on its way. Check your inbox and spam.', 'ok'); })
+      .then(function () { showCode(email, 'If that email has an HQ account, a code is on its way. Check your inbox and spam.'); })
       .catch(function (err) { LZ.setMsg($('login-msg'), err.message, 'err'); });
   });
+  $('have-code').addEventListener('click', function () { showCode($('login-form').email.value.trim()); });
+  $('code-back').addEventListener('click', hideCode);
+  $('code-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target, b = f.querySelector('button[type="submit"]'), email = f.email.value.trim(), token = f.code.value.replace(/\D/g, '');
+    if (token.length < 6) return LZ.setMsg($('code-msg'), 'Type the whole code from the email.', 'err');
+    b.disabled = true;
+    sb.auth.verifyOtp({ email: email, token: token, type: 'recovery' }).then(check)
+      .then(function () { f.reset(); LZ.setMsg($('code-msg'), ''); showNewPw(); })
+      .catch(function (err) { LZ.setMsg($('code-msg'), /expired|invalid/i.test(err.message || '') ? 'That code didn’t work. It may be mistyped, used already or expired. Tap “Back to log in”, then “Forgot password?” for a new one.' : err.message, 'err'); })
+      .finally(function () { b.disabled = false; });
+  });
   var recovering = /type=recovery/.test(location.hash);
-  function showNewPw() { recovering = true; $('app').hidden = true; $('login').hidden = false; $('login-form').hidden = true; if ($('setup-form')) $('setup-form').hidden = true; $('newpw-form').hidden = false; }
+  function showNewPw() { recovering = true; $('app').hidden = true; $('login').hidden = false; $('login-form').hidden = true; if ($('setup-form')) $('setup-form').hidden = true; $('code-form').hidden = true; $('newpw-form').hidden = false; }
   sb.auth.onAuthStateChange(function (ev) { if (ev === 'PASSWORD_RECOVERY') showNewPw(); });
   if (recovering) showNewPw();
   $('newpw-form').addEventListener('submit', function (e) {

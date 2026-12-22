@@ -51,6 +51,15 @@
 <button class="btn" type="submit">Log in</button>
 <button data-install class="btn ghost small" type="button" hidden style="align-self:flex-start"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4.5v11M7.5 11 12 15.5 16.5 11M4.5 19.5h15"/></svg>Install the app</button>
 <button id="forgot" class="btn ghost small" type="button" style="align-self:flex-start">Forgot password?</button>
+<button id="have-code" class="btn ghost small" type="button" style="align-self:flex-start">I have a reset code</button>
+</form>
+<form id="code-form" class="stack" data-pane="code" hidden>
+<p class="muted" style="margin:0;font-size:14px;line-height:1.6">Open the email from Lytmoz, type the code here, then choose a new password.</p>
+<label>Email<input type="email" name="email" autocomplete="username" required></label>
+<label>Reset code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,12}" minlength="6" maxlength="12" required></label>
+<p id="code-msg" class="msg" role="status"></p>
+<button class="btn" type="submit">Continue</button>
+<button id="code-back" class="btn ghost small" type="button" style="align-self:flex-start">Back to log in</button>
 </form>
 <p class="muted" style="margin:0;font-size:12px;line-height:1.5">By creating an account you agree that we may contact you about your enquiry. We never share your details.</p>
 </div>
@@ -349,7 +358,7 @@
   function setAuth(which) {
     document.querySelectorAll('[data-auth]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.auth === which ? 'true' : 'false'); });
     document.querySelectorAll('[data-pane]').forEach(function (f) { f.hidden = f.dataset.pane !== which; });
-    $('auth-title').textContent = which === 'login' ? 'Welcome back.' : 'Your Lytmoz account.';
+    $('auth-title').textContent = which === 'login' ? 'Welcome back.' : which === 'code' ? 'Enter your reset code.' : 'Your Lytmoz account.';
   }
   document.querySelectorAll('[data-auth]').forEach(function (b) { b.addEventListener('click', function () { setAuth(b.dataset.auth); }); });
   var authMode = /[?&]mode=(login|signup)\b/.exec(location.search); if (authMode) setAuth(authMode[1]);
@@ -1165,8 +1174,27 @@
     var email = $('login-form').email.value.trim();
     if (!email) return LZ.setMsg($('login-msg'), 'Type your email above, then tap “Forgot password?” again.', 'err');
     sb.auth.resetPasswordForEmail(email, { redirectTo: HOME + '#reset' }).then(check)
-      .then(function () { LZ.setMsg($('login-msg'), 'If that email has an account, a reset link is on its way.', 'ok'); })
+      .then(function () { showCode(email, 'If that email has an account, a code is on its way. Check your inbox and spam.'); })
       .catch(function (err) { LZ.setMsg($('login-msg'), err.message, 'err'); });
+  });
+  // Reset code from the email: verify it here, then the new-password dialog opens
+  function showCode(email, note) {
+    var f = $('code-form'); setAuth('code');
+    if (email) f.email.value = email;
+    LZ.setMsg($('code-msg'), note || '', note ? 'ok' : '');
+    (email ? f.code : f.email).focus();
+  }
+  $('have-code').addEventListener('click', function () { showCode($('login-form').email.value.trim()); });
+  $('code-back').addEventListener('click', function () { LZ.setMsg($('code-msg'), ''); setAuth('login'); });
+  $('code-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target, b = f.querySelector('button[type="submit"]'), email = f.email.value.trim(), token = f.code.value.replace(/\D/g, '');
+    if (token.length < 6) return LZ.setMsg($('code-msg'), 'Type the whole code from the email.', 'err');
+    b.disabled = true;
+    sb.auth.verifyOtp({ email: email, token: token, type: 'recovery' }).then(check)
+      .then(function () { f.reset(); LZ.setMsg($('code-msg'), ''); setAuth('login'); return enter(); })
+      .catch(function (err) { LZ.setMsg($('code-msg'), /expired|invalid/i.test(err.message || '') ? 'That code didn’t work. It may be mistyped, used already or expired. Tap “Back to log in”, then “Forgot password?” for a new one.' : err.message, 'err'); })
+      .finally(function () { b.disabled = false; });
   });
 
   $('msg-form').addEventListener('submit', function (e) {

@@ -170,7 +170,7 @@
 <section data-panel="ts" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Timesheets</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Hours worked on tasks and projects, approved each week.</p></div></div><div id="ts-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="pl" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-gantt"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Planning</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Who does what on which day, against the time they have.</p></div></div><div id="pl-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="cal" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Calendar</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Your shared Lytmoz schedule. Private events remain visible only to their creator.</p></div></div><div id="cal-root" class="stack" style="gap:14px"></div></section>
-<section data-panel="recruitment" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-user-plus"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Recruitment</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Jobs, candidates, interviews and offers, ending in the normal staff invitation.</p></div></div><div id="rc-root" class="stack" style="gap:14px"></div></section>
+<section data-panel="recruitment" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-user-plus"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Recruitment</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Jobs, candidates, interviews and offers, the staff invitation, and each new hire's onboarding checklist.</p></div></div><div id="rc-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="datacleaning" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-broom"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Data Cleaning</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Likely duplicates and gaps in the records, to merge, fix or set aside.</p></div></div><div id="dq-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="datastorage" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-db"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Data &amp; storage</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">How much of the free plan HQ uses. Read-only.</p></div></div><div id="ds-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="documents" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Documents</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Company files in folders, with versions and who opened what.</p></div></div><div id="dc-root" class="stack" style="gap:14px"></div></section>
@@ -456,7 +456,7 @@
 <script src="assets/monitor-app.js?v=1"></script>
 <script src="assets/payroll-app.js?v=1"></script>
 <script src="assets/fleet-app.js?v=1"></script>
-<script src="assets/recruitment-app.js?v=1"></script>
+<script src="assets/recruitment-app.js?v=2"></script>
 <script src="assets/appraisals-app.js?v=1"></script>
 <script src="assets/purchase-app.js?v=3"></script>
 <script src="assets/barcode-app.js?v=1"></script>
@@ -1635,6 +1635,10 @@
     }, function () {});
     if (!coOwner() && LZ.sb && !(hasPerm('recruitment.view') || hasPerm('recruitment.manage'))) LZ.sb.rpc('rc_context').then(function (r) { // an interviewer gets "My interviews"
       if (r && r.data && (r.data.candidates || []).length && anchor.parentNode && !anchor.parentNode.querySelector('.ws-b[data-go="recruitment"]')) anchor.insertAdjacentHTML('afterend', '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="recruitment">' + IC('user-plus') + '<span>My interviews</span></button>');
+    }, function () {});
+    if (!coOwner() && LZ.sb && !hasPerm('recruitment.manage')) LZ.sb.rpc('rc_onboard_context').then(function (r) { // a new hire gets "My first days"
+      if (r && r.data && (r.data.onboarding || []).some(function (o) { return o.mine && o.status === 'open'; }) && anchor.parentNode && !anchor.parentNode.querySelector('.ws-b[data-go="recruitment:onboarding"]'))
+        anchor.insertAdjacentHTML('afterend', '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="recruitment:onboarding">' + IC('user-plus') + '<span>My first days</span></button>');
     }, function () {});
     if (!coOwner() && LZ.sb && !(hasPerm('fleet.view') || hasPerm('fleet.manage'))) LZ.sb.rpc('fl_mine').then(function (r) { // a driver gets "My vehicle"
       if (r && r.data > 0 && anchor.parentNode && !anchor.parentNode.querySelector('.ws-b[data-go="fleet"]')) anchor.insertAdjacentHTML('afterend', '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="fleet">' + IC('truck') + '<span>My vehicle</span></button>');

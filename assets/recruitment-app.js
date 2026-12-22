@@ -1,11 +1,14 @@
 // App 5 — Recruitment: jobs (often for an empty position) and candidates moving through applied → screening →
 // interview → offer → hired, or not hired. Interviews get a free video link and a private Calendar entry for each
-// interviewer, who scores the candidate. Hiring sends the normal staff invitation (owner only). Candidates not hired
-// lose their personal details after 12 months. Interviewers see only the candidates they interview.
+// interviewer, who scores the candidate. Hiring sends the normal staff invitation (the owner, or HR holding the
+// recruitment.invite right). Every hire gets an onboarding checklist: three steps tick themselves (invitation sent, joined
+// HQ, contract active) and HR ticks the rest, including the company email with its address. Candidates not hired lose
+// their personal details after 12 months. Interviewers see only the candidates they interview; a new hire sees their own
+// checklist under "My first days".
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('Recruitment', 'user-plus'), F = function () { return LZ.frame; };
-  var S = { data: null, error: null, tab: null };
+  var S = { data: null, ob: null, error: null, tab: null };
   var STAGES = [['applied', 'Applied'], ['screening', 'Screening'], ['interview', 'Interview'], ['offer', 'Offer'], ['hired', 'Hired'], ['rejected', 'Not hired'], ['withdrawn', 'Withdrew']];
   var SL = {}; STAGES.forEach(function (s) { SL[s[0]] = s[1]; });
   var SRC = [['referral', 'Referral'], ['walk_in', 'Walk-in'], ['whatsapp', 'WhatsApp'], ['social', 'Social media'], ['website', 'Website'], ['agency', 'Agency'], ['other', 'Other']];
@@ -13,7 +16,11 @@
   function rpc(fn, args) { return sb.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
   function friendly(e) { var m = e && e.message || 'Something went wrong.'; if (/schema cache|PGRST202|Could not find the function/i.test(m)) return 'Recruitment needs its database update before it can be used.'; return m; }
   function root() { return document.getElementById('rc-root'); }
-  function load() { return rpc('rc_context').then(function (d) { S.data = d; S.error = null; }, function (e) { S.error = friendly(e); }); }
+  function load() {
+    return Promise.all([rpc('rc_context'), rpc('rc_onboard_context').catch(function () { return null; })])
+      .then(function (r) { S.data = r[0]; S.ob = r[1]; S.error = null; }, function (e) { S.error = friendly(e); });
+  }
+  function canInvite() { return !!(S.data && S.data.owner) || !!(S.ob && S.ob.can_invite); }
   function open(sub) { if (sub && /^[a-z]+$/.test(sub)) S.tab = sub; var r = root(); if (r) r.innerHTML = '<p class="muted">Loading hiring…</p>'; load().then(paint); }
   function refresh() { if (LZ.frame && LZ.frame.refreshNeeds) LZ.frame.refreshNeeds(); return load().then(paint); }
   function paint() { var r = root(); if (r) r.innerHTML = render(); }
@@ -31,7 +38,7 @@
       if (c.stage === 'applied') b.push(btn('data-rc-act="stage" data-to="screening" data-id="' + c.id + '"', 'Screening'));
       b.push(btn('data-rc-act="close" data-id="' + c.id + '"', 'Not hired'), btn('data-rc-act="edit" data-id="' + c.id + '"', 'Edit'));
     }
-    if (d.owner && c.stage === 'hired' && !c.invited) b.push(btn('data-rc-act="invite" data-id="' + c.id + '"', 'Send staff invitation', true));
+    if (canInvite() && c.stage === 'hired' && !c.invited) b.push(btn('data-rc-act="invite" data-id="' + c.id + '"', 'Send staff invitation', true));
     return '<div class="row" style="gap:6px;flex-wrap:wrap">' + b.join('') + '</div>';
   }
   function overview() {
@@ -41,7 +48,7 @@
       { label: 'Offers out', value: cs.filter(function (c) { return c.stage === 'offer'; }).length }]);
     var needs = [];
     cs.forEach(function (c) { (c.interviews || []).forEach(function (i) { if (i.mine && !i.scored_by_me && i.status === 'scheduled' && new Date(i.ends_at) < new Date()) needs.push({ title: 'Score the interview: ' + c.name, meta: c.job, since: i.ends_at, actions: btn('data-rc-act="score" data-id="' + i.id + '" data-name="' + esc(c.name) + '"', 'Score', true) }); }); });
-    if (d.owner) cs.filter(function (c) { return c.stage === 'hired' && !c.invited; }).forEach(function (c) { needs.push({ title: 'Send the staff invitation: ' + c.name, meta: 'Hired for ' + c.job, since: c.updated_at, actions: btn('data-rc-act="invite" data-id="' + c.id + '"', 'Send invitation', true) }); });
+    if (canInvite()) cs.filter(function (c) { return c.stage === 'hired' && !c.invited; }).forEach(function (c) { needs.push({ title: 'Send the staff invitation: ' + c.name, meta: 'Hired for ' + c.job, since: c.updated_at, actions: btn('data-rc-act="invite" data-id="' + c.id + '"', 'Send invitation', true) }); });
     var pipe = '<div class="lzf-kpis">' + STAGES.slice(0, 5).map(function (s) { var n = cs.filter(function (c) { return c.stage === s[0]; }).length; return '<div class="lzf-kpi"><span>' + esc(s[1]) + '</span><b>' + n + '</b></div>'; }).join('') + '</div>';
     var feed = (d.events || []).slice(0, 10).map(function (e) { return { when: e.at, ref: e.candidate || 'Jobs', what: e.event.replace(/_/g, ' '), note: e.actor || '' }; });
     return k + fr.needs(needs, 'Nothing waits: no interview to score and no invitation to send.') + fr.section('Pipeline', pipe, { open: true }) + fr.section('Latest hiring activity', fr.feed(feed, 'No activity yet.'), { open: false, count: feed.length });
@@ -62,16 +69,54 @@
       { k: 'openings', label: 'Openings' }, { k: 'counts', label: 'Candidates', text: function (j) { var c = j.counts || {}; return Object.keys(c).map(function (k) { return (SL[k] || k) + ' ' + c[k]; }).join(', ') || 'none'; } },
       { k: 'id', label: '', act: true, html: function (j) { return S.data.can_manage ? btn('data-rc-act="job" data-id="' + j.id + '"', 'Edit') : ''; }, text: function () { return ''; } }], S.data.jobs || [], { empty: 'No jobs yet. Open one with "+ Job".' });
   }
+  var AUTO_INV = { sent: 'Sent', pending: 'Sent, not accepted yet', accepted: 'Accepted', revoked: 'Withdrawn', not_sent: 'Not sent yet', not_needed: 'Already on staff' };
+  function tick(done) { return '<span class="pill ' + (done ? 'green' : 'grey') + '" aria-label="' + (done ? 'Done' : 'Not done') + '">' + (done ? '✓' : '○') + '</span>'; }
+  function obRow(done, label, extra, act) {
+    return '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line,#e6e6e6)">' + tick(done) +
+      '<span style="flex:1 1 180px">' + esc(label) + (extra ? '<span class="lzf-sub">' + esc(extra) + '</span>' : '') + '</span>' + (act || '') + '</div>';
+  }
+  function obCard(o) {
+    var fr = F(), m = S.ob.can_manage && o.status === 'open', inv = o.invite === 'accepted' || o.invite === 'not_needed' || o.invite === 'pending' || o.invite === 'sent';
+    var rows = [];
+    if (o.candidate_id) rows.push(obRow(inv, 'Staff invitation sent', AUTO_INV[o.invite] || o.invite,
+      m && o.invite === 'not_sent' ? (canInvite() && !o.can_invite_reason ? btn('data-rc-act="invite" data-id="' + o.candidate_id + '"', 'Send invitation', true) : '<small class="muted">' + esc(o.can_invite_reason || 'The owner sends it.') + '</small>') : ''));
+    rows.push(obRow(o.joined, 'Joined HQ', o.joined ? 'Their account is active.' : 'Ticks itself when they accept the invitation.'));
+    rows.push(obRow(o.contract === 'active', 'Employment contract active', o.contract === 'draft' ? 'Drafted in Employees & Contracts, not active yet.' : o.contract === 'active' ? 'Active in Employees & Contracts.' : 'Add it in Employees & Contracts once they have joined.',
+      m && o.contract !== 'active' && o.joined ? btn('data-go="employees"', 'Open Employees & Contracts') : ''));
+    (o.items || []).forEach(function (it) {
+      var extra = it.done ? [it.key === 'email' && it.value ? it.value : '', it.by ? 'by ' + it.by : '', it.done_at ? fr.when(it.done_at) : ''].filter(Boolean).join(' · ') : '';
+      rows.push(obRow(it.done, it.label, extra, m ? btn('data-rc-act="obtick" data-id="' + it.id + '" data-key="' + esc(it.key) + '" data-done="' + (it.done ? '1' : '') + '"', it.done ? 'Undo' : (it.key === 'email' ? 'Enter address' : 'Done'), !it.done) : ''));
+    });
+    var head = '<p class="muted" style="margin:0 0 6px">' + esc([o.job_title, o.start_on ? 'Starts ' + fr.when(o.start_on) : 'No start date yet', o.company_email ? 'Company email: ' + o.company_email : ''].filter(Boolean).join(' · ')) + '</p>' +
+      (o.note ? '<p style="margin:0 0 6px;font-size:14px">' + esc(o.note) + '</p>' : '') +
+      (o.status !== 'open' ? '<p class="muted" style="margin:0 0 6px">' + esc((o.status === 'done' ? 'Finished ' : 'Cancelled ') + fr.when(o.closed_at) + (o.close_note ? ' · ' + o.close_note : '')) + '</p>' : '');
+    var acts = m ? '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">' + btn('data-rc-act="obsave" data-id="' + o.id + '"', 'Start date & note') + btn('data-rc-act="obadd" data-id="' + o.id + '"', '+ Step') +
+      btn('data-rc-act="obclose" data-id="' + o.id + '" data-how="done"', 'Finish', !(o.open_steps || []).length) + btn('data-rc-act="obclose" data-id="' + o.id + '" data-how="cancelled"', 'Cancel') + '</div>' : '';
+    var left = (o.open_steps || []).length, label = o.status === 'open' ? (left ? left + ' open' : 'ready to finish') : o.status === 'done' ? 'finished' : 'cancelled';
+    return fr.section(o.name + (o.mine ? ' (you)' : ''), head + rows.join('') + acts, { open: o.status === 'open', count: label });
+  }
+  function onboardingTab() {
+    var fr = F(), ob = S.ob || {}, list = ob.onboarding || [];
+    if (!list.length) return fr.empty(ob.can_manage ? 'No onboarding yet. A checklist starts when you mark a candidate hired, or with "+ Onboard someone on staff".' : 'Nothing here yet.');
+    var open_ = list.filter(function (o) { return o.status === 'open'; }), closed = list.filter(function (o) { return o.status !== 'open'; });
+    return (ob.can_manage ? '<p class="muted" style="margin:0;font-size:13px">Invitation, joining and contract tick themselves. Tick the company email once the mailbox exists, and enter its address.</p>' : '') +
+      open_.map(obCard).join('') + (closed.length ? fr.section('Finished and cancelled', closed.map(obCard).join(''), { open: false, count: closed.length }) : '');
+  }
+  function ob(id) { return ((S.ob || {}).onboarding || []).find(function (o) { return String(o.id) === String(id); }); }
+  function today() { var d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
   function render() {
     if (S.error) return '<p class="msg err">' + esc(S.error) + '</p><button class="btn ghost" data-rc-retry>Try again</button>';
     if (!S.data) return '<p class="muted">Loading…</p>';
     var fr = F(), d = S.data, v = fr.viewFor(d.can_view);
+    var ob = S.ob || {}, mine = (ob.onboarding || []).some(function (o) { return o.mine; });
     var tabs = v === 'overseer' && d.can_view ? [['overview', 'Overview'], ['candidates', 'Candidates'], ['jobs', 'Jobs']] : [['candidates', 'My interviews']];
+    if (ob.can_manage) tabs.push(['onboarding', 'Onboarding']); else if (mine) tabs.push(['onboarding', 'My first days']);
     if (!S.tab || !tabs.some(function (t) { return t[0] === S.tab; })) S.tab = tabs[0][0];
-    var body = S.tab === 'overview' ? overview() : S.tab === 'jobs' ? jobsTab() : candidatesTab();
-    var acts = d.can_manage ? '<div class="row lzf-actions">' + btn('data-rc-act="edit"', '+ Candidate', true) + btn('data-rc-act="job"', '+ Job') + '</div>' : '';
+    var body = S.tab === 'overview' ? overview() : S.tab === 'jobs' ? jobsTab() : S.tab === 'onboarding' ? onboardingTab() : candidatesTab();
+    var acts = d.can_manage ? '<div class="row lzf-actions">' + btn('data-rc-act="edit"', '+ Candidate', true) + btn('data-rc-act="job"', '+ Job') +
+      (ob.can_manage ? btn('data-rc-act="obstart"', '+ Onboard someone on staff') : '') + '</div>' : '';
     return '<div class="lzf">' + fr.tabs(tabs, S.tab, 'data-rc-tab') + acts + body +
-      '<details class="muted" style="font-size:13px"><summary>What this app does and does not do</summary><p>Recruitment tracks jobs and candidates, books interviews into each interviewer\'s Calendar with a free video link, and collects scorecards. When someone is hired, the owner sends the normal staff invitation; Recruitment never creates accounts. Candidates not hired keep their details for 12 months, then the details are removed.</p></details></div>';
+      '<details class="muted" style="font-size:13px"><summary>What this app does and does not do</summary><p>Recruitment tracks jobs and candidates, books interviews into each interviewer\'s Calendar with a free video link, and collects scorecards. When someone is hired, the owner, or HR with the invitation right, sends the normal staff invitation; Recruitment never creates accounts. HR can only invite into positions below their own level that carry no rights HR does not already hold. Each hire gets an onboarding checklist. The company email step only records the address once the mailbox exists; Recruitment never creates mailboxes. Candidates not hired keep their details for 12 months, then the details are removed.</p></details></div>';
   }
   function localDT(d) { var z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 16); }
   var ACT = {
@@ -112,14 +157,36 @@
         { name: 'comment', label: 'Comment', type: 'textarea', maxlength: 2000 }],
         action: 'Send scorecard', run: function (v) { return rpc('rc_score', { interview_: Number(b.dataset.id), skills_: Number(v.skills), experience_: Number(v.exp), attitude_: Number(v.att), communication_: Number(v.com), recommendation_: v.rec, comment_: v.comment }); }, done: 'Scorecard sent.', after: refresh }); },
     stage: function (b) { var to = b.dataset.to, c = cand(b.dataset.id);
-      return UI.ask({ title: (to === 'hired' ? 'Mark ' : 'Move ') + (c ? c.name : '') + (to === 'hired' ? ' hired?' : ' to ' + SL[to] + '?'), points: to === 'hired' ? [S.data.owner ? 'You can then send the staff invitation.' : 'The owner is asked to send the staff invitation.'] : [],
-        fields: [{ name: 'note', label: to === 'offer' ? 'Offer (pay, start date)' : 'Note (optional)', type: 'textarea', maxlength: 500 }],
-        action: to === 'hired' ? 'Mark hired' : 'Move', run: function (v) { return rpc('rc_stage', { cand_: Number(b.dataset.id), stage_: to, note_: v.note || '' }); }, done: 'Updated.', after: refresh }); },
+      return UI.ask({ title: (to === 'hired' ? 'Mark ' : 'Move ') + (c ? c.name : '') + (to === 'hired' ? ' hired?' : ' to ' + SL[to] + '?'),
+        points: to === 'hired' ? [canInvite() ? 'You can then send the staff invitation.' : 'The owner is asked to send the staff invitation.', 'Their onboarding checklist starts now, under Onboarding.'] : [],
+        fields: [{ name: 'note', label: to === 'offer' ? 'Offer (pay, start date)' : 'Note (optional)', type: 'textarea', maxlength: 500 }].concat(to === 'hired' ? [{ name: 'start', label: 'First working day (optional)', type: 'date' }] : []),
+        action: to === 'hired' ? 'Mark hired' : 'Move', run: function (v) { return rpc('rc_stage', { cand_: Number(b.dataset.id), stage_: to, note_: v.note || '' }).then(function (r) {
+          return to === 'hired' && v.start && S.ob ? rpc('rc_onboard_start', { cand_: Number(b.dataset.id), profile_: null, start_on_: v.start }) : r; }); }, done: 'Updated.', after: refresh }); },
     close: function (b) { return UI.ask({ title: 'Close this application?', fields: [{ name: 'how', label: 'Outcome', type: 'select', options: [['rejected', 'Not hired'], ['withdrawn', 'Candidate withdrew']], value: 'rejected' }, { name: 'note', label: 'Why (kept with the record)', type: 'textarea', required: true, min: 3, maxlength: 500 }],
         action: 'Close', run: function (v) { return rpc('rc_stage', { cand_: Number(b.dataset.id), stage_: v.how, note_: v.note }); }, done: 'Application closed. Personal details are removed after 12 months.', after: refresh }); },
     invite: function (b) { var c = cand(b.dataset.id); return UI.confirm({ title: 'Send the staff invitation to ' + (c ? c.name : '') + '?', points: ['The normal Lytmoz invitation for the job\'s position or department.', 'You get a join link to share by WhatsApp or email.'], action: 'Create invitation',
         run: function () { return rpc('rc_invite', { cand_: Number(b.dataset.id) }).then(function (r) { S.link = location.origin + '/join.html?t=' + r.token; }); },
-        done: 'Invitation created.', after: function () { refresh().then(function () { if (S.link) UI.tell({ title: 'Share this join link', body: S.link, points: ['It also appears under People & Roles → Invitations.'] }); S.link = null; }); } }); }
+        done: 'Invitation created.', after: function () { refresh().then(function () { if (S.link) UI.tell({ title: 'Share this join link', body: S.link, points: [S.data.owner ? 'It also appears under People & Roles → Invitations.' : 'Send it to them by WhatsApp or email. The owner has been told.'] }); S.link = null; }); } }); },
+    obstart: function () { var ppl = (S.ob || {}).staff || [];
+      if (!ppl.length) return UI.tell({ title: 'Everyone on staff already has a checklist', body: 'Hired candidates get one automatically.' });
+      return UI.ask({ title: 'Onboard someone already on staff', fields: [{ name: 'who', label: 'Person', type: 'select', options: ppl.map(function (p) { return [p.id, p.name]; }) },
+        { name: 'start', label: 'First working day (optional)', type: 'date', value: today() }],
+        action: 'Start checklist', run: function (v) { return rpc('rc_onboard_start', { cand_: null, profile_: v.who, start_on_: v.start || null }); }, done: 'Checklist started.', after: function () { S.tab = 'onboarding'; return refresh(); } }); },
+    obsave: function (b) { var o = ob(b.dataset.id); if (!o) return;
+      return UI.ask({ title: 'Onboarding: ' + o.name, fields: [{ name: 'start', label: 'First working day', type: 'date', value: o.start_on || '' }, { name: 'note', label: 'Note', type: 'textarea', maxlength: 2000, value: o.note || '' }],
+        action: 'Save', run: function (v) { return rpc('rc_onboard_save', { onb_: o.id, start_on_: v.start || null, note_: v.note || '' }); }, done: 'Saved.', after: refresh }); },
+    obadd: function (b) { return UI.ask({ title: 'Add a step', fields: [{ name: 'label', label: 'Step', required: true, min: 2, maxlength: 160 }],
+        action: 'Add', run: function (v) { return rpc('rc_onboard_item_add', { onb_: Number(b.dataset.id), label_: v.label }); }, done: 'Step added.', after: refresh }); },
+    obtick: function (b) { var id = Number(b.dataset.id), done = !b.dataset.done;
+      if (done && b.dataset.key === 'email') return UI.ask({ title: 'Company email created', body: 'Enter the address only once the mailbox exists. Nothing is created from here.',
+        fields: [{ name: 'addr', label: 'Company email address', type: 'email', required: true, maxlength: 200, placeholder: 'name@lytmoz.com' }],
+        action: 'Save', run: function (v) { return rpc('rc_onboard_tick', { item_: id, done_: true, value_: v.addr }); }, done: 'Company email saved.', after: refresh });
+      if (!done) return UI.confirm({ title: 'Mark this step as not done?', action: 'Undo', run: function () { return rpc('rc_onboard_tick', { item_: id, done_: false, value_: '' }); }, done: 'Step reopened.', after: refresh });
+      return rpc('rc_onboard_tick', { item_: id, done_: true, value_: '' }).then(function () { UI.ok('Step done.'); return refresh(); }, function (e) { UI.fail(e); }); },
+    obclose: function (b) { var o = ob(b.dataset.id); if (!o) return; var fin = b.dataset.how === 'done', left = o.open_steps || [];
+      return UI.ask({ title: (fin ? 'Finish onboarding for ' : 'Cancel onboarding for ') + o.name + '?', points: fin && left.length ? ['Still open: ' + left.join(', ') + '.'] : [],
+        fields: fin && !left.length ? [] : [{ name: 'why', label: fin ? 'Why finish with steps open' : 'Why cancel (for example, they did not start)', type: 'textarea', required: true, min: 3, maxlength: 500 }],
+        action: fin ? 'Finish' : 'Cancel onboarding', run: function (v) { return rpc('rc_onboard_close', { onb_: o.id, how_: b.dataset.how, why_: v.why || '' }); }, done: fin ? 'Onboarding finished.' : 'Onboarding cancelled.', after: refresh }); }
   };
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-rc-tab],[data-rc-act],[data-rc-retry]'); if (!b || !b.closest('[data-panel="recruitment"]')) return;

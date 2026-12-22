@@ -212,3 +212,20 @@ Checks:
   attaching to Social Media posts, the bin, the owner's settings, the App 47 switch, and that the tables stay closed.
 - The new `design-ai` server function must be deployed for AI words and AI backgrounds. AI backgrounds also need a
   Cloudflare Workers AI token and Account ID, saved by the owner in Design Studio → AI settings.
+
+## App 47: Creative House (round 1)
+
+- `npm test` runs `tests/creative-house-contract.test.mjs`: the ready prompt that asks Claude for one Three.js canvas
+  reading `window.LZ_OPTS`; that the preview frame puts its content rules and recorder ahead of pasted code; that those
+  rules block forms, outside pictures and sending data anywhere but the usual open-source code hosts; that pasted code
+  runs only in `<iframe sandbox="allow-scripts">` (no same-origin, pop-ups, forms or top navigation); that the four
+  paid AI tools (AI video, talking avatar, AI music, upscale) are switched off; that the migration only adds; and HQ's
+  wiring under AI Studio.
+- `tests/db/creative_house_test.sql` runs after migration `20261222170000` and rolls everything back: who may open
+  Creative House, video and voice uploads (50 MB for those, 15 MB still for pictures), saving and versions, pasted code
+  limits, files that must be in storage, saving a video and cover, approval (nobody approves their own video), the
+  bin, the App 47 switch, and that the table stays closed.
+- Checked by hand on a 360 px phone screen in Chrome with a real Three.js house: the preview frame has no access to
+  HQ, cookies or storage; one 10-second loop records as a 1080 × 1920 MP4 with the words on the video; saving uploads
+  the video and its cover.
+- The updated `design-ai` server function must be deployed for AI scripts, blogs, campaigns and captions.

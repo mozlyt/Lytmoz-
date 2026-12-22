@@ -1,6 +1,7 @@
 // Creative House (part of App 47 AI Studio): one home for every content tool. Round 1 has the home and its tool
 // groups, the full tools menu, projects, approvals, and the house video maker: an architect's plan goes to Claude,
 // Claude's animation code is pasted here, runs in a locked-down frame and is recorded into a video for clients.
+// Round 2 adds the photo editor (assets/creative-photo.js): crop, light and colour, filters, retouch, cut-out, mockups.
 // Tools that come in later rounds are marked "Coming soon"; tools that would need a paid AI service are marked
 // "Paid AI" and stay off. Files stay in the private hq-design bucket. Nothing here posts, publishes or spends money.
 (function () {
@@ -14,8 +15,8 @@
   // ---------- the tools, grouped as on the home screen ----------
   // [key, name, emoji, where it goes: 'go:<hq tab>' | 'new:<kind>' | 'soon' | 'paid']
   var GROUPS = [
-    ['Photo & design', 'Like Adobe', [['photo', 'Photo editor', '🖼️', 'soon'], ['layers', 'Layers & masks', '🧩', 'soon'], ['cut', 'Cut-out', '✂️', 'go:design'], ['heal', 'Retouch & heal', '🩹', 'soon'],
-      ['post', 'Post & flyer', '🎨', 'go:design'], ['logo', 'Logo maker', '🅻', 'soon'], ['mock', 'Mockups', '📱', 'soon'], ['print', 'Print & cards', '🖨️', 'go:design']]],
+    ['Photo & design', 'Like Adobe', [['photo', 'Photo editor', '🖼️', 'new:photo'], ['layers', 'Layers & text', '🧩', 'go:design'], ['cut', 'Cut-out', '✂️', 'new:photo:cut'], ['heal', 'Retouch & heal', '🩹', 'new:photo:retouch'],
+      ['post', 'Post & flyer', '🎨', 'go:design'], ['logo', 'Logo maker', '🅻', 'soon'], ['mock', 'Mockups', '📱', 'new:photo:mockup'], ['print', 'Print & cards', '🖨️', 'go:design']]],
     ['Video', 'Like CapCut', [['video', 'Video editor', '🎞️', 'soon'], ['captions', 'Auto captions', '💬', 'soon'], ['slides', 'Photo slideshow', '🖼️', 'soon'], ['vo', 'Voice-over', '🔊', 'soon'],
       ['music', 'Music & sound', '🎵', 'soon'], ['resize', 'Resize video', '↔️', 'soon'], ['drama', 'Drama studio', '🎬', 'soon'], ['board', 'Whiteboard', '✏️', 'soon']]],
     ['AI Create', 'Like Higgsfield', [['aipic', 'AI picture', '🖼️', 'go:design'], ['aiedit', 'AI photo edit', '🪄', 'soon'], ['aivoice', 'AI voice', '🗣️', 'soon'], ['aiscript', 'AI script', '📝', 'soon'],
@@ -110,7 +111,7 @@
     var m = /^creative:(\d+)$/.exec(sub || '');
     load().then(function () {
       if (m && !S.error) return openProject(+m[1]);
-      if (S.view === 'editor') S.view = 'home';
+      if (S.view === 'editor' || S.view === 'photo') S.view = 'home';
       paint();
     });
   }
@@ -119,6 +120,7 @@
     stopFrame();
     if (S.error) { r.innerHTML = wrap('<p class="ch-muted">' + esc(S.error) + '</p><button type="button" class="ch-btn" data-ch="retry">Try again</button>'); return; }
     if (S.view === 'editor' && S.p) return paintHouse();
+    if (S.view === 'photo' && S.p && window.LZCreativePhoto) return window.LZCreativePhoto.paint();
     r.innerHTML = wrap(S.view === 'projects' ? projects() : S.view === 'approvals' ? approvals() : S.view === 'menu' ? menu() : home());
     var covers = (S.list.projects || []).map(function (p) { return p.cover_path; }).filter(Boolean).slice(0, 60);
     signed(covers).then(function () {
@@ -191,6 +193,7 @@
     if (a.indexOf('view:') === 0) { S.view = a.slice(5); return paint(); }
     if (a.indexOf('go:') === 0) return goTab(a.slice(3));
     if (a === 'new:house') return newProject('house', t[0] === 'anim' ? 'Animation' : 'House video');
+    if (a.indexOf('new:photo') === 0) return newProject('photo', t[0] === 'photo' ? 'Photo edit' : t[1], a.split(':')[2]);
   }
   // Opens another HQ screen the way HQ's own links do (HQ listens for clicks on [data-go]).
   function goTab(tab) {
@@ -199,19 +202,24 @@
   }
 
   // ---------- projects ----------
-  function newProject(kind, name) {
-    return UI.ask({ title: 'New ' + name.toLowerCase(), label: 'Name', placeholder: kind === 'house' ? 'For example: East Legon villa' : 'Name', ok: 'Create' }).then(function (title) {
+  function newProject(kind, name, tab) {
+    return UI.ask({ title: 'New ' + name.toLowerCase(), label: 'Name', placeholder: kind === 'house' ? 'For example: East Legon villa' : kind === 'photo' ? 'For example: Massage gun product photo' : 'Name', ok: 'Create' }).then(function (title) {
       title = String(title || '').trim(); if (!title) return;
       var brand = S.brand === 'all' ? (kind === 'house' ? 'real_estate' : 'lytmoz') : S.brand;
       var data = kind === 'house' ? { camera: 'orbit', light: 'sunset', seconds: 15, format: '9:16', overlay: { title: title, line: '', contact: '' } } : {};
       return rpc('studio_save', { id_: null, kind_: kind, title_: title, brand_: brand, project_id_: null, data_: data, base_version_: null }).then(function (r) {
-        return load().then(function () { return openProject(r.id); });
+        return load().then(function () { return openProject(r.id, tab); });
       });
     }).catch(function (e) { toast('fail', e); });
   }
-  function openProject(id) {
+  function openProject(id, tab) {
     var r = root(); if (r) r.innerHTML = '<p class="muted">Opening…</p>';
     return rpc('studio_get', { id_: id }).then(function (p) {
+      if (p.kind === 'photo' && window.LZCreativePhoto) {
+        p.data = p.data || {}; S.p = p; S.view = 'photo';
+        try { history.replaceState(null, '', '#creative-' + id); } catch (e) {}
+        return window.LZCreativePhoto.open(p, helpers(), tab);
+      }
       if (p.kind !== 'house') { S.view = 'projects'; paint(); return toast('ok', 'This kind of project opens in a later round of Creative House.'); }
       p.data = p.data || {}; S.p = p; S.view = 'editor'; S.rec = null; S.frameOk = false;
       try { history.replaceState(null, '', '#creative-' + id); } catch (e) {}
@@ -284,6 +292,11 @@
   function capText() {
     var d = S.p.data, ov = d.overlay || {};
     return d.caption || CC.caption({ title: ov.title, line: ov.line, place: d.place, contact: ov.contact });
+  }
+  // What the photo editor borrows from Creative House: the same storage, saving and messages.
+  function helpers() {
+    return { rpc: rpc, upload: upload, signed: signed, url: url, toast: toast, root: root, wrap: wrap, esc: esc, BRAND: BRAND, slug: CC.slug,
+      save: function (quiet) { return save(quiet); } };
   }
   function canApprove() { return !!(S.list && S.list.can_approve); }
   function setOpt(k, v) { S.p.data[k] = k === 'seconds' ? +v : v; paintHouse(); }
@@ -404,7 +417,7 @@
     switch (b.dataset.ch) {
       case 'retry': return open();
       case 'bin': S.showBin = !S.showBin; return paint();
-      case 'back': S.view = 'home'; S.p = null; try { history.replaceState(null, '', '#creative'); } catch (e) {} return load().then(paint);
+      case 'back': if (S.view === 'photo' && window.LZCreativePhoto) window.LZCreativePhoto.close(); S.view = 'home'; S.p = null; try { history.replaceState(null, '', '#creative'); } catch (e) {} return load().then(paint);
       case 'save': return save().catch(function (e) { toast('fail', e); });
       case 'copy-prompt': return copy(CC.housePrompt(S.p.data), 'Prompt copied. Paste it in Claude and attach the plan.');
       case 'run': return paintHouse();

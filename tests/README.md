@@ -229,3 +229,18 @@ Checks:
   HQ, cookies or storage; one 10-second loop records as a 1080 × 1920 MP4 with the words on the video; saving uploads
   the video and its cover.
 - The updated `design-ai` server function must be deployed for AI scripts, blogs, campaigns and captions.
+
+## App 47: Creative House (round 2, photo editor)
+
+- `npm test` runs `tests/creative-photo-contract.test.mjs`: that every crop (shape, quarter turn, straighten,
+  zoom, move, flip) keeps the photo filling the frame and never goes past the photo's own pixels; that dragging
+  stops at the photo's edges; that the adjustments and filters do nothing when neutral, keep see-through parts,
+  and give the same grain in the preview and the saved photo; that spot heal removes a dark spot, clone copies with
+  soft edges and soften blurs, each inside a small box; that every mockup fits its picture; that the editor uploads
+  only `photo` and `export` files and talks to no outside site; and that the photo tools open it while the four paid
+  AI tools stay off.
+- No database change: photo projects use the `photo` kind and the `photo` / `result` fields that round 1 already
+  checks. The original photo is kept; retouching or a cut-out is saved as a new copy beside it.
+- Checked by hand on a 360 px phone screen in Chrome with a real photo: choose, adjust, filter, crop with drag,
+  spot heal (and undo), clone, background removal on the phone (about 4 s), new background, phone and social-post
+  mockups, save, and opening the saved project again; no sideways scroll on any tab.

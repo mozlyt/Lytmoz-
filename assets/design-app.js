@@ -755,10 +755,8 @@
     }).catch(function (e) { ORT = null; throw e; });
     return ORT;
   }
-  function cutout(L, btn) {
-    var img = S.imgs[L.src] && S.imgs[L.src].__v;
-    if (!img) return Promise.reject(new Error('Wait for the photo to load, then try again.'));
-    btn.disabled = true; btn.textContent = 'Cutting out… (first time can take a minute)';
+  // The photo with its background made see-through (up to 2000 px on the long edge). Creative House uses it too.
+  function removeBg(img) {
     return ort().then(function (m) {
       var n = C.CUT, small = document.createElement('canvas'); small.width = n; small.height = n;
       var sc = small.getContext('2d'); sc.drawImage(img, 0, 0, n, n);
@@ -772,6 +770,17 @@
         var k = Math.min(1, 2000 / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k);
         var full = document.createElement('canvas'); full.width = w; full.height = h; var fc = full.getContext('2d');
         fc.drawImage(img, 0, 0, w, h); fc.globalCompositeOperation = 'destination-in'; fc.drawImage(mc, 0, 0, w, h);
+        fc.globalCompositeOperation = 'source-over';
+        return full;
+      });
+    });
+  }
+  function cutout(L, btn) {
+    var img = S.imgs[L.src] && S.imgs[L.src].__v;
+    if (!img) return Promise.reject(new Error('Wait for the photo to load, then try again.'));
+    btn.disabled = true; btn.textContent = 'Cutting out… (first time can take a minute)';
+    return removeBg(img).then(function (full) {
+        var w = full.width, h = full.height, fc = full.getContext('2d');
         var data = fc.getImageData(0, 0, w, h).data, alpha = new Uint8Array(w * h);
         for (var j = 0; j < w * h; j++) alpha[j] = data[j * 4 + 3];
         var box = C.alphaBox(alpha, w, h, 24);
@@ -779,7 +788,6 @@
         var crop = document.createElement('canvas'); crop.width = box.w; crop.height = box.h;
         crop.getContext('2d').drawImage(full, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
         return canvasBlob(crop, 'image/png');
-      });
     }).then(function (blob) { return upload('cutout', blob); }).then(function (path) {
       return loadImg(path).then(function (ci) {
         S.imgs[path].__v = ci; remember();
@@ -966,5 +974,5 @@
   window.addEventListener('resize', function () { if (S.view === 'editor' && $('ds-cv')) { setupCanvas(); draw(); } });
   window.addEventListener('beforeunload', function (ev) { if (S.ed && S.ed.dirty) { ev.preventDefault(); ev.returnValue = ''; } });
 
-  window.LZDesign = { open: open, _state: S };
+  window.LZDesign = { open: open, removeBg: removeBg, _state: S };
 })();

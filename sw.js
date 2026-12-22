@@ -1,7 +1,8 @@
 // Lytmoz app helper: makes the Client HQ and HQ open fast and survive weak data.
 // Pages: network first, saved copy if offline. Static files: saved copy first.
 // Database and login requests are never stored.
-const CACHE = 'lytmoz-app-v28';
+// Phone alerts: a push from HQ's push-send function shows as a notification; tapping it opens the HQ screen it names.
+const CACHE = 'lytmoz-app-v29';
 const SHELL = ['/portal.html', '/admin.html', '/config.js?v=4', '/assets/api.js?v=4', '/assets/chat.js?v=3', '/assets/app.css?v=28',
   '/assets/favicon.svg', '/assets/icon-192.png', '/assets/hq-192.png', '/offline.html'];
 
@@ -29,4 +30,24 @@ self.addEventListener('fetch', (e) => {
     if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
     return res;
   })));
+});
+
+// ---------- phone alerts ----------
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
+  const link = typeof d.link === 'string' && /^[a-z0-9_-]{1,40}(:[a-z0-9_-]{1,40})?$/.test(d.link) ? d.link : '';
+  e.waitUntil(self.registration.showNotification(String(d.title || 'Lytmoz HQ').slice(0, 160), {
+    body: String(d.body || 'Open HQ to see it.').slice(0, 240), icon: '/assets/hq-192.png', badge: '/assets/hq-192.png',
+    tag: d.tag || undefined, data: { link } }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const link = (e.notification.data && e.notification.data.link) || '';
+  const url = '/admin.html' + (link ? '#go=' + link : '');
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const hq = list.filter((c) => new URL(c.url).pathname === '/admin.html')[0];
+    if (hq) { if (link) hq.postMessage({ lzGo: link }); return hq.focus(); }
+    return self.clients.openWindow(url);
+  }));
 });

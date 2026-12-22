@@ -149,3 +149,17 @@ Checks:
 - `tests/security-routine.test.mjs` (in `npm test`): the rule ships off and spares the owner; only the owner in a code session switches it, with a reason, logged; review removals use the existing doors; the migration is additive; the screens call only the checked functions; the business level reads HQ's record only; the staff card grants nothing.
 - `tests/db/security_routine_test.sql`: 24 checks on a database with the migration applied; rolls itself back.
 - Browser checks: the Governance stub now includes the 2-step status, trail check, reviews, staff, folders and a connected business; `python3 tests/ui/governance_ui.py` also covers the four sections, the 2-step switch, the access review and the Organization additions.
+
+## Phone alerts, health-check alerts and the My Workspace links
+
+Migrations `supabase/migrations/20261222003331_hq_push_alerts.sql` and `20261222003605_hq_push_test.sql` (additive; applied to the Lytmoz project only) and the `push-send` server function:
+
+- **Phone alerts (Web Push, free):** a person taps **Allow alerts on this phone** at the top of the Notifications Center (`assets/push-alerts.js`). The phone is registered with `push_subscribe`. Every new bell alert then makes the database ask `push-send` (through `pg_net`, with a shared secret kept in the Vault) to deliver it. Tapping the phone notification opens the HQ screen the alert names (`sw.js`, `#go=<screen>`). Phones that switched alerts off are forgotten. The alert key pair was made by `push-send` itself; the private key lives only in the Vault.
+- **Send a test alert** (`push_test`): one bell alert to yourself, at most one a minute.
+- **Health check failures:** a failed **daily** check writes one bell alert per run to the owner (`mo_alert_on_failure`), which also reaches the phone.
+- **My Workspace:** the Meetings and Documents tabs now open the Meetings (70) and Documents (43) apps.
+
+Checks:
+
+- `tests/push-alerts.test.mjs` (in `npm test`): additive migrations with secrets in the Vault; a bell alert never fails because of a push; only daily checks alert, once per run; `push-send` accepts only the database's secret; the switch uses only the checked functions; the service worker shows a push and opens only HQ's own screens.
+- `tests/db/push_alerts_test.sql`: 14 checks on a database with both migrations applied; rolls itself back (pg_net sends only after a commit, so no push leaves).

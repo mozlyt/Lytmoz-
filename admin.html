@@ -418,6 +418,7 @@
 <script src="assets/attendance-shifts-app.js?v=1"></script>
 <script src="assets/learning-skills-app.js?v=1"></script>
 <script src="assets/notifications-center-app.js?v=2"></script>
+<script src="assets/push-alerts.js?v=1"></script>
 <script src="assets/fixed-assets-app.js?v=1"></script>
 <script src="assets/service-contracts-app.js?v=1"></script>
 <script src="assets/email-marketing-app.js?v=1"></script>
@@ -1424,6 +1425,7 @@
     return { p: p, role: p.level === 'owner' ? 'Owner' : p.id === d.head ? d.name + ' head' : (function () { var x = co.members.filter(function (q) { return q.department_id === d.id && q.profile_id === p.id; })[0]; return x ? CO_KIND[x.kind || 'member'] : (p.title || 'Lytmoz'); })() };
   }
   function wsPost(p) { return '<div class="bub ' + (p.author === co.me.id ? 'me' : 'them') + '">' + esc(p.text) + '<small>' + esc(p.author === co.me.id ? 'You' : coName(p.author)) + ' · ' + when(p.created_at) + '</small></div>'; }
+  function wsOpenApp(icon, title, text, key, label) { return '<div class="card stack" style="align-items:flex-start;gap:10px"><span class="co-ic">' + IC(icon) + '</span><strong style="font-size:17px">' + title + '</strong><p class="muted" style="margin:0;line-height:1.6">' + text + '</p><button type="button" class="btn" data-go="' + key + '" data-ws-open>' + label + '</button></div>'; }
   function wsEmpty(icon, title, text) { return '<div class="card stack" style="align-items:flex-start;gap:10px"><span class="co-ic">' + IC(icon) + '</span><strong style="font-size:17px">' + title + '</strong><p class="muted" style="margin:0;line-height:1.6">' + text + '</p></div>'; }
   function renderWs() {
     if (window.LZNav) LZNav.push();
@@ -1446,9 +1448,9 @@
     } else if (ws.tab === 'notify') {
       out = notesHtml();
     } else if (ws.tab === 'meetings') {
-      out = wsEmpty('activity', 'No meetings yet', 'Meetings and the shared calendar arrive in a later stage. Your department meetings and briefings will be listed here with their time and room.');
+      out = wsOpenApp('activity', 'Meetings', 'Your meetings, agendas, minutes and video calls are in the Meetings app.', 'meetings', 'Open Meetings');
     } else if (ws.tab === 'documents') {
-      out = wsEmpty('doc', 'No documents yet', 'Company documents, policies and files shared with you will be kept here. Document sharing arrives in a later stage.');
+      out = wsOpenApp('doc', 'Documents', 'Company documents, policies and files shared with you are in the Documents app.', 'documents', 'Open Documents');
     } else if (ws.tab.indexOf('b:') === 0) {
       out = '<p class="muted">Loading…</p>';
     } else if (ws.tab === 'timeoff') {
@@ -3103,7 +3105,7 @@
   // click handler above only runs in owner mode, so staff need their own, limited to these workspace buttons.
   document.addEventListener('click', function (e) {
     if (!document.body.classList.contains('staff-mode')) return;
-    var x = e.target.closest('.hq-nav .ws-b[data-go], [data-panel="notifications"] [data-go], #wsx-myday [data-go], #wsx-needs [data-go]'); if (!x) return;
+    var x = e.target.closest('.hq-nav .ws-b[data-go], [data-panel="notifications"] [data-go], #wsx-myday [data-go], #wsx-needs [data-go], #ws-view [data-ws-open][data-go]'); if (!x) return;
     e.preventDefault(); goTo(x.dataset.go);
   });
   function goTo(key) {

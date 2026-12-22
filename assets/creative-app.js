@@ -2,6 +2,8 @@
 // groups, the full tools menu, projects, approvals, and the house video maker: an architect's plan goes to Claude,
 // Claude's animation code is pasted here, runs in a locked-down frame and is recorded into a video for clients.
 // Round 2 adds the photo editor (assets/creative-photo.js): crop, light and colour, filters, retouch, cut-out, mockups.
+// Round 3 adds the video editor (assets/creative-video.js): timeline, trim, split, words, automatic captions, music,
+// voice-over and AI voice, every shape; and the drama studio and whiteboard (assets/creative-scenes.js).
 // Tools that come in later rounds are marked "Coming soon"; tools that would need a paid AI service are marked
 // "Paid AI" and stay off. Files stay in the private hq-design bucket. Nothing here posts, publishes or spends money.
 (function () {
@@ -17,16 +19,17 @@
   var GROUPS = [
     ['Photo & design', 'Like Adobe', [['photo', 'Photo editor', '🖼️', 'new:photo'], ['layers', 'Layers & text', '🧩', 'go:design'], ['cut', 'Cut-out', '✂️', 'new:photo:cut'], ['heal', 'Retouch & heal', '🩹', 'new:photo:retouch'],
       ['post', 'Post & flyer', '🎨', 'go:design'], ['logo', 'Logo maker', '🅻', 'soon'], ['mock', 'Mockups', '📱', 'new:photo:mockup'], ['print', 'Print & cards', '🖨️', 'go:design']]],
-    ['Video', 'Like CapCut', [['video', 'Video editor', '🎞️', 'soon'], ['captions', 'Auto captions', '💬', 'soon'], ['slides', 'Photo slideshow', '🖼️', 'soon'], ['vo', 'Voice-over', '🔊', 'soon'],
-      ['music', 'Music & sound', '🎵', 'soon'], ['resize', 'Resize video', '↔️', 'soon'], ['drama', 'Drama studio', '🎬', 'soon'], ['board', 'Whiteboard', '✏️', 'soon']]],
-    ['AI Create', 'Like Higgsfield', [['aipic', 'AI picture', '🖼️', 'go:design'], ['aiedit', 'AI photo edit', '🪄', 'soon'], ['aivoice', 'AI voice', '🗣️', 'soon'], ['aiscript', 'AI script', '📝', 'soon'],
+    ['Video', 'Like CapCut', [['video', 'Video editor', '🎞️', 'new:video'], ['captions', 'Auto captions', '💬', 'new:video:captions'], ['slides', 'Photo slideshow', '🖼️', 'new:video:add-photos'], ['vo', 'Voice-over', '🔊', 'new:video:sound'],
+      ['music', 'Music & sound', '🎵', 'new:video:sound'], ['resize', 'Resize video', '↔️', 'new:video:shape'], ['drama', 'Drama studio', '🎬', 'new:drama'], ['board', 'Whiteboard', '✏️', 'new:whiteboard']]],
+    ['AI Create', 'Like Higgsfield', [['aipic', 'AI picture', '🖼️', 'go:design'], ['aiedit', 'AI photo edit', '🪄', 'soon'], ['aivoice', 'AI voice', '🗣️', 'new:video:sound'], ['aiscript', 'AI script', '📝', 'new:drama'],
       ['aivideo', 'AI video', '🎥', 'paid'], ['avatar', 'Talking avatar', '🧑', 'paid'], ['aimusic', 'AI music', '🎶', 'paid'], ['upscale', 'Upscale', '🔍', 'paid']]],
     ['Real estate & 3D', '', [['house', 'House video', '🏠', 'new:house'], ['anim', 'Animation from code', '🧱', 'new:house'], ['listing', 'Listing pack', '📋', 'soon'], ['tour', 'Virtual tour', '🗺️', 'soon']]],
     ['Words & marketing', '', [['blog', 'Blog writer', '📰', 'go:blog'], ['camp', 'Campaigns', '📣', 'soon'], ['tags', 'Captions & tags', '#️⃣', 'go:design'], ['mail', 'Email & WhatsApp', '✉️', 'go:emailmarketing']]],
     ['Organise', '', [['cal', 'Content calendar', '📅', 'go:socialmedia'], ['lib', 'Library', '🗂️', 'view:projects'], ['kits', 'Brand kits', '⭐', 'go:design'], ['ok', 'Approvals', '✅', 'view:approvals']]]
   ];
-  var KIND = { house: ['House video', '🏠'], drama: ['Drama', '🎬'], whiteboard: ['Whiteboard', '✏️'], blog: ['Blog', '📰'], campaign: ['Campaign', '📣'], photo: ['Photo', '🖼️'], voice: ['Voice', '🔊'] };
+  var KIND = { video: ['Video', '🎞️'], house: ['House video', '🏠'], drama: ['Drama', '🎬'], whiteboard: ['Whiteboard', '✏️'], blog: ['Blog', '📰'], campaign: ['Campaign', '📣'], photo: ['Photo', '🖼️'], voice: ['Voice', '🔊'] };
   var STATUS = { draft: ['Draft', ''], submitted: ['Waiting for approval', 'blue'], approved: ['Approved', 'green'], changes: ['Changes asked', 'red'] };
+  var VIDEO_KINDS = ['house', 'drama', 'whiteboard', 'video'];
   var BRAND = {}; CC.BRANDS.forEach(function (b) { BRAND[b[0]] = b[1]; });
 
   // ---------- backend ----------
@@ -107,11 +110,12 @@
   function open(sub) {
     style();
     var r = root(); if (!r) return;
+    closeEditors();
     r.innerHTML = '<p class="muted">Loading Creative House…</p>';
     var m = /^creative:(\d+)$/.exec(sub || '');
     load().then(function () {
       if (m && !S.error) return openProject(+m[1]);
-      if (S.view === 'editor' || S.view === 'photo') S.view = 'home';
+      if (S.view === 'editor' || S.view === 'photo' || S.view === 'video' || S.view === 'scenes') S.view = 'home';
       paint();
     });
   }
@@ -121,6 +125,8 @@
     if (S.error) { r.innerHTML = wrap('<p class="ch-muted">' + esc(S.error) + '</p><button type="button" class="ch-btn" data-ch="retry">Try again</button>'); return; }
     if (S.view === 'editor' && S.p) return paintHouse();
     if (S.view === 'photo' && S.p && window.LZCreativePhoto) return window.LZCreativePhoto.paint();
+    if (S.view === 'video' && S.p && window.LZCreativeVideo) return window.LZCreativeVideo.paint();
+    if (S.view === 'scenes' && S.p && window.LZCreativeScenes) return window.LZCreativeScenes.paint();
     r.innerHTML = wrap(S.view === 'projects' ? projects() : S.view === 'approvals' ? approvals() : S.view === 'menu' ? menu() : home());
     var covers = (S.list.projects || []).map(function (p) { return p.cover_path; }).filter(Boolean).slice(0, 60);
     signed(covers).then(function () {
@@ -162,7 +168,7 @@
   function item(p) {
     var k = KIND[p.kind] || [p.kind, '•'];
     return '<button type="button" class="ch-item" data-ch-open="' + p.id + '"><span class="th" data-ch-cover="' + esc(p.cover_path || '') + '">' + k[1] + '</span><span style="flex:1;min-width:0"><b>' + esc(p.title) + '</b>' +
-      '<small>' + esc(k[0]) + ' · ' + esc(BRAND[p.brand] || p.brand) + ' · ' + esc(p.by || '') + ' · ' + esc(when(p.updated_at)) + '</small></span>' + (p.kind === 'house' || p.kind === 'drama' || p.kind === 'whiteboard' ? pill(p.status) : '') + '</button>';
+      '<small>' + esc(k[0]) + ' · ' + esc(BRAND[p.brand] || p.brand) + ' · ' + esc(p.by || '') + ' · ' + esc(when(p.updated_at)) + '</small></span>' + (VIDEO_KINDS.indexOf(p.kind) >= 0 ? pill(p.status) : '') + '</button>';
   }
   function projects() {
     var bin = S.showBin, ps = (S.list.projects || []).filter(function (p) { return bin ? !!p.binned_at : mine(p); });
@@ -194,6 +200,14 @@
     if (a.indexOf('go:') === 0) return goTab(a.slice(3));
     if (a === 'new:house') return newProject('house', t[0] === 'anim' ? 'Animation' : 'House video');
     if (a.indexOf('new:photo') === 0) return newProject('photo', t[0] === 'photo' ? 'Photo edit' : t[1], a.split(':')[2]);
+    if (a.indexOf('new:video') === 0) return newProject('video', t[0] === 'video' ? 'Video' : t[1], a.split(':')[2]);
+    if (a === 'new:drama') return newProject('drama', 'Drama');
+    if (a === 'new:whiteboard') return newProject('whiteboard', 'Whiteboard video');
+  }
+  function closeEditors() {
+    if (window.LZCreativePhoto) window.LZCreativePhoto.close();
+    if (window.LZCreativeVideo) window.LZCreativeVideo.close();
+    if (window.LZCreativeScenes) window.LZCreativeScenes.close();
   }
   // Opens another HQ screen the way HQ's own links do (HQ listens for clicks on [data-go]).
   function goTab(tab) {
@@ -203,22 +217,34 @@
 
   // ---------- projects ----------
   function newProject(kind, name, tab) {
-    return UI.ask({ title: 'New ' + name.toLowerCase(), label: 'Name', placeholder: kind === 'house' ? 'For example: East Legon villa' : kind === 'photo' ? 'For example: Massage gun product photo' : 'Name', ok: 'Create' }).then(function (title) {
+    return UI.ask({ title: 'New ' + name.toLowerCase(), label: 'Name', placeholder: kind === 'house' ? 'For example: East Legon villa' : kind === 'photo' ? 'For example: Massage gun product photo' : kind === 'drama' ? 'For example: The long week' : kind === 'whiteboard' ? 'For example: How to get your business online' : 'For example: Massage gun promo', ok: 'Create' }).then(function (title) {
       title = String(title || '').trim(); if (!title) return;
       var brand = S.brand === 'all' ? (kind === 'house' ? 'real_estate' : 'lytmoz') : S.brand;
-      var data = kind === 'house' ? { camera: 'orbit', light: 'sunset', seconds: 15, format: '9:16', overlay: { title: title, line: '', contact: '' } } : {};
+      var data = kind === 'house' ? { camera: 'orbit', light: 'sunset', seconds: 15, format: '9:16', overlay: { title: title, line: '', contact: '' } } : kind === 'video' ? { format: '9:16', clips: [] } : {};
       return rpc('studio_save', { id_: null, kind_: kind, title_: title, brand_: brand, project_id_: null, data_: data, base_version_: null }).then(function (r) {
         return load().then(function () { return openProject(r.id, tab); });
       });
     }).catch(function (e) { toast('fail', e); });
   }
   function openProject(id, tab) {
+    closeEditors();
     var r = root(); if (r) r.innerHTML = '<p class="muted">Opening…</p>';
     return rpc('studio_get', { id_: id }).then(function (p) {
       if (p.kind === 'photo' && window.LZCreativePhoto) {
         p.data = p.data || {}; S.p = p; S.view = 'photo';
         try { history.replaceState(null, '', '#creative-' + id); } catch (e) {}
         return window.LZCreativePhoto.open(p, helpers(), tab);
+      }
+      if (p.kind === 'video' && window.LZCreativeVideo) {
+        S.p = p; S.view = 'video';
+        try { history.replaceState(null, '', '#creative-' + id); } catch (e) {}
+        var vt = { captions: 'captions', sound: 'sound', shape: 'shape' }[tab] || tab;
+        return window.LZCreativeVideo.open(p, helpers(), vt);
+      }
+      if ((p.kind === 'drama' || p.kind === 'whiteboard') && window.LZCreativeScenes) {
+        S.p = p; S.view = 'scenes';
+        try { history.replaceState(null, '', '#creative-' + id); } catch (e) {}
+        return window.LZCreativeScenes.open(p, helpers(), tab);
       }
       if (p.kind !== 'house') { S.view = 'projects'; paint(); return toast('ok', 'This kind of project opens in a later round of Creative House.'); }
       p.data = p.data || {}; S.p = p; S.view = 'editor'; S.rec = null; S.frameOk = false;
@@ -296,7 +322,8 @@
   // What the photo editor borrows from Creative House: the same storage, saving and messages.
   function helpers() {
     return { rpc: rpc, upload: upload, signed: signed, url: url, toast: toast, root: root, wrap: wrap, esc: esc, BRAND: BRAND, slug: CC.slug,
-      save: function (quiet) { return save(quiet); } };
+      save: function (quiet) { return save(quiet); }, callAI: callAI, canApprove: canApprove, waLink: CC.waLink, copy: copy,
+      ask: function (o) { return UI.ask(o); }, confirm: function (o) { return UI.confirm(o); } };
   }
   function canApprove() { return !!(S.list && S.list.can_approve); }
   function setOpt(k, v) { S.p.data[k] = k === 'seconds' ? +v : v; paintHouse(); }
@@ -417,7 +444,7 @@
     switch (b.dataset.ch) {
       case 'retry': return open();
       case 'bin': S.showBin = !S.showBin; return paint();
-      case 'back': if (S.view === 'photo' && window.LZCreativePhoto) window.LZCreativePhoto.close(); S.view = 'home'; S.p = null; try { history.replaceState(null, '', '#creative'); } catch (e) {} return load().then(paint);
+      case 'back': closeEditors(); S.view = 'home'; S.p = null; try { history.replaceState(null, '', '#creative'); } catch (e) {} return load().then(paint);
       case 'save': return save().catch(function (e) { toast('fail', e); });
       case 'copy-prompt': return copy(CC.housePrompt(S.p.data), 'Prompt copied. Paste it in Claude and attach the plan.');
       case 'run': return paintHouse();

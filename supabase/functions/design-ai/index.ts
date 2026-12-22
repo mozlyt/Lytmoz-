@@ -4,6 +4,9 @@
 //   image — makes one background picture with Cloudflare Workers AI (FLUX-1 schnell), inside Cloudflare's free daily
 //           allowance and the owner's daily cap, and saves it in the private hq-design bucket.
 //   script, blog, campaign — Creative House: a drama or whiteboard script, a blog article draft, a plan of posts.
+//   voice — Creative House: an AI voice (Cloudflare Workers AI, Deepgram Aura-1) saved as an MP3 in hq-design.
+//   captions — Creative House: words with their timing from up to about a minute of speech (Whisper large v3 turbo).
+//           Voice and captions stay inside Cloudflare's free daily allowance with the team-wide daily limits below.
 //   test  — the owner checks the Cloudflare Workers AI token.
 // Keys never leave the server: they are read from Supabase Vault through integration_secret(), which only the service
 // role may call. Google's paid image models are not used here.
@@ -15,6 +18,25 @@ const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ORIGINS = ["https://lytmoz.com", "https://www.lytmoz.com"];
 export const FLUX = "@cf/black-forest-labs/flux-1-schnell";
 export const HARD_IMAGE_CAP = 160; // Cloudflare's free 10,000 neurons a day cover about 170 square FLUX-1 schnell pictures
+// Aura-1 costs about 1,364 neurons per 1,000 letters and Whisper turbo about 47 neurons a minute (Cloudflare's price
+// list, Dec 2026). These limits keep voice and captions to about 5,500 of the 10,000 free neurons a day together.
+export const TTS = "@cf/deepgram/aura-1";
+export const STT = "@cf/openai/whisper-large-v3-turbo";
+export const VOICE_DAILY_LETTERS = 3000;
+export const CAPTION_DAILY_SECONDS = 1800;
+export const VOICES = ["angus", "asteria", "arcas", "orion", "orpheus", "athena", "luna", "zeus", "perseus", "helios", "hera", "stella"];
+// Text read aloud: no markdown or links, spaces tidied, at most 1,000 letters.
+export function voiceText(t: unknown) {
+  return String(t ?? "").replace(/https?:\/\/\S+/g, " ").replace(/[*_#`>|~]/g, " ").replace(/\s+/g, " ").trim().slice(0, 1000);
+}
+// Whisper's answer, kept to what captions need: segments with their words and times.
+export function cleanWhisper(d: any) {
+  const segs = (Array.isArray(d?.segments) ? d.segments : []).slice(0, 400).map((s: any) => ({
+    start: Number(s.start) || 0, end: Number(s.end) || 0, text: String(s.text ?? "").trim().slice(0, 500),
+    words: (Array.isArray(s.words) ? s.words : []).slice(0, 200).map((w: any) => ({ word: String(w.word ?? "").trim().slice(0, 60), start: Number(w.start) || 0, end: Number(w.end) || 0 })).filter((w: any) => w.word),
+  }));
+  return { text: String(d?.text ?? "").slice(0, 20000), segments: segs };
+}
 
 function cors(req: Request) {
   const o = req.headers.get("origin") || "";
@@ -284,6 +306,72 @@ Deno.serve(async (req) => {
     await admin.from("design_media").insert({ path, kind: "ai", mime: "image/jpeg", bytes: bytes.length, status: "active", uploaded_by: u.user.id, note: prompt.slice(0, 600) });
     await admin.from("ai_usage").insert({ provider: "cloudflare_ai", model: FLUX, input_tokens: 0, output_tokens: 0, cost_cents: null, created_by: u.user.id, kind: "design_image" });
     return json(req, { path, left: Math.max(0, cap - (today || 0) - 1), cap });
+  }
+
+  // ---- Creative House: AI voice and automatic captions (free Cloudflare allowance) ----
+  if (action === "voice" || action === "captions") {
+    const { data: row } = await admin.from("integrations").select("account_ref").eq("provider", "cloudflare_ai").maybeSingle();
+    const { data: key } = await admin.rpc("integration_secret", { provider_: "cloudflare_ai" });
+    if (!row?.account_ref || !key) return json(req, { error: "AI voice and captions are not connected yet. The owner connects Cloudflare Workers AI in Design Studio settings." }, 400);
+    const kind = action === "voice" ? "design_voice" : "design_captions";
+    const day = new Date(); day.setUTCHours(0, 0, 0, 0);
+    const hour = new Date(Date.now() - 3600_000).toISOString();
+    const { count: mine } = await admin.from("ai_usage").select("id", { count: "exact", head: true }).eq("kind", kind).eq("created_by", u.user.id).gte("created_at", hour);
+    if ((mine || 0) >= (action === "voice" ? 40 : 60)) return json(req, { error: "Too many in the last hour. Wait a little." }, 429);
+    // input_tokens holds the letters spoken (voice) or the seconds heard (captions), to count the daily limit.
+    const { data: used } = await admin.from("ai_usage").select("input_tokens").eq("kind", kind).gte("created_at", day.toISOString());
+    const spent = (used || []).reduce((a: number, r: any) => a + Number(r.input_tokens || 0), 0);
+    const base = "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(row.account_ref) + "/ai/run/";
+
+    if (action === "voice") {
+      const text = voiceText(body.text);
+      if (text.length < 2) return json(req, { error: "Type what the voice should say" }, 400);
+      const voice = VOICES.includes(String(body.voice)) ? String(body.voice) : "asteria";
+      if (spent + text.length > VOICE_DAILY_LETTERS) return json(req, { error: `Today's free AI voice is used up (${VOICE_DAILY_LETTERS.toLocaleString("en")} letters a day for the team, ${Math.max(0, VOICE_DAILY_LETTERS - spent)} left). Record your own voice, or try again tomorrow (from midnight GMT).` }, 429);
+      let bytes: Uint8Array;
+      try {
+        const r = await fetch(base + TTS, { method: "POST", signal: AbortSignal.timeout(60_000), headers: { Authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify({ text, speaker: voice, encoding: "mp3" }) });
+        const ct = r.headers.get("content-type") || "";
+        if (ct.includes("application/json")) {
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok || d.success === false) throw new Error((d?.errors?.[0]?.message) || ("Cloudflare answered " + r.status));
+          const b64 = d?.result?.audio || "";
+          if (!b64) throw new Error("Cloudflare sent no sound");
+          bytes = b64ToBytes(b64);
+        } else {
+          if (!r.ok) throw new Error("Cloudflare answered " + r.status);
+          bytes = new Uint8Array(await r.arrayBuffer());
+        }
+        if (bytes.length < 100) throw new Error("Cloudflare sent no sound");
+      } catch (e) {
+        return json(req, { error: "The voice could not be made: " + String((e as Error).message || e).slice(0, 200) }, 502);
+      }
+      if (bytes.length > 52428800) return json(req, { error: "The voice came out too large. Use shorter text." }, 502);
+      const path = "m/" + crypto.randomUUID() + ".mp3";
+      const up = await admin.storage.from("hq-design").upload(path, bytes, { contentType: "audio/mpeg", upsert: false });
+      if (up.error) return json(req, { error: "The voice could not be saved: " + up.error.message }, 500);
+      await admin.from("design_media").insert({ path, kind: "audio", mime: "audio/mpeg", bytes: bytes.length, status: "active", uploaded_by: u.user.id, note: ("AI voice (" + voice + "): " + text).slice(0, 600) });
+      await admin.from("ai_usage").insert({ provider: "cloudflare_ai", model: TTS, input_tokens: text.length, output_tokens: 0, cost_cents: null, created_by: u.user.id, kind });
+      return json(req, { path, voice, left: Math.max(0, VOICE_DAILY_LETTERS - spent - text.length) });
+    }
+
+    // captions: a WAV the phone made (16 kHz, one channel), base64, at most about 70 seconds.
+    const audio = String(body.audio || "");
+    if (audio.length < 100) return json(req, { error: "There is no sound to caption" }, 400);
+    if (audio.length > 3_000_000) return json(req, { error: "Send at most about a minute of sound at a time" }, 413);
+    const seconds = Math.max(1, Math.min(75, Math.round(Number(body.seconds) || 60)));
+    if (spent + seconds > CAPTION_DAILY_SECONDS) return json(req, { error: `Today's free captions are used up (${CAPTION_DAILY_SECONDS / 60} minutes a day for the team). Try again tomorrow (from midnight GMT).` }, 429);
+    let result;
+    try {
+      const r = await fetch(base + STT, { method: "POST", signal: AbortSignal.timeout(90_000), headers: { Authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify({ audio, task: "transcribe", vad_filter: true }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.success === false) throw new Error((d?.errors?.[0]?.message) || ("Cloudflare answered " + r.status));
+      result = cleanWhisper(d.result || d);
+    } catch (e) {
+      return json(req, { error: "The captions could not be made: " + String((e as Error).message || e).slice(0, 200) }, 502);
+    }
+    await admin.from("ai_usage").insert({ provider: "cloudflare_ai", model: STT, input_tokens: seconds, output_tokens: 0, cost_cents: null, created_by: u.user.id, kind });
+    return json(req, { result, left: Math.max(0, CAPTION_DAILY_SECONDS - spent - seconds) });
   }
 
   return json(req, { error: "Unknown action" }, 400);

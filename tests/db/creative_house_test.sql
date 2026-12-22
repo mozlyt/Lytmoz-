@@ -23,6 +23,7 @@ declare got text; begin
  exception when others then insert into r(area,name,ok,info) values (area,name,false,'error: '||left(sqlerrm,120)); end; end $$;
 -- a stored file, as if the phone had uploaded it (the storage service writes this row)
 create function pg_temp.upl(path text, who text) returns void language sql as $$
+ insert into storage.objects(bucket_id,name,owner,metadata) values ('hq-design',path,who::uuid,'{"size":2048,"mimetype":"image/png"}') $$;
 create function pg_temp.upl2(path text, who text, size_ int) returns void language sql as $$
  insert into storage.objects(bucket_id,name,owner,metadata) values ('hq-design',path,who::uuid,json_build_object('size',size_,'mimetype','video/mp4')::jsonb) $$;
 create function pg_temp.house(code text default '<html><script>/* three canvas */</script></html>') returns jsonb language sql as $$

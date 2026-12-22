@@ -244,3 +244,25 @@ Checks:
 - Checked by hand on a 360 px phone screen in Chrome with a real photo: choose, adjust, filter, crop with drag,
   spot heal (and undo), clone, background removal on the phone (about 4 s), new background, phone and social-post
   mockups, save, and opening the saved project again; no sideways scroll on any tab.
+
+## App 47: Creative House (round 3, video editor, drama and whiteboard)
+
+- `npm test` runs `tests/creative-video-contract.test.mjs`: the timeline (clip lengths, which clip shows at any
+  moment, trimming, splitting, moving), that saved clips, words, sounds and captions stay within their limits, photo
+  movement that never shows a photo's edges, fit and fill, captions in short timed pieces from Whisper's words (and
+  evenly spread when only sentences come back), the `.srt` file, music that goes quieter under a voice, 16 kHz WAV
+  pieces of at most a minute for captions, drama and whiteboard scenes turned into one timeline, every whiteboard
+  drawing drawn stroke by stroke, that the video tools open while the four paid AI tools stay off, that the editors
+  never post, publish or pay, and the `design-ai` limits for AI voice (Deepgram Aura-1, 3,000 letters a day for the
+  team) and captions (Whisper large v3 turbo, 30 minutes a day), both on the free Cloudflare Workers AI allowance.
+- `tests/db/creative_video_test.sql` runs after migration `20261222200000` and rolls everything back: video projects
+  with clips, words, captions and sound; files that must be in storage (clips, scene pictures and voices, music and
+  voice tracks); the 40 clip and 400 caption limits; drama and whiteboard projects; saving the finished video and its
+  cover; approval and changes; the new AI voice and caption counts; and what stays closed.
+- Checked by hand on a 360 px phone screen in Chrome with a real video, photos, music, an AI voice, a microphone
+  recording and automatic captions: trim, split, words, captions in four looks, the square shape, play, then a
+  14-second 720 × 1280 video with sound, saved with its cover and sent for approval; a 3-scene drama with an AI
+  picture and AI voices; a 3-scene whiteboard drawn stroke by stroke. No sideways scroll on any tab. A phone records
+  MP4 (H.264) where Chrome offers it, otherwise WebM.
+- Migration `20261222200000` and the updated `design-ai` function (actions `voice` and `captions`) must be in place
+  first. AI voice and captions use the same Cloudflare token and Account ID as AI backgrounds.

@@ -244,6 +244,3 @@ Checks:
 - Checked by hand on a 360 px phone screen in Chrome with a real photo: choose, adjust, filter, crop with drag,
   spot heal (and undo), clone, background removal on the phone (about 4 s), new background, phone and social-post
   mockups, save, and opening the saved project again; no sideways scroll on any tab.
-- Creative House home: a left menu with every tool (scrolls on its own), and a showcase of sample videos that play
-  muted only while on screen. The five samples in `assets/creative-samples/` were drawn with our own code for
-  Lytmoz and MOZLYT (no outside footage), about 1.2 MB together.

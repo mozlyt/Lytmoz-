@@ -3,6 +3,7 @@
 //           tier), and never invents prices, facts or health claims.
 //   image — makes one background picture with Cloudflare Workers AI (FLUX-1 schnell), inside Cloudflare's free daily
 //           allowance and the owner's daily cap, and saves it in the private hq-design bucket.
+//   script, blog, campaign — Creative House: a drama or whiteboard script, a blog article draft, a plan of posts.
 //   test  — the owner checks the Cloudflare Workers AI token.
 // Keys never leave the server: they are read from Supabase Vault through integration_secret(), which only the service
 // role may call. Google's paid image models are not used here.
@@ -55,13 +56,75 @@ export function parseOptions(text: string): string[] {
   return text.split(/\n+/).map((s) => s.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim()).filter(Boolean).slice(0, 3).map((s) => s.slice(0, 1200));
 }
 
+// Creative House writing tasks: each answers with one JSON object, checked again below.
+export function creativeSystem(task: string, opts: { tone?: string; language?: string; length?: string; keyword?: string; scenes?: number; days?: number; platforms?: string; style?: string }) {
+  const base = `You write for Lytmoz, a web, app and business-systems agency in Accra, Ghana, and for the businesses it serves (MOZLYT wellness and fitness, real estate clients and other client businesses).
+Tone: ${opts.tone || "friendly and confident"}. Language: ${opts.language || "English"}.
+Rules:
+- Use only facts given by the team member. Never invent prices, discounts, dates, phone numbers, addresses, awards, numbers, statistics, reviews or testimonials. If a fact would help but is missing, write [confirm: what] instead.
+- No health or medical claims: never say a product or service cures, treats, heals, prevents or guarantees anything, and never promise results.
+- Plain, warm words that people in Ghana use. No emoji unless the tone asks for them.
+- Answer with one JSON object only, no other text.`;
+  if (task === "script") {
+    const n = Math.min(Math.max(opts.scenes || 5, 2), 12);
+    if (opts.style === "whiteboard") {
+      return base + `
+Write a whiteboard explainer in ${n} scenes. Each scene has a short heading that is drawn on the board (at most 7 words), one to three simple drawings chosen from this list: house, phone, shop, person, people, money, clock, check, cross, arrow, star, chart, globe, heart, idea, chat, laptop, calendar, location, gift, and the narration that is spoken (one or two sentences).
+JSON: {"title":"…","scenes":[{"heading":"…","icons":["…"],"narration":"…"}]}`;
+    }
+    return base + `
+Write a short story-driven drama video in ${n} scenes for social media (about 6 to 9 seconds per scene). Entertaining first, helpful second, the product or service only near the end. Use two or three fictional characters and keep each character's look the same in every scene.
+JSON: {"title":"…","characters":[{"name":"…","look":"…"}],"scenes":[{"place":"…","picture":"a description for a background picture, no text in it","line":"the words shown on screen (at most 12 words)","narration":"what the voice says"}]}`;
+  }
+  if (task === "blog") {
+    return base + `
+Write a blog article of about ${opts.length || "800"} words${opts.keyword ? ` that people searching for "${opts.keyword}" will find useful` : ""}. Use short paragraphs and ## headings. Markdown only in body.
+JSON: {"title":"…","excerpt":"a summary under 280 characters","body":"…","tags":["…"]}`;
+  }
+  const d = Math.min(Math.max(opts.days || 7, 1), 14);
+  return base + `
+Plan ${d} days of social media posts${opts.platforms ? ` for ${opts.platforms}` : ""}. Vary the kinds: tips, behind the scenes, questions, offers (only offers the team gave), stories and proof (only proof the team gave).
+JSON: {"title":"…","posts":[{"day":1,"platform":"…","format":"image|video|carousel|story|text","headline":"at most 8 words","caption":"2 to 4 sentences with a call to action","hashtags":"6 to 10 hashtags","picture":"what the picture or video shows"}]}`;
+}
+
+export function parseJSON(text: string): any {
+  const m = String(text || "").match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try { return JSON.parse(m[0]); } catch { return null; }
+}
+
+const clip = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
+export function cleanCreative(task: string, d: any) {
+  if (!d || typeof d !== "object") return null;
+  if (task === "script") {
+    const scenes = (Array.isArray(d.scenes) ? d.scenes : []).slice(0, 12).map((s: any) => ({
+      heading: clip(s.heading, 80), icons: (Array.isArray(s.icons) ? s.icons : []).slice(0, 3).map((i: unknown) => clip(i, 20).toLowerCase()),
+      place: clip(s.place, 120), picture: clip(s.picture, 500), line: clip(s.line, 140), narration: clip(s.narration, 600),
+    }));
+    if (!scenes.length) return null;
+    const characters = (Array.isArray(d.characters) ? d.characters : []).slice(0, 4).map((c: any) => ({ name: clip(c.name, 40), look: clip(c.look, 300) }));
+    return { title: clip(d.title, 120), characters, scenes };
+  }
+  if (task === "blog") {
+    const body = clip(d.body, 40000);
+    if (!body) return null;
+    return { title: clip(d.title, 160), excerpt: clip(d.excerpt, 300), body, tags: (Array.isArray(d.tags) ? d.tags : []).slice(0, 8).map((t: unknown) => clip(t, 40)) };
+  }
+  const posts = (Array.isArray(d.posts) ? d.posts : []).slice(0, 14).map((p: any, i: number) => ({
+    day: Number(p.day) || i + 1, platform: clip(p.platform, 40), format: ["image", "video", "carousel", "story", "text"].includes(p.format) ? p.format : "image",
+    headline: clip(p.headline, 100), caption: clip(p.caption, 2000), hashtags: clip(p.hashtags, 300), picture: clip(p.picture, 400),
+  }));
+  if (!posts.length) return null;
+  return { title: clip(d.title, 120), posts };
+}
+
 async function textAI(provider: string, model: string, key: string, system: string, user: string) {
   const signal = AbortSignal.timeout(60_000);
   if (provider === "gemini") {
     const r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
       method: "POST", signal,
       headers: { "x-goog-api-key": key, "Api-Revision": "2026-05-20", "content-type": "application/json" },
-      body: JSON.stringify({ model, system_instruction: system, input: user, store: false, generation_config: { max_output_tokens: 4000 } }),
+      body: JSON.stringify({ model, system_instruction: system, input: user, store: false, generation_config: { max_output_tokens: 8000 } }),
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || d.status === "failed") throw new Error("Gemini: " + (d?.error?.message || r.status));
@@ -75,7 +138,7 @@ async function textAI(provider: string, model: string, key: string, system: stri
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST", signal,
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model, max_tokens: 1500, system, messages: [{ role: "user", content: user }] }),
+      body: JSON.stringify({ model, max_tokens: 6000, system, messages: [{ role: "user", content: user }] }),
     });
     const d = await r.json();
     if (!r.ok) throw new Error("Claude: " + (d?.error?.message || r.status));
@@ -85,7 +148,7 @@ async function textAI(provider: string, model: string, key: string, system: stri
   const r = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST", signal,
     headers: { Authorization: "Bearer " + key, "content-type": "application/json" },
-    body: JSON.stringify({ model, max_completion_tokens: 1500, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
+    body: JSON.stringify({ model, max_completion_tokens: 6000, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
   });
   const d = await r.json();
   if (!r.ok) throw new Error("OpenAI: " + (d?.error?.message || r.status));
@@ -137,12 +200,12 @@ Deno.serve(async (req) => {
   if (!canUse) return json(req, { error: "Design Studio is not open to you. Ask the owner." }, 403);
 
   // ---- words for a design ----
-  if (action === "copy") {
+  if (action === "copy" || action === "script" || action === "blog" || action === "campaign") {
     const goal = String(body.goal || "headline");
-    if (!GOALS[goal]) return json(req, { error: "Choose headline, caption or hashtags" }, 400);
+    if (action === "copy" && !GOALS[goal]) return json(req, { error: "Choose headline, caption or hashtags" }, 400);
     const about = String(body.about || "").trim();
-    if (about.length < 5) return json(req, { error: "Say what the post is about" }, 400);
-    if (about.length > 2000) return json(req, { error: "Keep it under 2,000 characters" }, 400);
+    if (about.length < 5) return json(req, { error: "Say what it is about" }, 400);
+    if (about.length > 4000) return json(req, { error: "Keep it under 4,000 characters" }, 400);
     const minute = new Date(Date.now() - 60_000).toISOString();
     const { count: recent } = await admin.from("ai_usage").select("id", { count: "exact", head: true }).eq("created_by", u.user.id).eq("kind", "design_text").gte("created_at", minute);
     if ((recent || 0) >= 10) return json(req, { error: "Too many requests in a minute. Wait a moment." }, 429);
@@ -161,13 +224,21 @@ Deno.serve(async (req) => {
     const { data: key } = await admin.rpc("integration_secret", { provider_: prov });
     if (!key) return json(req, { error: "The AI key is missing. Ask the owner to reconnect it." }, 400);
     const model = prov === "gemini" ? (s?.gemini_model || "gemini-3.8-flash") : prov === "anthropic" ? s.anthropic_model : s.openai_model;
-    const sys = copySystem(goal, String(body.platform || "").slice(0, 40), String(body.tone || "").slice(0, 60), String(body.language || "").slice(0, 40));
+    const tone = String(body.tone || "").slice(0, 60), language = String(body.language || "").slice(0, 40);
+    const sys = action === "copy" ? copySystem(goal, String(body.platform || "").slice(0, 40), tone, language)
+      : creativeSystem(action, { tone, language, length: String(body.length || "").slice(0, 10), keyword: String(body.keyword || "").slice(0, 80),
+          scenes: Number(body.scenes) || 0, days: Number(body.days) || 0, platforms: String(body.platforms || "").slice(0, 120), style: String(body.style || "").slice(0, 20) });
     try {
       const out = await textAI(prov, model, key as string, sys, about);
       const pin = prov === "gemini" ? s?.gemini_in_cents : prov === "anthropic" ? s?.anthropic_in_cents : s?.openai_in_cents;
       const pout = prov === "gemini" ? s?.gemini_out_cents : prov === "anthropic" ? s?.anthropic_out_cents : s?.openai_out_cents;
       const cost = pin == null || pout == null ? null : Math.round(((out.inT * Number(pin) + out.outT * Number(pout)) / 1_000_000) * 10000) / 10000;
       await admin.from("ai_usage").insert({ provider: prov, model, input_tokens: out.inT, output_tokens: out.outT, cost_cents: cost, created_by: u.user.id, kind: "design_text" });
+      if (action !== "copy") {
+        const result = cleanCreative(action, parseJSON(out.text));
+        if (!result) return json(req, { error: "The AI gave no usable answer. Try again." }, 502);
+        return json(req, { result, provider: prov });
+      }
       const options = parseOptions(out.text);
       if (!options.length) return json(req, { error: "The AI gave no usable answer. Try again." }, 502);
       return json(req, { options, provider: prov });

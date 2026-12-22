@@ -214,6 +214,7 @@
 <section data-panel="fixedassets" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Fixed Assets</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Asset register, depreciation estimates and asset status history.</p></div></div><div id="fa-root" class="stack" style="gap:14px"><p class="muted">Loading fixed assets…</p></div></section>
 <section data-panel="backup" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-db"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Backup &amp; Recovery</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Company data backups, downloads and careful restores.</p></div></div><div id="bk-root" class="stack" style="gap:14px"><p class="muted">Loading Backup &amp; Recovery…</p></div></section>
 <section data-panel="forum" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Forum</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Staff discussion topics and replies.</p></div></div><div id="forum-root" class="stack" style="gap:14px"><p class="muted">Loading Forum…</p></div></section>
+<section data-panel="kb" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Knowledge</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Your team's guides and how-tos, with search.</p></div></div><div id="kb-root" class="stack" style="gap:14px"><p class="muted">Loading Knowledge…</p></div></section>
 <section data-panel="blog" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Blog</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Articles from draft to review to published.</p></div></div><div id="blog-root" class="stack" style="gap:14px"><p class="muted">Loading Blog…</p></div></section>
 <section data-panel="esg" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-leaf"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">ESG</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Sustainability metrics, goals and entries.</p></div></div><div id="esg-root" class="stack" style="gap:14px"><p class="muted">Loading ESG…</p></div></section>
 <section data-panel="equity" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-pie"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Equity</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Share classes, shareholders, the cap table and share history.</p></div></div><div id="eq-root" class="stack" style="gap:14px"><p class="muted">Loading Equity…</p></div></section>
@@ -411,7 +412,7 @@
 <script src="config.js?v=4"></script>
 <script src="assets/api.js?v=6"></script>
 <script src="assets/lz-ui.js?v=2"></script>
-<script src="assets/lz-appframe.js?v=14"></script>
+<script src="assets/lz-appframe.js?v=15"></script>
 <script src="assets/chat.js?v=4"></script>
 <script src="assets/studio.js?v=6"></script>
 <script src="assets/assistant.js?v=3"></script>
@@ -474,6 +475,8 @@
 <script src="assets/websites-app.js?v=3"></script>
 <script src="assets/backup-app.js?v=1"></script>
 <script src="assets/forum-app.js?v=1"></script>
+<script src="assets/knowledge-app.js?v=1"></script>
+<script src="assets/email-log-app.js?v=1"></script>
 <script src="assets/blog-app.js?v=1"></script>
 <script src="assets/esg-app.js?v=1"></script>
 <script src="assets/equity-app.js?v=1"></script>
@@ -528,6 +531,7 @@
     $('me-name').textContent = p.name; $('me-av').textContent = initialsOf(p.name);
     loadHqMenu(); refreshInvReqN(); if (!co.loaded) loadCompany(); loadClientOperations(); loadStaffWork(); roomLoad(); roomLive(); sb.from('chat_reports').select('id').eq('status', 'open').then(check).then(function (r) { repOpenN = r.length; paintBadges(); }).catch(function () {});
     if (!hqChat && window.LZChat) hqChat = LZChat.mount($('hq-chat-root'), { me: p, isAdmin: true, only: 'clients', onUnread: function (n) { chatUnread = n; paintBadges(); } });
+    window.LZChatWith = function (id) { goTo('chat'); if (hqChat && id) hqChat.openWith(id); };
     $('who').textContent = p.name;
     var h = new Date().getHours();
     $('greet').textContent = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
@@ -1580,6 +1584,7 @@
     if (hasPerm('esg.view') || hasPerm('esg.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="esg">' + IC('leaf') + '<span>ESG</span></button>' + html;
     if (hasPerm('blog.view') || hasPerm('blog.write') || hasPerm('blog.publish')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="blog">' + IC('edit') + '<span>Blog</span></button>' + html;
     html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="forum">' + IC('chat') + '<span>Forum</span></button>' + html;
+    html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="kb">' + IC('book') + '<span>Knowledge</span></button>' + html;
     if (hasPerm('fixedassets.view') || hasPerm('fixedassets.manage') || hasPerm('fixedassets.dispose')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="fixedassets">' + IC('box') + '<span>Fixed Assets</span></button>' + html;
     if (hasPerm('servicecontracts.view') || hasPerm('servicecontracts.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="servicecontracts">' + IC('signature') + '<span>Service Contracts &amp; SLAs</span></button>' + html;
     if (hasPerm('emailmarketing.view') || hasPerm('emailmarketing.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="emailmarketing">' + IC('inbox') + '<span>Email Marketing</span></button>' + html;
@@ -2840,7 +2845,7 @@
       [67, 'Budgets & Forecasting', 'chart', ['budget'], 'Budgets & forecasts'], [68, 'Fixed Assets', 'box', ['fixedassets'], 'Assets & depreciation']] },
     { id: 'ck', icon: 'chat', label: 'Communication & Knowledge', apps: [
       [40, 'Discuss & Channels', 'megaphone', ['staffchat', 'co:orgroom', 'co:deptrooms', 'co:teamrooms', 'co:reports'], 'Team messages & rooms'], [41, 'WhatsApp', 'phone', [], 'Customer messaging'], [42, 'Live Chat', 'live', ['chat', 'email'], 'Client chat & email'],
-      [43, 'Documents', 'doc', ['documents'], 'Files & records'], [44, 'Knowledge', 'book', ['help'], 'Guides & how-tos'], [45, 'Contacts', 'contacts', ['members', 'orgs'], 'Clients & partners'], [46, 'Calendar', 'calendar', ['cal'], 'Shared schedule'],
+      [43, 'Documents', 'doc', ['documents'], 'Files & records'], [44, 'Knowledge', 'book', ['kb', 'help'], 'Guides & how-tos'], [45, 'Contacts', 'contacts', ['members', 'orgs'], 'Clients & partners'], [46, 'Calendar', 'calendar', ['cal'], 'Shared schedule'],
       [69, 'Email & Inbox', 'inbox', [], 'Company email'], [70, 'Meetings & Video', 'live', ['meetings'], 'Meetings, minutes & video'], [71, 'Notifications Center', 'bell', ['notifications'], 'Alerts in one place']] },
     { id: 'isc', icon: 'net', label: 'Intelligence & System Control', apps: [
       [47, 'AI Studio', 'bolt', ['studio', 'set:ai'], 'Studio tools for staff'], [48, 'Reports & Analytics', 'chart', ['dash', 'reports:rev', 'reports:req', 'reports:cli', 'activity'], 'Figures & insights'], [49, 'Data Cleaning', 'broom', ['datacleaning'], 'Duplicates & quality'],
@@ -3157,6 +3162,7 @@
     if (tab === 'fixedassets' && window.LZFixedAssets) LZFixedAssets.open(sub);
     if (tab === 'backup' && window.LZBackup) LZBackup.open(sub);
     if (tab === 'forum' && window.LZForum) LZForum.open(sub);
+    if (tab === 'kb' && window.LZKnowledge) LZKnowledge.open(sub);
     if (tab === 'blog' && window.LZBlog) LZBlog.open(sub);
     if (tab === 'esg' && window.LZEsg) LZEsg.open(sub);
     if (tab === 'equity' && window.LZEquity) LZEquity.open(sub);
@@ -3199,7 +3205,7 @@
     if (tab === 'dataio' && window.LZDataTransfer) LZDataTransfer.open(sub);
     if ((tab === 'inventory' || tab === 'pos' || tab === 'expenses' || tab === 'money') && window.LZStockMoney) LZStockMoney.open(tab, sub);
     if (tab === 'studio' && window.LZStudio) LZStudio.open(sub ? 'build:' + sub : null);
-    if (tab === 'email') renderEmail();
+    if (tab === 'email') { if (window.LZEmailLog) LZEmailLog.open(); else renderEmail(); }
     if (tab === 'menu') renderMenuEditor();
     if (tab === 'chat' && hqChat) hqChat.refresh();
     if (tab === 'staffchat') mountOwnerStaffChat();

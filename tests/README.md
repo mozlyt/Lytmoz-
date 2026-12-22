@@ -172,3 +172,11 @@ Checks:
 - Database checks, each in one rolled-back transaction, run as the database admin after the matching migration:
   `tests/db/equity_esg_test.sql`, `tests/db/blog_forum_test.sql`, `tests/db/backup_recovery_test.sql`. They act as the
   owner, a staff member and a client, and check every refusal as well as every allowed step.
+
+## Apps 44 Knowledge and 42 Live Chat email log
+
+- `npm test` runs `tests/knowledge-email-log-contract.test.mjs`: closed tables, append-only history and log, the app
+  switch and rights checks, and the HQ wiring for both screens.
+- `tests/db/knowledge_email_log_test.sql` runs after migration `20261222060000` and rolls everything back: articles from
+  draft to published to archived, who may read, write and manage, search by words, part of a title and tags, the app
+  switch in Governance, logging and voiding client emails, and that history and log cannot be rewritten.

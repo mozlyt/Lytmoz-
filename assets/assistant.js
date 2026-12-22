@@ -1,4 +1,4 @@
-// "Ask AI" assistant for Lytmoz HQ: a floating button that opens a chat with Claude or OpenAI
+// "Ask AI" assistant for Lytmoz HQ: a floating button that opens a chat with Gemini, Claude or OpenAI
 // (whichever the owner connected). The chat stays on this device; only usage is logged on the server.
 (function () {
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;

@@ -77,12 +77,12 @@ test("AI prototypes are previewed in a sandbox without same-origin access", asyn
   assert.doesNotMatch(js, /innerHTML\s*=\s*[^;]*\.html\b/);
 });
 
-test("ai-build checks access, budget and connects all five services", async () => {
+test("ai-build checks access, budget and connects all six services", async () => {
   const ts = await read("../supabase/functions/ai-build/index.ts");
   assert.match(ts, /rpc\("ai_access"\)/);
   assert.match(ts, /access\.owner && !access\.generate/);
   assert.match(ts, /monthly_limit_cents/);
-  for (const host of ["api.anthropic.com", "api.openai.com", "api.github.com", "api.supabase.com", "api.cloudflare.com"]) assert.ok(ts.includes(host), host);
+  for (const host of ["api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com", "api.github.com", "api.supabase.com", "api.cloudflare.com"]) assert.ok(ts.includes(host), host);
   assert.match(ts, /Never invent testimonials/);
 });
 

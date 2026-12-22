@@ -9,13 +9,14 @@
   var S = { access: null, builds: [], view: 'list', id: null, poll: null, people: null, projects: null, width: 'phone' };
 
   var PROVIDERS = [
+    { key: 'gemini', name: 'Google Gemini', icon: 'bolt', what: 'Free to start: writes prototypes and answers Ask AI. On the free tier Google may use what you send to improve its products, so leave out private client details.', where: 'https://aistudio.google.com/api-keys', how: 'Google AI Studio → API Keys → Create API key, then copy it. No card is needed for the free tier. A new key can take a minute to start working, so press Test again if the first test fails.' },
     { key: 'anthropic', name: 'Claude (Anthropic)', icon: 'bolt', what: 'Writes prototypes from a client brief.', where: 'https://console.anthropic.com/settings/keys', how: 'Anthropic Console → API Keys → Create key. Add a few dollars of credit first.' },
     { key: 'openai', name: 'OpenAI', icon: 'bolt', what: 'A second AI that can write prototypes.', where: 'https://platform.openai.com/api-keys', how: 'OpenAI Platform → API keys → Create new secret key. Add credit under Billing first.' },
     { key: 'github', name: 'GitHub', icon: 'code', what: 'One code repository per client.', where: 'https://github.com/settings/personal-access-tokens', how: 'Fine-grained token with access to your repositories (Contents and Administration: read and write).', ref: 'GitHub account or organization name' },
     { key: 'supabase', name: 'Supabase', icon: 'net', what: 'The backend (database and sign-in) for client apps.', where: 'https://supabase.com/dashboard/account/tokens', how: 'Supabase → Account → Access Tokens → Generate new token.', ref: 'Organization ID (optional)' },
     { key: 'cloudflare', name: 'Cloudflare', icon: 'web', what: 'Pages hosting and client domains.', where: 'https://dash.cloudflare.com/profile/api-tokens', how: 'Cloudflare → My Profile → API Tokens → Create token with Cloudflare Pages: Edit (and DNS: Edit for domains).', ref: 'Account ID (on the right side of your Cloudflare overview page)' }
   ];
-  var AI_NAME = { anthropic: 'Claude', openai: 'OpenAI' };
+  var AI_NAME = { anthropic: 'Claude', openai: 'OpenAI', gemini: 'Gemini' };
   var STATUS = { queued: ['Waiting', ''], running: ['Being made…', 'blue'], ready: ['Ready to review', 'green'], failed: ['Failed', 'red'], approved: ['Approved', 'green'] };
 
   function callFn(body) {
@@ -86,7 +87,7 @@
     if (S.view === 'build') return paintBuild();
     var ready = (S.access.ai_ready || []);
     var form = !canMake() ? '' : !ready.length
-      ? '<div class="card stack" style="gap:8px"><strong>Connect an AI first</strong><p class="muted" style="margin:0">' + (S.access.owner ? 'Go to General Settings → AI & Integrations and add your Claude or OpenAI key.' : 'Ask the owner to connect Claude or OpenAI.') + '</p>' + (S.access.owner ? '<button type="button" class="btn small" data-go="set:ai" style="align-self:flex-start">Open AI & Integrations</button>' : '') + '</div>'
+      ? '<div class="card stack" style="gap:8px"><strong>Connect an AI first</strong><p class="muted" style="margin:0">' + (S.access.owner ? 'Go to General Settings → AI & Integrations and add a Gemini (free), Claude or OpenAI key.' : 'Ask the owner to connect Gemini, Claude or OpenAI.') + '</p>' + (S.access.owner ? '<button type="button" class="btn small" data-go="set:ai" style="align-self:flex-start">Open AI & Integrations</button>' : '') + '</div>'
       : '<form class="card stack" id="ai-new" style="gap:12px"><h3 class="set-sec" style="margin:0">New prototype</h3>' +
         '<label>Name<input name="title" required maxlength="160" placeholder="e.g. Ama\'s Bakery website"></label>' +
         '<label>Client project <span class="muted" style="font-weight:400">· optional</span><select name="project"><option value="">Not linked yet</option>' + (S.projects || []).map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('') + '</select></label>' +
@@ -191,11 +192,14 @@
       }).join('');
       var cents = function (v) { return v == null ? '' : String(Number(v) / 100); };
       var form = '<form class="card stack" id="ai-set" style="gap:12px"><h3 class="set-sec" style="margin:0">How the AI is used</h3>' +
-        '<label>Default AI<select name="dp"><option value="anthropic"' + (s.default_provider === 'anthropic' ? ' selected' : '') + '>Claude (Anthropic)</option><option value="openai"' + (s.default_provider === 'openai' ? ' selected' : '') + '>OpenAI</option></select></label>' +
+        '<label>Default AI<select name="dp"><option value="gemini"' + (s.default_provider === 'gemini' ? ' selected' : '') + '>Google Gemini</option><option value="anthropic"' + (s.default_provider === 'anthropic' ? ' selected' : '') + '>Claude (Anthropic)</option><option value="openai"' + (s.default_provider === 'openai' ? ' selected' : '') + '>OpenAI</option></select></label>' +
+        '<p class="muted" style="margin:0;font-size:12.5px">If the default AI has no key, HQ uses whichever AI is connected.</p>' +
+        '<label>Gemini model<input name="gm" required value="' + esc(s.gemini_model || 'gemini-3.8-flash') + '" spellcheck="false"></label>' +
         '<label>Claude model<input name="am" required value="' + esc(s.anthropic_model) + '" spellcheck="false"></label>' +
         '<label>OpenAI model<input name="om" required value="' + esc(s.openai_model) + '" spellcheck="false"></label>' +
         '<p class="muted" style="margin:0;font-size:12.5px">Model names come from each provider\'s models page. Change them here when a newer model comes out.</p>' +
         '<fieldset class="cat-fs"><legend>Prices, in US dollars per million tokens (copy from each provider\'s pricing page)</legend><div class="row" style="gap:10px;flex-wrap:wrap">' +
+        '<label style="flex:1 1 140px">Gemini input<input name="gin" type="number" min="0" step="0.01" placeholder="0 on the free tier" value="' + cents(s.gemini_in_cents) + '"></label><label style="flex:1 1 140px">Gemini output<input name="gout" type="number" min="0" step="0.01" placeholder="0 on the free tier" value="' + cents(s.gemini_out_cents) + '"></label>' +
         '<label style="flex:1 1 140px">Claude input<input name="ai_" type="number" min="0" step="0.01" value="' + cents(s.anthropic_in_cents) + '"></label><label style="flex:1 1 140px">Claude output<input name="ao" type="number" min="0" step="0.01" value="' + cents(s.anthropic_out_cents) + '"></label>' +
         '<label style="flex:1 1 140px">OpenAI input<input name="oi" type="number" min="0" step="0.01" value="' + cents(s.openai_in_cents) + '"></label><label style="flex:1 1 140px">OpenAI output<input name="oo" type="number" min="0" step="0.01" value="' + cents(s.openai_out_cents) + '"></label></div></fieldset>' +
         '<label>Monthly spending limit in US dollars <span class="muted" style="font-weight:400">· empty means no limit</span><input name="lim" type="number" min="0" step="1" value="' + (s.monthly_limit_cents == null ? '' : s.monthly_limit_cents / 100) + '"></label>' +
@@ -248,7 +252,7 @@
     if (f.id === 'ai-set') {
       e.preventDefault(); m = f.querySelector('.msg'); b = f.querySelector('button[type=submit]'); busy(b, true);
       var c = function (v) { return v === '' ? null : Math.round(Number(v) * 100 * 10000) / 10000; };
-      return void sb.from('ai_settings').update({ default_provider: f.dp.value, anthropic_model: f.am.value.trim(), openai_model: f.om.value.trim(), anthropic_in_cents: c(f.ai_.value), anthropic_out_cents: c(f.ao.value), openai_in_cents: c(f.oi.value), openai_out_cents: c(f.oo.value), monthly_limit_cents: f.lim.value === '' ? null : Math.round(Number(f.lim.value) * 100), max_output_tokens: +f.mx.value, chat_for: f.cf.value, updated_at: new Date().toISOString() }).eq('id', 1).then(check)
+      return void sb.from('ai_settings').update({ default_provider: f.dp.value, gemini_model: f.gm.value.trim(), gemini_in_cents: c(f.gin.value), gemini_out_cents: c(f.gout.value), anthropic_model: f.am.value.trim(), openai_model: f.om.value.trim(), anthropic_in_cents: c(f.ai_.value), anthropic_out_cents: c(f.ao.value), openai_in_cents: c(f.oi.value), openai_out_cents: c(f.oo.value), monthly_limit_cents: f.lim.value === '' ? null : Math.round(Number(f.lim.value) * 100), max_output_tokens: +f.mx.value, chat_for: f.cf.value, updated_at: new Date().toISOString() }).eq('id', 1).then(check)
         .then(function () { busy(b, false); msg(m, 'Saved.', 'ok'); }).catch(function (err) { busy(b, false); msg(m, err.message, 'err'); });
     }
   });
@@ -266,7 +270,7 @@
     if (t.closest('[data-ai-del]')) { var bid = S.id; return void UIs.confirm({ title: 'Delete this prototype?', danger: true, irreversible: true, points: ['Its task, if any, stays.'], action: 'Delete prototype',
       run: function () { return sb.rpc('ai_build_delete', { build_: bid }).then(check); }, done: 'Prototype deleted.', after: function () { S.view = 'list'; S.id = null; load(); } }); }
     if ((x = t.closest('[data-ai-test]'))) { f = x.closest('form'); x.disabled = true; msg(f.querySelector('.msg'), 'Testing…', 'ok'); return void callFn({ action: 'test', provider: f.dataset.p }).then(function () { settings($('ai-settings')); }).catch(function (err) { x.disabled = false; msg(f.querySelector('.msg'), err.message, 'err'); }); }
-    if ((x = t.closest('[data-ai-rm]'))) { f = x.closest('form'); var rmx = x, rmf = f; return void UIs.confirm({ title: 'Remove the ' + (f.dataset.p === 'anthropic' ? 'Claude' : f.dataset.p === 'openai' ? 'OpenAI' : f.dataset.p) + ' connection?', danger: true, points: ['The saved key is deleted.', 'HQ cannot use this provider until you connect it again.'], action: 'Remove connection' }).then(function (y) { if (y) studioRm(rmx, rmf); }); }
+    if ((x = t.closest('[data-ai-rm]'))) { f = x.closest('form'); var rmx = x, rmf = f; return void UIs.confirm({ title: 'Remove the ' + (f.dataset.p === 'anthropic' ? 'Claude' : f.dataset.p === 'openai' ? 'OpenAI' : f.dataset.p === 'gemini' ? 'Gemini' : f.dataset.p) + ' connection?', danger: true, points: ['The saved key is deleted.', 'HQ cannot use this provider until you connect it again.'], action: 'Remove connection' }).then(function (y) { if (y) studioRm(rmx, rmf); }); }
     function studioRm(x, f) { x.disabled = true; return void sb.rpc('integration_remove', { provider_: f.dataset.p }).then(check).then(function () { settings($('ai-settings')); }).catch(function (err) { x.disabled = false; msg(f.querySelector('.msg'), err.message, 'err'); }); }
 
   });

@@ -72,5 +72,5 @@ test("The service worker shows a push and opens only HQ's own screens", async ()
   ctx.__wins = [{ url: "https://lytmoz.com/admin.html", postMessage: (m) => posted.push(m), focus: () => Promise.resolve() }];
   on.notificationclick(click("hd")); await waited;
   assert.equal(posted[0].lzGo, "hd");
-  assert.match(src, /const CACHE = 'lytmoz-app-v29';/);
+  assert.match(src, /const CACHE = 'lytmoz-app-v30';/);
 });

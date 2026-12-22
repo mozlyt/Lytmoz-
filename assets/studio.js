@@ -101,7 +101,7 @@
     }).join('') + '</div>' : '<p class="muted">No prototypes yet.</p>';
     var spend = S.access.owner && S.access.month_cents != null ? '<p class="muted" style="margin:0;font-size:13px">AI spend this month: ' + dollars(S.access.month_cents) + ' (only counted once prices are set in AI & Integrations).</p>' : '';
     view.innerHTML = form + spend + '<h3 class="set-sec" style="margin:6px 0 0">Prototypes</h3>' + list;
-    if (canMake() && S.projects === null) lookups().then(function () { if (S.view === 'list' && $('ai-new') && !$('ai-new').brief.value) paint(); });
+    if (canMake() && S.projects === null) lookups().then(function () { if (S.view === 'list' && $('ai-new') && !($('ai-new').brief && $('ai-new').brief.value)) paint(); });
   }
 
   // ---------- one build ----------

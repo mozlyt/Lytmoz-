@@ -25,6 +25,16 @@
     ['Words & marketing', '', [['blog', 'Blog writer', '📰', 'go:blog'], ['camp', 'Campaigns', '📣', 'soon'], ['tags', 'Captions & tags', '#️⃣', 'go:design'], ['mail', 'Email & WhatsApp', '✉️', 'go:emailmarketing']]],
     ['Organise', '', [['cal', 'Content calendar', '📅', 'go:socialmedia'], ['lib', 'Library', '🗂️', 'view:projects'], ['kits', 'Brand kits', '⭐', 'go:design'], ['ok', 'Approvals', '✅', 'view:approvals']]]
   ];
+  // Sample videos on the home screen. Made with Creative House's own drawing code for Lytmoz (no outside footage).
+  // [file, title, line, tool]
+  var SAMPLES = [
+    ['house', 'House video', 'An architect\'s plan turned into a 3D video for buyers.', 'house'],
+    ['photo', 'Photo edit & cut-out', 'Product photo cleaned up with a new background.', 'photo'],
+    ['promo', 'Promo with captions', 'Bold moving words for a quick advert.', 'captions'],
+    ['board', 'Whiteboard explainer', 'Drawn step by step, like a teacher\'s board.', 'board'],
+    ['drama', 'Drama with captions', 'A short story scene with talking characters.', 'drama']
+  ];
+  var SAMPLE_DIR = 'assets/creative-samples/';
   var KIND = { house: ['House video', '🏠'], drama: ['Drama', '🎬'], whiteboard: ['Whiteboard', '✏️'], blog: ['Blog', '📰'], campaign: ['Campaign', '📣'], photo: ['Photo', '🖼️'], voice: ['Voice', '🔊'] };
   var STATUS = { draft: ['Draft', ''], submitted: ['Waiting for approval', 'blue'], approved: ['Approved', 'green'], changes: ['Changes asked', 'red'] };
   var BRAND = {}; CC.BRANDS.forEach(function (b) { BRAND[b[0]] = b[1]; });
@@ -91,6 +101,19 @@
       '.ch-muted{color:var(--ch-muted);font-size:12.5px}.ch-code{font-family:ui-monospace,Menlo,monospace;font-size:12px !important;min-height:120px}' +
       '.ch-pill{font-size:11px;padding:3px 8px;border-radius:999px;background:#efe6da;color:#6b5a4a}.ch-pill.green{background:#dff1e6;color:#1f6b42}.ch-pill.blue{background:#dfe9fb;color:#25508f}.ch-pill.red{background:#f8dfdc;color:#8f2f25}' +
       '.ch-video{width:100%;border-radius:12px;background:#000;display:block;max-height:70vh}.ch-menu .grp{background:#fff;border:1px solid var(--ch-line);border-radius:14px;padding:6px 12px;margin-bottom:8px}' +
+      '.ch.ch-h{padding:0;overflow:hidden}.ch-shell{display:flex;align-items:flex-start;min-height:72vh}' +
+      '.ch-rail{flex:none;width:80px;position:sticky;top:0;max-height:calc(100vh - 96px);overflow-y:auto;background:#1B1714;padding:10px 4px 16px;border-radius:22px 0 0 22px;scrollbar-width:none}' +
+      '.ch-rail::-webkit-scrollbar{display:none}.ch-rail h6{color:#c9a98e;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;margin:12px 4px 4px;text-align:center}' +
+      '.ch-ri{display:block;width:100%;border:0;background:transparent;color:#f3ebe2;font:inherit;font-size:10.5px;line-height:1.2;padding:7px 2px;border-radius:12px;text-align:center;cursor:pointer;position:relative}' +
+      '.ch-ri .e{display:block;font-size:19px;margin-bottom:2px}.ch-ri[aria-pressed="true"]{background:#3a2c22;color:#ffd2ad}.ch-ri[data-soon]{opacity:.6}.ch-ri .d{position:absolute;top:5px;right:9px;width:6px;height:6px;border-radius:50%;background:#7C7268}.ch-ri .d.p{background:#ffb36b}' +
+      '.ch-main{flex:1;min-width:0;padding:14px 12px 18px}' +
+      '.ch-hw{margin:10px 0}.ch-hero{position:relative;border-radius:18px;overflow:hidden;background:#111;aspect-ratio:9/15;max-width:340px}.ch-hero video,.ch-sv video{width:100%;height:100%;object-fit:cover;display:block}' +
+      '.ch-hcap{padding:8px 2px 0}.ch-hcap b{display:block;font-size:15px}.ch-hcap small{display:block;font-size:12px;color:var(--ch-muted);margin:2px 0 8px}' +
+      '.ch-main .ch-item small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ch-main .ch-item .ch-pill{flex:none;max-width:84px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '@media (min-width:720px){.ch-rail{width:104px}.ch-main{padding:18px 22px}.ch-hw{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:20px;align-items:end}.ch-hcap b{font-size:20px}.ch-sv{width:160px}}' +
+      '.ch-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}.ch-sv{flex:none;width:122px;scroll-snap-align:start;font:inherit;text-align:left;border:0;background:transparent;padding:0;cursor:pointer;color:var(--ch-ink)}' +
+      '.ch-sv .v{display:block;border-radius:14px;overflow:hidden;aspect-ratio:9/16;background:#222;position:relative}.ch-sv b{display:block;font-size:11.5px;margin-top:5px;line-height:1.25}.ch-sv small{font-size:10.5px;color:var(--ch-muted)}' +
+      '.ch-sv .sb{position:absolute;top:6px;left:6px;font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(0,0,0,.6);color:#fff}' +
       '.ch-menu h5{margin:8px 0 4px;color:var(--ch-cu2);font-size:12.5px}.ch-menu .r{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #f1ebe3;font-size:13px;cursor:pointer}.ch-menu .r:first-of-type{border-top:0}';
     var s = document.createElement('style'); s.id = 'ch-style'; s.textContent = css; document.head.appendChild(s);
   }
@@ -121,7 +144,10 @@
     if (S.error) { r.innerHTML = wrap('<p class="ch-muted">' + esc(S.error) + '</p><button type="button" class="ch-btn" data-ch="retry">Try again</button>'); return; }
     if (S.view === 'editor' && S.p) return paintHouse();
     if (S.view === 'photo' && S.p && window.LZCreativePhoto) return window.LZCreativePhoto.paint();
-    r.innerHTML = wrap(S.view === 'projects' ? projects() : S.view === 'approvals' ? approvals() : S.view === 'menu' ? menu() : home());
+    if (sampleObs) { sampleObs.disconnect(); sampleObs = null; }
+    var isHome = S.view !== 'projects' && S.view !== 'approvals' && S.view !== 'menu';
+    r.innerHTML = isHome ? '<div class="ch ch-h">' + home() + '</div>' : wrap(S.view === 'projects' ? projects() : S.view === 'approvals' ? approvals() : menu());
+    if (isHome) playSamples();
     var covers = (S.list.projects || []).map(function (p) { return p.cover_path; }).filter(Boolean).slice(0, 60);
     signed(covers).then(function () {
       document.querySelectorAll('#creative-root [data-ch-cover]').forEach(function (el) { var u = url(el.dataset.chCover); if (u) { el.style.backgroundImage = 'url("' + u.replace(/"/g, '%22') + '")'; el.textContent = ''; } });
@@ -131,20 +157,45 @@
     var badge = t[3] === 'paid' ? '<span class="b p">PAID AI</span>' : t[3] === 'soon' ? '<span class="b">Soon</span>' : '';
     return '<button type="button" class="ch-t" data-ch-tool="' + t[0] + '"' + (t[3] === 'soon' ? ' data-soon' : '') + '>' + badge + '<span class="e" aria-hidden="true">' + t[2] + '</span>' + esc(t[1]) + '</button>';
   }
+  // The left menu: every tool, grouped, scrolls on its own so any tool is one tap away.
+  function rail() {
+    var top = [['view:home', 'Studio', '🏠'], ['view:projects', 'Projects', '🗂️'], ['view:approvals', 'Approvals', '✅'], ['view:menu', 'All tools', '☰']];
+    return '<nav class="ch-rail" aria-label="Creative House tools">' + top.map(function (t) {
+      return '<button type="button" class="ch-ri" data-ch-view="' + t[0].slice(5) + '" aria-pressed="' + (S.view === t[0].slice(5)) + '"><span class="e" aria-hidden="true">' + t[2] + '</span>' + esc(t[1]) + '</button>'; }).join('') +
+      GROUPS.map(function (g) {
+        return '<h6>' + esc(g[0]) + '</h6>' + g[2].map(function (t) {
+          var dot = t[3] === 'paid' ? '<span class="d p" title="Paid AI, off"></span>' : t[3] === 'soon' ? '<span class="d" title="Coming soon"></span>' : '';
+          return '<button type="button" class="ch-ri" data-ch-tool="' + t[0] + '"' + (t[3] === 'soon' ? ' data-soon' : '') + '>' + dot + '<span class="e" aria-hidden="true">' + t[2] + '</span>' + esc(t[1]) + '</button>'; }).join('');
+      }).join('') + '</nav>';
+  }
+  function sampleState(key) { var t = toolOf(key); return t && t[3] === 'soon' ? 'Soon' : ''; }
   function home() {
     var chips = '<div class="ch-tabs" style="margin-top:8px">' + [['all', 'All']].concat(CC.BRANDS.slice(0, 4)).map(function (b) {
       return '<button type="button" class="ch-chip" data-ch-brand="' + b[0] + '" aria-pressed="' + (S.brand === b[0]) + '">' + esc(b[1]) + '</button>'; }).join('') + '</div>';
-    var doors = '<div class="ch-doors">' +
-      '<button type="button" class="ch-door" data-ch-tool="video" style="background:linear-gradient(135deg,#2c2520,#6b4b33)"><b>🎞️ Video editor</b><small>Timeline, cuts, captions, music. Like CapCut.</small></button>' +
-      '<button type="button" class="ch-door" data-ch-tool="photo" style="background:linear-gradient(135deg,#1f2a33,#4b6577)"><b>🖌️ Photo &amp; design</b><small>Layers, retouch, cut-out. Like Adobe.</small></button>' +
-      '<button type="button" class="ch-door" data-ch-tool="aipic" style="background:linear-gradient(135deg,#2b1f35,#7a4f8f)"><b>✨ AI Create</b><small>Prompt to picture and voice. Like Higgsfield.</small></button>' +
-      '<button type="button" class="ch-door" data-ch-tool="house" style="background:linear-gradient(135deg,#2c2a1a,#8a7a3d)"><b>🏠 House video</b><small>Architect plan to a 3D walkthrough video.</small></button></div>';
+    var h = SAMPLES[0];
+    var hero = '<div class="ch-hw"><div class="ch-hero"><video muted loop playsinline autoplay preload="auto" poster="' + SAMPLE_DIR + h[0] + '.jpg" src="' + SAMPLE_DIR + h[0] + '.mp4" data-ch-sample aria-label="Sample house video"></video></div>' +
+      '<div class="ch-hcap"><b>' + esc(h[1]) + '</b><small>' + esc(h[2]) + '</small><button type="button" class="ch-btn p" data-ch-tool="' + h[3] + '">Make one like this</button></div></div>';
+    var strip = '<div class="ch-strip">' + SAMPLES.slice(1).map(function (x) {
+      var st = sampleState(x[3]);
+      return '<button type="button" class="ch-sv" data-ch-tool="' + x[3] + '"><span class="v"><video muted loop playsinline preload="none" poster="' + SAMPLE_DIR + x[0] + '.jpg" src="' + SAMPLE_DIR + x[0] + '.mp4" data-ch-sample aria-label="Sample ' + esc(x[1]) + '"></video>' + (st ? '<span class="sb">' + st + '</span>' : '') + '</span><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></button>';
+    }).join('') + '</div>';
     var recent = recentList(6);
-    return '<div class="ch-top"><h3>Creative House</h3></div>' + tabsRow() +
-      '<input type="search" placeholder="Search tools and projects" data-ch-search value="' + esc(S.q) + '" style="margin-top:10px" aria-label="Search tools and projects">' + chips +
-      (S.q ? searchResults() : doors + GROUPS.map(function (g) {
-        return '<div class="ch-sec"><b>' + esc(g[0]) + '</b><small>' + esc(g[1]) + '</small></div><div class="ch-grid">' + g[2].map(tile).join('') + '</div>';
-      }).join('') + (recent ? '<div class="ch-sec"><b>Recent</b><small><button type="button" class="ch-chip" data-ch-view="projects">See all</button></small></div>' + recent : ''));
+    var main = '<div class="ch-top"><h3>Creative House</h3></div>' +
+      '<input type="search" placeholder="Search tools and projects" data-ch-search value="' + esc(S.q) + '" aria-label="Search tools and projects">' + chips +
+      (S.q ? searchResults() : hero + '<div class="ch-sec"><b>Made in Creative House</b><small>Tap one to start</small></div>' + strip +
+        '<div class="ch-sec"><b>Recent</b><small><button type="button" class="ch-chip" data-ch-view="projects">See all</button></small></div>' +
+        (recent || '<p class="ch-muted">Your projects show here. Start with a house video or a photo edit.</p>'));
+    return '<div class="ch-shell">' + rail() + '<div class="ch-main">' + main + '</div></div>';
+  }
+  // Sample videos play only while they are on screen, and never with sound.
+  var sampleObs = null;
+  function playSamples() {
+    var vids = document.querySelectorAll('#creative-root video[data-ch-sample]');
+    if (!vids.length) return;
+    if (!('IntersectionObserver' in window)) { vids.forEach(function (v) { v.play().catch(function () {}); }); return; }
+    if (sampleObs) sampleObs.disconnect();
+    sampleObs = new IntersectionObserver(function (es) { es.forEach(function (e) { var v = e.target; if (e.isIntersecting) v.play().catch(function () {}); else v.pause(); }); }, { threshold: 0.35 });
+    vids.forEach(function (v) { v.muted = true; sampleObs.observe(v); });
   }
   function searchResults() {
     var q = S.q.toLowerCase(), tools = [];

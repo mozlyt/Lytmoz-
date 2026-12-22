@@ -180,3 +180,12 @@ Checks:
 - `tests/db/knowledge_email_log_test.sql` runs after migration `20261222060000` and rolls everything back: articles from
   draft to published to archived, who may read, write and manage, search by words, part of a title and tags, the app
   switch in Governance, logging and voiding client emails, and that history and log cannot be rewritten.
+
+## Apps 41 WhatsApp and 52 Studio
+
+- `npm test` runs `tests/whatsapp-studio-contract.test.mjs`: WhatsApp numbers and wa.me links (no paid WhatsApp
+  service), the closed and guarded conversation log, and that Studio only ever asks a business for `summary` and `list`
+  and never reaches a business database directly.
+- `tests/db/whatsapp_studio_test.sql` runs after migration `20261222080000` and rolls everything back: logging and
+  voiding WhatsApp conversations, who may use WhatsApp and Studio, the app switches in Governance, HQ's figures and the
+  connected businesses in Studio, and that the log cannot be rewritten.

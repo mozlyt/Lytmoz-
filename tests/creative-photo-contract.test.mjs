@@ -118,3 +118,20 @@ test('Creative House opens the photo editor from the photo tools, and the paid t
   const order = ['assets/design-app.js', 'assets/creative-core.js', 'assets/creative-photo-core.js', 'assets/creative-photo.js', 'assets/creative-app.js'].map((f) => html.indexOf(f));
   assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), order.join());
 });
+
+test('the Creative House home plays our own small sample videos, muted, with every tool in the left menu', async () => {
+  const { statSync } = await import('node:fs');
+  const files = ['house', 'photo', 'promo', 'board', 'drama'];
+  const list = app.slice(app.indexOf('var SAMPLES = ['), app.indexOf('var SAMPLE_DIR'));
+  for (const f of files) assert.ok(list.includes("['" + f + "', '"), f);
+  let total = 0;
+  for (const f of files) for (const ext of ['mp4', 'jpg']) { const s = statSync(new URL('../assets/creative-samples/' + f + '.' + ext, import.meta.url)).size; assert.ok(s > 1000 && s < 600 * 1024, f + '.' + ext); total += s; }
+  assert.ok(total < 2 * 1024 * 1024, 'samples stay small');
+  assert.match(app, /<video muted loop playsinline/);
+  const samples = app.match(/<video[^>]*data-ch-sample[^>]*>/g) || [];
+  assert.equal(samples.length, 2);
+  for (const v of samples) assert.match(v, /muted/, 'every sample video is muted');
+  assert.match(app, /function rail\(\)/);
+  assert.match(app, /GROUPS\.map\(function \(g\) \{\s*return '<h6>'/);
+  assert.match(app, /IntersectionObserver/);
+});

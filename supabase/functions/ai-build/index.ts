@@ -1,5 +1,5 @@
-// ai-build: turns a client brief into a single-file HTML prototype with Claude (Anthropic) or OpenAI,
-// and tests the five connections (Anthropic, OpenAI, GitHub, Supabase, Cloudflare).
+// ai-build: turns a client brief into a single-file HTML prototype with Claude (Anthropic), OpenAI or
+// Google Gemini, and tests the six connections (Anthropic, OpenAI, Gemini, GitHub, Supabase, Cloudflare).
 // Keys never leave the server: they are read from Supabase Vault through integration_secret(),
 // which only the service role may call.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -32,19 +32,26 @@ Rules:
 - After </html>, write a line "NOTES:" followed by a short bullet list of everything the builders must confirm with the client.`;
 
 type Settings = {
-  default_provider: string; anthropic_model: string; openai_model: string;
+  default_provider: string; anthropic_model: string; openai_model: string; gemini_model: string;
   anthropic_in_cents: number | null; anthropic_out_cents: number | null;
   openai_in_cents: number | null; openai_out_cents: number | null;
+  gemini_in_cents: number | null; gemini_out_cents: number | null;
   monthly_limit_cents: number | null; max_output_tokens: number;
 };
+
+const AI_PROVIDERS = ["anthropic", "openai", "gemini"];
+const AI_LABEL: Record<string, string> = { anthropic: "Claude", openai: "OpenAI", gemini: "Gemini" };
+function modelFor(s: Settings, provider: string): string {
+  return provider === "anthropic" ? s.anthropic_model : provider === "gemini" ? (s.gemini_model || "gemini-3.8-flash") : s.openai_model;
+}
 
 function json(req: Request, body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...cors(req), "Content-Type": "application/json" } });
 }
 
 function costCents(s: Settings, provider: string, inT: number, outT: number): number | null {
-  const pin = provider === "anthropic" ? s.anthropic_in_cents : s.openai_in_cents;
-  const pout = provider === "anthropic" ? s.anthropic_out_cents : s.openai_out_cents;
+  const pin = provider === "anthropic" ? s.anthropic_in_cents : provider === "gemini" ? s.gemini_in_cents : s.openai_in_cents;
+  const pout = provider === "anthropic" ? s.anthropic_out_cents : provider === "gemini" ? s.gemini_out_cents : s.openai_out_cents;
   if (pin == null || pout == null) return null;
   return Math.round(((inT * Number(pin) + outT * Number(pout)) / 1_000_000) * 10000) / 10000;
 }
@@ -75,6 +82,27 @@ async function callAI(provider: string, model: string, key: string, system: stri
     const text = (d.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("");
     return { text, inT: d.usage?.input_tokens || 0, outT: d.usage?.output_tokens || 0, cut: d.stop_reason === "max_tokens" };
   }
+  if (provider === "gemini") {
+    // Google's Interactions API, stateless (store: false) so Google keeps no conversation history.
+    // Earlier chat turns are sent as plain text, because Gemini needs its own signed steps to replay them.
+    const input = msgs.length === 1 ? msgs[0].content
+      : "Conversation so far:\n\n" + msgs.map((m) => (m.role === "user" ? "Team member: " : "You: ") + m.content).join("\n\n") +
+        "\n\nReply to the team member's last message.";
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+      method: "POST", signal,
+      headers: { "x-goog-api-key": key, "Api-Revision": "2026-05-20", "content-type": "application/json" },
+      // Thinking tokens count toward the output limit on Gemini, so a short chat answer gets more room.
+      body: JSON.stringify({ model, system_instruction: system, input, store: false, generation_config: { max_output_tokens: Math.max(maxOut, 8000) } }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error("Gemini: " + (d?.error?.message || r.status));
+    if (d.status === "failed") throw new Error("Gemini: " + (d?.error?.message || "the answer failed"));
+    const text = (d.steps || []).filter((st: { type: string }) => st.type === "model_output")
+      .flatMap((st: { content?: { type: string; text?: string }[] }) => st.content || [])
+      .filter((c: { type: string }) => c.type === "text").map((c: { text?: string }) => c.text || "").join("");
+    const u = d.usage || {};
+    return { text, inT: u.total_input_tokens || 0, outT: (u.total_output_tokens || 0) + (u.total_thought_tokens || 0), cut: d.status === "incomplete" || d.status === "requires_continuation" };
+  }
   const r = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST", signal,
     headers: { Authorization: "Bearer " + key, "content-type": "application/json" },
@@ -95,6 +123,7 @@ async function testProvider(provider: string, key: string, ref: string | null): 
   };
   if (provider === "anthropic") return ok(await fetch("https://api.anthropic.com/v1/models?limit=5", { signal, headers: { "x-api-key": key, "anthropic-version": "2023-06-01" } }), () => "Key works.");
   if (provider === "openai") return ok(await fetch("https://api.openai.com/v1/models", { signal, headers: { Authorization: "Bearer " + key } }), () => "Key works.");
+  if (provider === "gemini") return ok(await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=5", { signal, headers: { "x-goog-api-key": key } }), () => "Key works.");
   if (provider === "github") return ok(await fetch("https://api.github.com/user", { signal, headers: { Authorization: "Bearer " + key, "User-Agent": "lytmoz-hq", Accept: "application/vnd.github+json" } }), (d) => "Signed in as " + d.login + ".");
   if (provider === "supabase") return ok(await fetch("https://api.supabase.com/v1/projects", { signal, headers: { Authorization: "Bearer " + key } }), (d) => "Sees " + (Array.isArray(d) ? d.length : 0) + " project(s).");
   if (provider === "cloudflare") {
@@ -143,7 +172,7 @@ Deno.serve(async (req) => {
     const { data: s0 } = await admin.from("ai_settings").select("*").eq("id", 1).single();
     const cs = s0 as Settings;
     const ready: string[] = access.ai_ready || [];
-    if (!ready.length) return json(req, { error: "No AI is connected yet. The owner connects Claude or OpenAI in AI & Integrations." }, 400);
+    if (!ready.length) return json(req, { error: "No AI is connected yet. The owner connects Gemini, Claude or OpenAI in AI & Integrations." }, 400);
     const prov = ready.includes(cs.default_provider) ? cs.default_provider : ready[0];
     const raw = Array.isArray(body.messages) ? body.messages.slice(-20) : [];
     const msgs: Msg[] = raw.filter((m: any) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content.trim())
@@ -176,9 +205,9 @@ Rules:
 - You cannot send messages, change HQ data or open websites. Give the steps or the text instead.
 - Keep answers clear, practical and short unless asked for detail. Use simple English suitable for Ghana.`;
     try {
-      const r = await callAI(prov, prov === "anthropic" ? cs.anthropic_model : cs.openai_model, key as string, system, msgs, 2000, 60_000);
+      const r = await callAI(prov, modelFor(cs, prov), key as string, system, msgs, 2000, 60_000);
       const cost = costCents(cs, prov, r.inT, r.outT);
-      await admin.from("ai_usage").insert({ kind: "chat", provider: prov, model: prov === "anthropic" ? cs.anthropic_model : cs.openai_model, input_tokens: r.inT, output_tokens: r.outT, cost_cents: cost, created_by: u.user.id });
+      await admin.from("ai_usage").insert({ kind: "chat", provider: prov, model: modelFor(cs, prov), input_tokens: r.inT, output_tokens: r.outT, cost_cents: cost, created_by: u.user.id });
       return json(req, { reply: r.text || "(No answer. Try again.)", cut: r.cut, provider: prov });
     } catch (e) {
       const m = (e as Error).name === "TimeoutError" ? "The AI took too long. Try again." : String((e as Error).message || e).slice(0, 300);
@@ -199,8 +228,8 @@ Rules:
     parent = p;
   }
   const provider = String(body.provider || parent?.provider || settings.default_provider);
-  if (provider !== "anthropic" && provider !== "openai") return json(req, { error: "Choose Claude or OpenAI" }, 400);
-  const model = provider === "anthropic" ? settings.anthropic_model : settings.openai_model;
+  if (!AI_PROVIDERS.includes(provider)) return json(req, { error: "Choose Gemini, Claude or OpenAI" }, 400);
+  const model = modelFor(settings, provider);
   const title = String(body.title || parent?.title || "").trim().slice(0, 160);
   const brief = String(parent ? parent.brief : body.brief || "").trim();
   const instruction = String(body.instruction || "").trim().slice(0, 4000);
@@ -222,7 +251,7 @@ Rules:
   if ((running || 0) > 0) return json(req, { error: "Your last prototype is still being made. Wait for it to finish." }, 429);
 
   const { data: key } = await admin.rpc("integration_secret", { provider_: provider });
-  if (!key) return json(req, { error: (provider === "anthropic" ? "Claude" : "OpenAI") + " is not connected. The owner connects it in AI & Integrations." }, 400);
+  if (!key) return json(req, { error: AI_LABEL[provider] + " is not connected. The owner connects it in AI & Integrations." }, 400);
 
   let clientId: string | null = null, projectId: number | null = null;
   if (!parent && body.project_id) {

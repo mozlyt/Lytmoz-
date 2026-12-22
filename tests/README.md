@@ -181,6 +181,16 @@ Checks:
   draft to published to archived, who may read, write and manage, search by words, part of a title and tags, the app
   switch in Governance, logging and voiding client emails, and that history and log cannot be rewritten.
 
+## AI Studio: Google Gemini (free tier)
+
+- `npm test` runs `tests/ai-studio-gemini.test.mjs`: the migration only adds (Gemini next to Claude and OpenAI), the
+  Gemini key keeps the owner-only, authenticator-code and Vault rules, the server sends the key in a header and asks
+  Google not to store the conversation, and AI & Integrations shows Gemini with its model and prices.
+- `tests/db/ai_studio_gemini_test.sql` runs after migration `20261222070000` and rolls everything back: who may save,
+  read and use a Gemini key, Gemini counting as a connected AI, the Gemini settings, and that Claude, OpenAI and the
+  other services still work.
+- The `ai-build` server function must be deployed again after this change, so that it can call Gemini.
+
 ## Apps 41 WhatsApp and 52 Studio
 
 - `npm test` runs `tests/whatsapp-studio-contract.test.mjs`: WhatsApp numbers and wa.me links (no paid WhatsApp

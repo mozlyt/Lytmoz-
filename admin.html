@@ -465,7 +465,7 @@
 <script src="assets/audit-app.js?v=1"></script>
 <script src="assets/security-app.js?v=1"></script>
 <script src="assets/monitor-app.js?v=1"></script>
-<script src="assets/payroll-app.js?v=1"></script>
+<script src="assets/payroll-app.js?v=2"></script>
 <script src="assets/fleet-app.js?v=1"></script>
 <script src="assets/recruitment-app.js?v=2"></script>
 <script src="assets/appraisals-app.js?v=1"></script>
@@ -3738,7 +3738,7 @@
     var jobs = [sb.rpc('gs_sections').then(check).then(function (r) { GS.list = r || []; GS.off = false; })];
     if (!co.levels) jobs.push(sb.from('org_levels').select('level, name').order('level').then(check).then(function (r) { co.levels = r || []; }, function () { co.levels = []; }));
     if (key) jobs.push(sb.rpc('gs_section', { key_: key }).then(check).then(function (r) { GS.sec[key] = r; }));
-    if (coOwner()) jobs.push(sb.from('gov_security_events').select('id, event, scope, before, after, reason, created_at').like('event', 'structure.%').order('id', { ascending: false }).limit(40)
+    if (coOwner()) jobs.push(sb.from('gov_security_events').select('id, event, scope, before, after, reason, created_at:at').like('event', 'structure.%').order('id', { ascending: false }).limit(40)
       .then(check).then(function (r) { GS.log = r || []; }, function () { GS.log = []; }));
     return Promise.all(jobs);
   }

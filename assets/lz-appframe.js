@@ -223,7 +223,9 @@
   function compactStats(root) {
     q(root, '.grid').forEach(function (g) {
       if (g.classList.contains('lzf-kpis') || g.closest('form,.lzf')) return;
-      var c = kids(g); if (c.length < 2 || !c.every(function (x) { return x.classList.contains('card') && x.querySelector('small') && x.querySelector('h3,strong,b'); })) return;
+      // A figure box is a short label and a number. Cards with buttons, links, pills or fields are records (a project,
+      // a client), not figures, so they keep their full width on a phone (phone check, 22 Dec 2026).
+      var c = kids(g); if (c.length < 2 || !c.every(function (x) { return x.classList.contains('card') && x.querySelector('small') && x.querySelector('h3,strong,b') && !x.querySelector('button,a,input,select,textarea,.pill') && x.textContent.trim().length <= 80; })) return;
       g.classList.add('lzf-kpis'); g.removeAttribute('style'); c.forEach(function (x) { x.classList.remove('card'); x.classList.add('lzf-kpi'); });
     });
   }

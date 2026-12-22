@@ -14,7 +14,7 @@ test("Governance screen gains an Organization tab, not a second admin home", asy
   assert.match(js, /\['org', 'Organization'\]/);
   assert.equal((js.match(/LZOwner\.addPage\(/g) || []).length, 1);
   const html = await read("../admin.html");
-  assert.match(html, /assets\/governance\.js\?v=5/);
+  assert.match(html, /assets\/governance\.js\?v=6/);
 });
 
 test("App units and department placement change only through the checked database functions", async () => {

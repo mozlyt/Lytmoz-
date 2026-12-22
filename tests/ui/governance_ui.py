@@ -6,7 +6,10 @@ BASE=open('tests/ui/owner-stub.js').read()+"\n"+open('tests/ui/governance-stub.j
 R=[]
 def ok(n,c,i=''): R.append((n,bool(c),i))
 GO="(k)=>{var b=document.createElement('button');b.dataset.go=k;b.hidden=true;document.body.appendChild(b);b.click();b.remove();}"
-SUB="(k)=>{document.querySelector('[data-gov-sub=\"'+k+'\"]').click()}"
+# Governance has four sections (Users, Organization, Apps, Security); open the section first, then the page inside it.
+SUB="""async (k)=>{var g={admins:'users',sessions:'users',org:'org',apps:'apps',overview:'security',review:'security',log:'security'}[k];
+ document.querySelector('[data-gov-group="'+g+'"]').click(); await new Promise(r=>setTimeout(r,600));
+ var b=document.querySelector('[data-gov-sub="'+k+'"]:not([data-gov-group])')||document.querySelector('[data-gov-sub="'+k+'"]'); b.click();}"""
 TXT="()=>(document.getElementById('owner-view')||{}).innerText||''"
 async def main():
   async with async_playwright() as p:
@@ -22,6 +25,18 @@ async def main():
       ok(name+": Governance tab appears in the owner app", await ev("!!document.querySelector('[data-go=\"owner:governance\"]')"))
       ok(name+": overview shows database figures and the approval queue", 'Refused actions (24 h)' in t and 'Exception: allow finance.view' in t, t[:100].replace('\n',' | '))
       await pg.screenshot(path=f"docs/evidence/governance/gov-{name}-overview.png", full_page=False)
+      ok(name+": menu has four sections", await ev("[...document.querySelectorAll('[data-gov-group]')].map(b=>b.textContent).join()")=='Users,Organization,Apps,Security')
+      ok(name+": 2-step sign-in starts off and lists who has a code", 'Off' in await ev("document.getElementById('gov-code').innerText") and 'Chy Okafor · no sign-in code yet' in t)
+      ok(name+": trail check and monthly review show on Security", 'Complete' in await ev("document.getElementById('gov-trail').innerText") and 'Continue the review' in t)
+      await pg.click("[data-gov-code='on']"); await pg.wait_for_timeout(600)
+      c=await ev("__RPC.filter(c=>c[0]==='gov_set_admin_code_rule').map(c=>c[1])")
+      ok(name+": Switch on asks a reason and sends gov_set_admin_code_rule", c and c[-1]['on_']==True and c[-1]['why']=='test reason', json.dumps(c[-1:]))
+      await ev(SUB,"review"); await pg.wait_for_timeout(700); t=await ev(TXT)
+      ok(name+": access review lists each role with the person", 'Kofi Boateng' in t and 'Admin: people' in t and 'Kept' in t)
+      await pg.click("[data-gov-keep='11']"); await pg.wait_for_timeout(600)
+      c=await ev("__RPC.filter(c=>c[0]==='gov_review_decide').map(c=>c[1])")
+      ok(name+": Keep sends gov_review_decide", c and c[-1]['item']==11 and c[-1]['keep']==True, json.dumps(c[-1:]))
+      await pg.screenshot(path=f"docs/evidence/governance/gov-{name}-review.png", full_page=False)
       await pg.click("form[data-gov-decide='11'] button[value=approve]"); await pg.wait_for_timeout(600)
       c=await ev("__RPC.filter(c=>c[0]==='gov_decide').map(c=>c[1])")
       ok(name+": Approve sends gov_decide(approve=true)", c and c[-1]['aid']==11 and c[-1]['approve']==True, json.dumps(c[-1:]))
@@ -56,6 +71,7 @@ async def main():
       await ev(SUB,"org"); await pg.wait_for_timeout(700); t=await ev(TXT)
       ok(name+": Organization shows one tree from Lytmoz down to teams", 'Lytmoz' in t and 'Management' in t and 'Web Studio' in t and 'Dev Team' in t and 'Not in a section yet' in t)
       await pg.screenshot(path=f"docs/evidence/governance/gov-{name}-organization.png", full_page=False)
+      ok(name+": Organization shows the business level and the All staff group", 'MOZLYT' in t and 'All staff' in t and '4 people' in t and '1 folder shared with All staff' in t)
       await pg.click("[data-gov-place='2']"); await pg.wait_for_timeout(600)
       ok(name+": Place asks for a section and a reason before anything changes", 'Place Finance in a section' in await ev("window.__LZD.join('|')") and not await ev("__RPC.some(c=>c[0]==='gs_classify')"))
       if await ev("!!document.querySelector('[data-lz-cancel]')"): await pg.click("[data-lz-cancel]"); await pg.wait_for_timeout(300)

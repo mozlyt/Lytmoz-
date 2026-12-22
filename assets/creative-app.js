@@ -4,6 +4,8 @@
 // Round 2 adds the photo editor (assets/creative-photo.js): crop, light and colour, filters, retouch, cut-out, mockups.
 // Round 3 adds the video editor (assets/creative-video.js): timeline, trim, split, words, automatic captions, music,
 // voice-over and AI voice, every shape; and the drama studio and whiteboard (assets/creative-scenes.js).
+// Round 4 adds the blog writer and the campaign planner (assets/creative-words.js), which send drafts to HQ's Blog and
+// Social Media apps, and AI Create (assets/creative-ai.js): free AI pictures and voices with the team's feed.
 // Tools that come in later rounds are marked "Coming soon"; tools that would need a paid AI service are marked
 // "Paid AI" and stay off. Files stay in the private hq-design bucket. Nothing here posts, publishes or spends money.
 (function () {
@@ -21,10 +23,10 @@
       ['post', 'Post & flyer', '🎨', 'go:design'], ['logo', 'Logo maker', '🅻', 'soon'], ['mock', 'Mockups', '📱', 'new:photo:mockup'], ['print', 'Print & cards', '🖨️', 'go:design']]],
     ['Video', 'Like CapCut', [['video', 'Video editor', '🎞️', 'new:video'], ['captions', 'Auto captions', '💬', 'new:video:captions'], ['slides', 'Photo slideshow', '🖼️', 'new:video:add-photos'], ['vo', 'Voice-over', '🔊', 'new:video:sound'],
       ['music', 'Music & sound', '🎵', 'new:video:sound'], ['resize', 'Resize video', '↔️', 'new:video:shape'], ['drama', 'Drama studio', '🎬', 'new:drama'], ['board', 'Whiteboard', '✏️', 'new:whiteboard']]],
-    ['AI Create', 'Like Higgsfield', [['aipic', 'AI picture', '🖼️', 'go:design'], ['aiedit', 'AI photo edit', '🪄', 'soon'], ['aivoice', 'AI voice', '🗣️', 'new:video:sound'], ['aiscript', 'AI script', '📝', 'new:drama'],
+    ['AI Create', 'Like Higgsfield', [['aipic', 'AI picture', '🖼️', 'view:ai'], ['aiedit', 'AI photo edit', '🪄', 'soon'], ['aivoice', 'AI voice', '🗣️', 'view:ai:voice'], ['aiscript', 'AI script', '📝', 'new:drama'],
       ['aivideo', 'AI video', '🎥', 'paid'], ['avatar', 'Talking avatar', '🧑', 'paid'], ['aimusic', 'AI music', '🎶', 'paid'], ['upscale', 'Upscale', '🔍', 'paid']]],
     ['Real estate & 3D', '', [['house', 'House video', '🏠', 'new:house'], ['anim', 'Animation from code', '🧱', 'new:house'], ['listing', 'Listing pack', '📋', 'soon'], ['tour', 'Virtual tour', '🗺️', 'soon']]],
-    ['Words & marketing', '', [['blog', 'Blog writer', '📰', 'go:blog'], ['camp', 'Campaigns', '📣', 'soon'], ['tags', 'Captions & tags', '#️⃣', 'go:design'], ['mail', 'Email & WhatsApp', '✉️', 'go:emailmarketing']]],
+    ['Words & marketing', '', [['blog', 'Blog writer', '📰', 'new:blog'], ['camp', 'Campaign planner', '📣', 'new:campaign'], ['tags', 'Captions & tags', '#️⃣', 'go:design'], ['mail', 'Email & WhatsApp', '✉️', 'go:emailmarketing']]],
     ['Organise', '', [['cal', 'Content calendar', '📅', 'go:socialmedia'], ['lib', 'Library', '🗂️', 'view:projects'], ['kits', 'Brand kits', '⭐', 'go:design'], ['ok', 'Approvals', '✅', 'view:approvals']]]
   ];
   var KIND = { video: ['Video', '🎞️'], house: ['House video', '🏠'], drama: ['Drama', '🎬'], whiteboard: ['Whiteboard', '✏️'], blog: ['Blog', '📰'], campaign: ['Campaign', '📣'], photo: ['Photo', '🖼️'], voice: ['Voice', '🔊'] };
@@ -115,7 +117,7 @@
     var m = /^creative:(\d+)$/.exec(sub || '');
     load().then(function () {
       if (m && !S.error) return openProject(+m[1]);
-      if (S.view === 'editor' || S.view === 'photo' || S.view === 'video' || S.view === 'scenes') S.view = 'home';
+      if (['editor', 'photo', 'video', 'scenes', 'words', 'ai'].indexOf(S.view) >= 0) S.view = 'home';
       paint();
     });
   }
@@ -127,6 +129,8 @@
     if (S.view === 'photo' && S.p && window.LZCreativePhoto) return window.LZCreativePhoto.paint();
     if (S.view === 'video' && S.p && window.LZCreativeVideo) return window.LZCreativeVideo.paint();
     if (S.view === 'scenes' && S.p && window.LZCreativeScenes) return window.LZCreativeScenes.paint();
+    if (S.view === 'words' && S.p && window.LZCreativeWords) return window.LZCreativeWords.paint();
+    if (S.view === 'ai' && window.LZCreativeAI) return window.LZCreativeAI.paint();
     r.innerHTML = wrap(S.view === 'projects' ? projects() : S.view === 'approvals' ? approvals() : S.view === 'menu' ? menu() : home());
     var covers = (S.list.projects || []).map(function (p) { return p.cover_path; }).filter(Boolean).slice(0, 60);
     signed(covers).then(function () {
@@ -196,6 +200,7 @@
     var a = t[3];
     if (a === 'paid') return toast('ok', t[1] + ' needs a paid AI service, so it is off. The owner can decide to switch it on later.');
     if (a === 'soon') return toast('ok', t[1] + ' is coming in a later round of Creative House.');
+    if (a.indexOf('view:ai') === 0) return openAI(a.split(':')[2] || 'picture');
     if (a.indexOf('view:') === 0) { S.view = a.slice(5); return paint(); }
     if (a.indexOf('go:') === 0) return goTab(a.slice(3));
     if (a === 'new:house') return newProject('house', t[0] === 'anim' ? 'Animation' : 'House video');
@@ -203,11 +208,21 @@
     if (a.indexOf('new:video') === 0) return newProject('video', t[0] === 'video' ? 'Video' : t[1], a.split(':')[2]);
     if (a === 'new:drama') return newProject('drama', 'Drama');
     if (a === 'new:whiteboard') return newProject('whiteboard', 'Whiteboard video');
+    if (a === 'new:blog') return newProject('blog', 'Blog article');
+    if (a === 'new:campaign') return newProject('campaign', 'Campaign');
+  }
+  function openAI(tab, prefill) {
+    if (!window.LZCreativeAI) return toast('ok', 'AI Create is not loaded. Refresh HQ and try again.');
+    closeEditors(); S.view = 'ai'; S.p = null;
+    try { history.replaceState(null, '', '#creative'); } catch (e) {}
+    return window.LZCreativeAI.open(helpers(), tab, prefill);
   }
   function closeEditors() {
     if (window.LZCreativePhoto) window.LZCreativePhoto.close();
     if (window.LZCreativeVideo) window.LZCreativeVideo.close();
     if (window.LZCreativeScenes) window.LZCreativeScenes.close();
+    if (window.LZCreativeWords) window.LZCreativeWords.close();
+    if (window.LZCreativeAI) window.LZCreativeAI.close();
   }
   // Opens another HQ screen the way HQ's own links do (HQ listens for clicks on [data-go]).
   function goTab(tab) {
@@ -217,7 +232,7 @@
 
   // ---------- projects ----------
   function newProject(kind, name, tab) {
-    return UI.ask({ title: 'New ' + name.toLowerCase(), label: 'Name', placeholder: kind === 'house' ? 'For example: East Legon villa' : kind === 'photo' ? 'For example: Massage gun product photo' : kind === 'drama' ? 'For example: The long week' : kind === 'whiteboard' ? 'For example: How to get your business online' : 'For example: Massage gun promo', ok: 'Create' }).then(function (title) {
+    return UI.ask({ title: 'New ' + name.toLowerCase(), label: 'Name', placeholder: kind === 'house' ? 'For example: East Legon villa' : kind === 'photo' ? 'For example: Massage gun product photo' : kind === 'drama' ? 'For example: The long week' : kind === 'whiteboard' ? 'For example: How to get your business online' : kind === 'blog' ? 'For example: Why every shop needs a website' : kind === 'campaign' ? 'For example: Christmas massage gun offer' : 'For example: Massage gun promo', ok: 'Create' }).then(function (title) {
       title = String(title || '').trim(); if (!title) return;
       var brand = S.brand === 'all' ? (kind === 'house' ? 'real_estate' : 'lytmoz') : S.brand;
       var data = kind === 'house' ? { camera: 'orbit', light: 'sunset', seconds: 15, format: '9:16', overlay: { title: title, line: '', contact: '' } } : kind === 'video' ? { format: '9:16', clips: [] } : {};
@@ -225,6 +240,13 @@
         return load().then(function () { return openProject(r.id, tab); });
       });
     }).catch(function (e) { toast('fail', e); });
+  }
+  // A new project made from something that already exists (an AI picture or voice, a campaign post's picture).
+  function newFrom(kind, title, data, tab) {
+    var brand = S.brand === 'all' ? 'lytmoz' : S.brand;
+    return rpc('studio_save', { id_: null, kind_: kind, title_: String(title || 'Untitled').trim().slice(0, 120) || 'Untitled', brand_: brand, project_id_: null, data_: data || {}, base_version_: null })
+      .then(function (r) { return load().then(function () { return openProject(r.id, tab); }); })
+      .catch(function (e) { toast('fail', e); });
   }
   function openProject(id, tab) {
     closeEditors();
@@ -245,6 +267,11 @@
         S.p = p; S.view = 'scenes';
         try { history.replaceState(null, '', '#creative-' + id); } catch (e) {}
         return window.LZCreativeScenes.open(p, helpers(), tab);
+      }
+      if ((p.kind === 'blog' || p.kind === 'campaign') && window.LZCreativeWords) {
+        S.p = p; S.view = 'words';
+        try { history.replaceState(null, '', '#creative-' + id); } catch (e) {}
+        return window.LZCreativeWords.open(p, helpers(), tab);
       }
       if (p.kind !== 'house') { S.view = 'projects'; paint(); return toast('ok', 'This kind of project opens in a later round of Creative House.'); }
       p.data = p.data || {}; S.p = p; S.view = 'editor'; S.rec = null; S.frameOk = false;
@@ -323,7 +350,8 @@
   function helpers() {
     return { rpc: rpc, upload: upload, signed: signed, url: url, toast: toast, root: root, wrap: wrap, esc: esc, BRAND: BRAND, slug: CC.slug,
       save: function (quiet) { return save(quiet); }, callAI: callAI, canApprove: canApprove, waLink: CC.waLink, copy: copy,
-      ask: function (o) { return UI.ask(o); }, confirm: function (o) { return UI.confirm(o); } };
+      ask: function (o) { return UI.ask(o); }, confirm: function (o) { return UI.confirm(o); },
+      perm: function (k) { return S.list ? S.list[k] : undefined; }, go: goTab, openAI: openAI, newFrom: newFrom };
   }
   function canApprove() { return !!(S.list && S.list.can_approve); }
   function setOpt(k, v) { S.p.data[k] = k === 'seconds' ? +v : v; paintHouse(); }

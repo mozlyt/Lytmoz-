@@ -266,3 +266,23 @@ Checks:
   MP4 (H.264) where Chrome offers it, otherwise WebM.
 - Migration `20261222200000` and the updated `design-ai` function (actions `voice` and `captions`) must be in place
   first. AI voice and captions use the same Cloudflare token and Account ID as AI backgrounds.
+
+## App 47: Creative House (round 4, blog writer, campaign planner and AI Create)
+
+- `npm test` runs `tests/creative-words-contract.test.mjs`: blog web address parts the Blog app accepts, the draft
+  checked the way `blog_post_save` checks it, an article preview that escapes everything and links only to https,
+  campaign plans cleaned, sorted and limited to 40 posts, post dates in Accra time, posts that go to the Social Media
+  calendar only as drafts on registered channels (never WhatsApp), the plan as text and as a table, AI picture styles,
+  what is left of today's free allowance, the feed, that round 4 is wired in and loaded in order, that the words tools
+  never post, publish or pay, and that the database update is additive and locked down.
+- `tests/db/creative_words_test.sql` runs after migration `20261222210000` and rolls everything back: the AI feed (AI
+  pictures and voices only, whose each item is, what is left today, no keys), taking an item out of the feed and back
+  (only its maker or a template manager, the file stays), what a blog or campaign may keep (post pictures and covers
+  must be in storage, at most 40 posts, articles up to 50,000 characters), a Blog draft sent and updated with Blog
+  rights only, Social Media drafts on their day sent and updated with Social Media rights only, and what stays closed.
+- Checked on a 360 px phone screen in Chrome with a stand-in backend: two AI pictures in the 3D-render style, the feed,
+  taking one out, editing one in the photo editor, an AI voice used in a new video, the paid tools shown as off; a blog
+  article written, flagged for a health claim, previewed without running any script, and sent to the Blog twice (one
+  draft, updated); a 7-day campaign planned for four platforms, a post picture made, a caption written again, a
+  disease claim flagged, and two posts put in the calendar twice (two drafts, updated), with TikTok and WhatsApp left
+  out because they have no channel. No screen scrolls sideways.

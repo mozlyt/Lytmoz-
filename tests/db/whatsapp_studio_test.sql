@@ -1,4 +1,4 @@
--- Apps 41 WhatsApp and 52 Studio (migration 20261222070000). Rolled back at the end.
+-- Apps 41 WhatsApp and 52 Studio (migration 20261222080000). Rolled back at the end.
 -- Run as the database admin after the migration (nothing is kept). Uses the owner, one active staff member without
 -- WhatsApp or Studio rights, and one client. Areas: WA the WhatsApp log; ACCESS who may use it; GOV the app switch;
 -- STUDIO the read-only view; KEEP the log is kept and the tables stay closed.

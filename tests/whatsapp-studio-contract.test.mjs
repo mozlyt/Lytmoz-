@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const admin=read('../admin.html'),wa=read('../assets/whatsapp-app.js'),st=read('../assets/hq-studio-app.js');
-const sql=read('../supabase/migrations/20261222070000_app41_52_whatsapp_studio.sql');
+const sql=read('../supabase/migrations/20261222080000_app41_52_whatsapp_studio.sql');
 const fn=name=>{const i=sql.indexOf('function public.'+name+'(');assert.ok(i>0,name);return sql.slice(i,sql.indexOf('$$;',sql.indexOf('$$',i)+2));};
 // load a screen script with just enough of LZ to reach its pure helpers
 function load(src,name){const w={LZ:{sb:{},esc:String,ui:{for:()=>({})},cfg:{}}};const ctx={window:w,document:{addEventListener(){}},console};vm.runInNewContext(src,ctx);return w[name];}

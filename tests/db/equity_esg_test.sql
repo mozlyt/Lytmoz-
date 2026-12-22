@@ -26,7 +26,7 @@ declare got text; begin
 insert into v select 'owner', id::text from public.profiles where role='admin' order by created_at limit 1;
 insert into v select 'staff', s.profile_id::text from public.staff s join public.profiles p on p.id=s.profile_id
  where p.role='staff' and s.status='active' and not public.has_permission_for(s.profile_id,'equity.view') order by s.added_at limit 1;
-insert into v select 'client', id::text from public.profiles where role='client' order by created_at limit 1;
+insert into v select 'client', p.id::text from public.profiles p where p.role='client' and not exists (select 1 from public.staff s where s.profile_id=p.id and s.status='active') order by p.created_at limit 1;
 insert into v select 'sec0', count(*)::text from public.gov_security_events where event like 'equity.%';
 select pg_temp.eq('SETUP','a staff member without equity rights exists', 'select (pg_temp.g(''staff'') is not null)::text', 'true');
 

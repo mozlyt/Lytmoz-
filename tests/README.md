@@ -199,3 +199,16 @@ Checks:
 - `tests/db/whatsapp_studio_test.sql` runs after migration `20261222080000` and rolls everything back: logging and
   voiding WhatsApp conversations, who may use WhatsApp and Studio, the app switches in Governance, HQ's figures and the
   connected businesses in Studio, and that the log cannot be rewritten.
+
+## App 47: Design Studio
+
+- `npm test` runs `tests/design-studio-contract.test.mjs`: the sizes, "Resize for all", the claims check, PDF export
+  and the cut-out maths in `assets/design-core.js`; that Design Studio lives inside App 47 (HQ keeps 79 apps); that the
+  `hq-design` bucket is private with no delete rule; that the Cloudflare token keeps the owner-only, authenticator-code
+  and Vault rules; that AI backgrounds use Cloudflare's free FLUX-1 schnell with a hard cap of 160 a day and no paid
+  Google image model; and that the cut-out loads only HQ's own copy of ONNX Runtime and the U²-NetP model.
+- `tests/db/design_studio_test.sql` runs after migration `20261222160000` and rolls everything back: who may open
+  Design Studio, uploads, saving and versions, approval (nobody approves their own design), templates, brand kits,
+  attaching to Social Media posts, the bin, the owner's settings, the App 47 switch, and that the tables stay closed.
+- The new `design-ai` server function must be deployed for AI words and AI backgrounds. AI backgrounds also need a
+  Cloudflare Workers AI token and Account ID, saved by the owner in Design Studio → AI settings.

@@ -322,6 +322,6 @@
   };
 
   LZ.frame = F;
-  F.auto(['plm', 'shippingdelivery', 'emailmarketing', 'socialmedia', 'marketingautomation', 'events', 'surveys', 'loyalty', 'leads', 'employees', 'attendance', 'learning', 'notifications', 'budget', 'fixedassets', 'servicecontracts', 'pt', 'ts', 'pl', 'ap', 'fs', 'hd', 'td', 'av', 'wb', 'ec', 'sl']);
+  F.auto(['plm', 'shippingdelivery', 'emailmarketing', 'socialmedia', 'marketingautomation', 'events', 'surveys', 'loyalty', 'leads', 'employees', 'attendance', 'learning', 'notifications', 'budget', 'fixedassets', 'equity', 'servicecontracts', 'pt', 'ts', 'pl', 'ap', 'fs', 'hd', 'td', 'av', 'wb', 'ec', 'sl']);
   ['pt', 'ts', 'pl', 'ap', 'fs', 'hd', 'td', 'av', 'wb', 'ec', 'sl'].forEach(function (k) { F.LIGHT[k] = 1; });
 })();

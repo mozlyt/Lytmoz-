@@ -39,8 +39,16 @@ async function call(net: Fetch, auth: string, path: string, method = "GET", body
 }
 
 // The website's files. index.html is the site; 404.html is the same page, so any path shows it; _headers adds safe headers.
-export function siteFiles(html: string): File[] {
-  return [{ path: "/index.html", body: html, type: "text/html" }, { path: "/404.html", body: html, type: "text/html" }];
+export function siteFiles(html: string, slug?: string): File[] {
+  const page = slug ? withForms(html, slug) : html;
+  return [{ path: "/index.html", body: page, type: "text/html" }, { path: "/404.html", body: page, type: "text/html" }];
+}
+// Contact forms: published pages load lytmoz.com/assets/site-forms.js, which sends forms to HQ (Website Builder).
+export const FORMS_SRC = "https://lytmoz.com/assets/site-forms.js?v=1";
+export function withForms(html: string, slug: string): string {
+  if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(slug) || html.includes(FORMS_SRC)) return html;
+  const tag = '<script src="' + FORMS_SRC + '" data-site="' + slug + '" defer></script>';
+  return /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, tag + "</body>") : html + tag;
 }
 export function offlineFiles(name: string): File[] {
   const n = String(name || "This website").replace(/[&<>"']/g, "");

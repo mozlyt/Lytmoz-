@@ -33,9 +33,10 @@
     if (r.error || !r.data || !r.data.html) return gone();
     if (r.data.home && /^https:\/\/[a-z0-9.-]+$/.test(r.data.home)) { location.replace(r.data.home + '/'); return; } // its own address (Cloudflare Pages or the client's domain)
     document.title = r.data.name;
-    main.innerHTML = '<iframe title="' + String(r.data.name).replace(/[&<>"']/g, '') + '" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>';
+    main.innerHTML = '<iframe title="' + String(r.data.name).replace(/[&<>"']/g, '') + '" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>';
     main.style.height = '100%';
-    main.querySelector('iframe').srcdoc = r.data.html;
+    var tag = '<script src="https://lytmoz.com/assets/site-forms.js?v=1" data-site="' + slug + '" defer><\/script>'; // contact forms reach HQ
+    main.querySelector('iframe').srcdoc = /<\/body>/i.test(r.data.html) ? r.data.html.replace(/<\/body>(?![\s\S]*<\/body>)/i, tag + '</body>') : r.data.html + tag;
   }, gone);
 })();
 </script>

@@ -451,7 +451,7 @@
 <script src="assets/marketing-automation-app.js?v=1"></script>
 <script src="assets/events-app.js?v=2"></script>
 <script src="assets/surveys-feedback-app.js?v=2"></script>
-<script src="assets/mail-app.js?v=1"></script>
+<script src="assets/mail-app.js?v=2"></script>
 <script src="assets/loyalty-gift-cards-app.js?v=1"></script>
 <script src="assets/crm-app.js?v=3"></script>
 <script src="assets/product-lifecycle-app.js?v=1"></script>
@@ -1216,7 +1216,7 @@
       sb.from('position_assignments').select('position_id, profile_id, ends_on').then(check, function () { return []; }),
       sb.rpc('org_directory').then(check, function () { return []; }), sb.from('teams').select('id, name, department_id, leader, is_active').order('name').then(check, function () { return []; }),
       coOwner() ? sb.from('permission_grants').select('permission, position_id, department_id, profile_id, deny').then(check, function () { return []; }) : Promise.resolve([])
-    ]).then(function (r) { co.asg = r[10] || []; co.dir = r[11] || []; co.teams = r[12] || []; co.grants = r[13] || []; co.people = r[0] || []; co.depts = r[1]; co.members = r[2]; co.rules = r[3].rules || {}; co.invites = r[4] || []; co.posts = r[5] || []; co.pos = r[6] || []; co.reqs = r[7] || []; ws.me = r[8] || (coOwner() ? null : { positions: [], permissions: [] }); co.perms = r[9] || []; co.loaded = true; if (!coOwner()) wsNav(); renderCompany(); seatSync(); renderWs(); loadStaffWork(); roomLoad(); roomLive(); if (!coOwner()) mountStaffChat(); })
+    ]).then(function (r) { co.asg = r[10] || []; co.dir = r[11] || []; co.teams = r[12] || []; co.grants = r[13] || []; co.people = r[0] || []; co.depts = r[1]; co.members = r[2]; co.rules = r[3].rules || {}; co.invites = r[4] || []; co.posts = r[5] || []; co.pos = r[6] || []; co.reqs = r[7] || []; ws.me = r[8] || (coOwner() ? null : { positions: [], permissions: [] }); co.perms = r[9] || []; co.loaded = true; if (!coOwner()) { wsNav(); mailMemberCheck(); } renderCompany(); seatSync(); renderWs(); loadStaffWork(); roomLoad(); roomLive(); if (!coOwner()) mountStaffChat(); })
       .catch(function (err) { $('co-view').innerHTML = $('ws-view').innerHTML = '<p class="msg err">' + esc(err.message) + '</p>'; });
   }
   function deptCard(d) {
@@ -1642,6 +1642,8 @@
   var AUTO_POS = { dept_head: 'Given automatically to everyone who heads a department.', team_lead: 'Given automatically to everyone who leads a team.' };
   var invReqN = 0;
   function hasPerm(k) { return coOwner() || !!(ws.me && ws.me.permissions.indexOf(k) >= 0); }
+  // Staff given a company email address (Email & Inbox) see the app even without an email permission.
+  function mailMemberCheck() { if (ws.mailMember) return; sb.rpc('mail_can', { what: 'member' }).then(function (r) { if (r && r.data === true) { ws.mailMember = true; wsNav(); } }, function () {}); }
   function myBlocks() {
     var seen = {}, out = [];
     ((ws.me && ws.me.positions.length) ? ws.me.positions : [{ blocks: (ws.me && ws.me.settings && ws.me.settings.default_blocks) || ['duties', 'work', 'dept'] }]).forEach(function (p) { (p.blocks || []).forEach(function (b) { if (BLOCKS[b] && !seen[b] && (!BLOCKS[b][3] || hasPerm(BLOCKS[b][3]))) { seen[b] = 1; out.push(b); } }); });
@@ -1673,7 +1675,7 @@
     if (hasPerm('content.view') || hasPerm('content.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="socialmedia">' + IC('megaphone') + '<span>Social Media</span></button>' + html;
     if (hasPerm('marketingautomation.view') || hasPerm('marketingautomation.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="marketingautomation">' + IC('flow') + '<span>Marketing Automation</span></button>' + html;
     if (hasPerm('events.view') || hasPerm('events.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="events">' + IC('calendar') + '<span>Events</span></button>' + html;
-    if (hasPerm('email.inbox') || hasPerm('email.send')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="mail">' + IC('inbox') + '<span>Email &amp; Inbox</span></button>' + html;
+    if (hasPerm('email.inbox') || hasPerm('email.send') || hasPerm('email.aliases') || ws.mailMember) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="mail">' + IC('inbox') + '<span>Email &amp; Inbox</span></button>' + html;
     if (hasPerm('surveys.view') || hasPerm('surveys.respond') || hasPerm('surveys.manage')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="surveys">' + IC('star') + '<span>Surveys &amp; Feedback</span></button>' + html;
     if (hasPerm('loyalty.view') || hasPerm('loyalty.manage') || hasPerm('loyalty.redeem')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="loyalty">' + IC('tag') + '<span>Loyalty &amp; Gift Cards</span></button>' + html;
     if (hasPerm('plm.view') || hasPerm('plm.manage') || hasPerm('plm.review')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="plm">' + IC('blocks') + '<span>Product Lifecycle</span></button>' + html;

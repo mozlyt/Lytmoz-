@@ -8,7 +8,7 @@ function load(src,name){const ctx={document:{addEventListener(){},getElementById
 const fn=name=>{const i=sql.indexOf('function public.'+name+'(');assert.ok(i>0,name);return sql.slice(i,sql.indexOf('end $$',i));};
 
 test('Blog and Forum are built apps in the catalogue, each with its own panel, route and script',()=>{
- assert.ok(admin.includes("[24, 'Blog', 'edit', ['blog']"));assert.ok(admin.includes("[25, 'Forum', 'chat', ['forum']"));
+ assert.ok(admin.includes("[24, 'Blog', 'edit', ['blog']"));assert.ok(admin.includes("[25, 'Forum topics', 'chat', ['forum']"));
  for(const [k,root,g,src] of [['blog','blog-root','LZBlog','blog-app.js'],['forum','forum-root','LZForum','forum-app.js']]){
   assert.ok(admin.includes('data-panel="'+k+'"'));assert.ok(admin.includes('id="'+root+'"'));assert.ok(admin.includes('assets/'+src));
   assert.ok(admin.includes("tab === '"+k+"' && window."+g));assert.ok(admin.includes('data-go="'+k+'"'));}

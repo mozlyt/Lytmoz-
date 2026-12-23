@@ -101,7 +101,7 @@
 <div class="wrap hq">
 <nav class="hq-nav" aria-label="Client HQ">
 <p class="ws muted" id="ws-name">Your workspace</p>
-<button type="button" class="nav-i" data-view="overview" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-overview"/></svg><span>Overview</span><b class="nb" id="nb-overview" hidden></b></button><button type="button" class="nav-i" data-view="projects"><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><span>My projects</span><b class="nb" id="nb-projects" hidden></b></button><button type="button" class="nav-i" data-view="sites"><svg class="ic" aria-hidden="true"><use href="#i-sites"/></svg><span>Websites & apps</span><b class="nb" id="nb-sites" hidden></b></button><button type="button" class="nav-i" data-view="services"><svg class="ic" aria-hidden="true"><use href="#i-services"/></svg><span>Request a service</span><b class="nb" id="nb-services" hidden></b></button><button type="button" class="nav-i" data-view="files"><svg class="ic" aria-hidden="true"><use href="#i-files"/></svg><span>Files & content</span><b class="nb" id="nb-files" hidden></b></button><button type="button" class="nav-i" data-view="team"><svg class="ic" aria-hidden="true"><use href="#i-team"/></svg><span>My team</span><b class="nb" id="nb-team" hidden></b></button><button type="button" class="nav-i" data-view="billing"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><span>Billing</span><b class="nb" id="nb-billing" hidden></b></button><button type="button" class="nav-i" data-view="chat"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span>Messages</span><b class="nb" id="nb-chat" hidden></b></button><button type="button" class="nav-i" data-view="support"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg><span>Support</span><b class="nb" id="nb-support" hidden></b></button><button type="button" class="nav-i" data-view="more"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span>More</span></button>
+<button type="button" class="nav-i" data-view="overview" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-overview"/></svg><span>Overview</span><b class="nb" id="nb-overview" hidden></b></button><button type="button" class="nav-i" data-view="projects"><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><span>My projects</span><b class="nb" id="nb-projects" hidden></b></button><button type="button" class="nav-i" data-view="sites"><svg class="ic" aria-hidden="true"><use href="#i-sites"/></svg><span>Websites & apps</span><b class="nb" id="nb-sites" hidden></b></button><button type="button" class="nav-i" data-view="services"><svg class="ic" aria-hidden="true"><use href="#i-services"/></svg><span>Request a service</span><b class="nb" id="nb-services" hidden></b></button><button type="button" class="nav-i" data-view="files"><svg class="ic" aria-hidden="true"><use href="#i-files"/></svg><span>Files & content</span><b class="nb" id="nb-files" hidden></b></button><button type="button" class="nav-i" data-view="team"><svg class="ic" aria-hidden="true"><use href="#i-team"/></svg><span>My team</span><b class="nb" id="nb-team" hidden></b></button><button type="button" class="nav-i" data-view="billing"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><span>Billing</span><b class="nb" id="nb-billing" hidden></b></button><button type="button" class="nav-i" data-view="chat"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span>Messages</span><b class="nb" id="nb-chat" hidden></b></button><button type="button" class="nav-i" data-view="more"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span>More</span></button>
 </nav>
 
 <main class="hq-main stack" style="gap:22px">
@@ -116,7 +116,7 @@
 </div>
 <section id="sg-portal" class="card stack" hidden><h2 style="font-size:18px">Documents to sign</h2><div id="sg-list" class="stack"></div><p class="muted" style="margin:0;font-size:13px">You open the document, type your name and draw your signature. Lytmoz keeps a record of who signed, when, and the exact file.</p></section>
 <div id="rate-prompt" class="card rate-prompt" hidden><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><div><strong id="rate-prompt-t">How did we do?</strong><p class="muted" style="margin:2px 0 0;font-size:14px">Your project has been delivered. Rate it in a few seconds; it goes straight to Lytmoz.</p></div><button type="button" class="btn small" data-go="projects" data-rate-jump>Rate the project</button></div>
-<div id="empty" class="card stack" hidden><p style="margin:0;line-height:1.6;color:var(--soft)">Tell us about your idea or your business any time. Our team replies in <button type="button" class="linkish" data-go="support">Support</button> and on WhatsApp. When we start a project together, its progress and invoices appear here.</p><div class="row"><a class="btn ghost small" href="/services/">Explore our services</a><a class="btn ghost small" href="/#pricing">See pricing</a></div></div>
+<div id="empty" class="card stack" hidden><p style="margin:0;line-height:1.6;color:var(--soft)">Tell us about your idea or your business any time. Our team replies in <button type="button" class="linkish" data-go="chat">Messages</button> and on WhatsApp. When we start a project together, its progress and invoices appear here.</p><div class="row"><a class="btn ghost small" href="/services/">Explore our services</a><a class="btn ghost small" href="/#pricing">See pricing</a></div></div>
 <section class="card stack"><h2 style="font-size:18px">Quick actions</h2><div class="row" style="gap:10px">
 <button type="button" class="btn small" data-go="services"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Request a service</button>
 <button type="button" class="btn small ghost" data-go="files"><svg class="ic" aria-hidden="true"><use href="#i-files"/></svg>Send files</button>
@@ -229,20 +229,17 @@
 </section>
 
 <section data-v="chat" class="stack" hidden>
-<div class="head"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><div><h1 class="serif h">Messages</h1><p class="muted sub">Chat with Lytmoz and with other clients who are online.</p></div></div>
-<div id="chat-root"></div>
-</section>
-
-<section data-v="support" class="stack" hidden>
-<div class="head"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg><div><h1 class="serif h">Support</h1><p class="muted sub">Message the Lytmoz team. We reply here and on WhatsApp.</p></div></div>
+<div class="head"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><div><h1 class="serif h">Messages</h1><p class="muted sub">Write to the Lytmoz support team here, and chat with other clients who are online. We also reply on WhatsApp.</p></div></div>
 <section class="card stack" id="messages-card">
-<div class="row between"><h2 style="font-size:18px">Messages with Lytmoz</h2><a class="muted" style="font-size:13px" id="wa-link" target="_blank" rel="noopener">Prefer WhatsApp?</a></div>
+<div class="row between"><h2 style="font-size:18px">Lytmoz support team</h2><a class="muted" style="font-size:13px" id="wa-link" target="_blank" rel="noopener">Prefer WhatsApp?</a></div>
 <div id="thread" class="stack" style="gap:10px;max-height:460px;overflow-y:auto"></div>
 <form id="msg-form" class="stack" style="gap:10px">
 <label>Write to us<textarea name="text" rows="3" maxlength="4000" required placeholder="What would you like to build, fix or grow?"></textarea></label>
 <div class="row"><button class="btn" type="submit">Send message</button><p id="msg-msg" class="msg" role="status"></p></div>
 </form>
 </section>
+
+<div id="chat-root"></div>
 </section>
 
 <section data-v="more" class="stack" hidden>
@@ -484,7 +481,7 @@
     if (o.momo_number) out.push('<div class="method"><strong>Mobile Money' + (o.momo_network ? ' · ' + esc(o.momo_network) : '') + '</strong>' + copyRow('Number', o.momo_number) + copyRow('Name', o.momo_name) + copyRow('Reference', inv ? ref : '') + '<p class="muted">Check that the name matches before you send. Use ' + esc(ref) + ' as the reference so we can match your payment.</p></div>');
     if (o.bank_account_number) out.push('<div class="method"><strong>Bank transfer</strong>' + copyRow('Bank', o.bank_name) + copyRow('Account name', o.bank_account_name) + copyRow('Account number', o.bank_account_number) + copyRow('Branch', o.bank_branch) + copyRow('Reference', inv ? ref : '') + '</div>');
     if (o.instructions) out.push('<p class="muted" style="margin:0;font-size:14px;white-space:pre-wrap">' + esc(o.instructions) + '</p>');
-    if (!out.length && !canPayOnline(inv)) out.push('<p class="muted" style="margin:0">Payment details are being set up. Message us in <button type="button" class="linkish" data-go="support">Support</button> or on WhatsApp and we will send them right away.</p>');
+    if (!out.length && !canPayOnline(inv)) out.push('<p class="muted" style="margin:0">Payment details are being set up. Message us in <button type="button" class="linkish" data-go="chat">Messages</button> or on WhatsApp and we will send them right away.</p>');
     return out.join('');
   }
   function amountFor(inv) {
@@ -616,18 +613,20 @@
   }
   try { applyServices(JSON.parse(localStorage.getItem('lz-site-v1') || 'null')); } catch (e) {}
   sb.rpc('public_site').then(function (r) { if (r && r.data) { applyServices(r.data); try { localStorage.setItem('lz-site-v1', JSON.stringify(r.data)); } catch (e) {} } }, function () {});
-  function badge(view, n) { var b = $('nb-' + view); if (!b) return; b.textContent = n; b.hidden = !n; }
+  var unread = { chat: 0, support: 0 };
+  function badge(view, n) { if (view === 'support' || view === 'chat') { unread[view] = n; view = 'chat'; n = unread.chat + unread.support; } var b = $('nb-' + view); if (!b) return; b.textContent = n; b.hidden = !n; }
   var ICON = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
   var empty = function (t) { return '<p class="muted" style="margin:0">' + t + '</p>'; };
 
   // Navigation
   function show(view) {
+    if (view === 'support') view = 'chat'; // Support is now the top of Messages (23 Dec 2026)
     if (!document.querySelector('[data-v="' + view + '"]')) view = 'overview';
     document.querySelectorAll('[data-v]').forEach(function (s) { s.hidden = s.dataset.v !== view; });
     var navView = ['profile', 'settings', 'contact', 'privacy', 'help'].indexOf(view) >= 0 ? 'more' : view;
     document.querySelectorAll('.nav-i').forEach(function (b) { if (b.dataset.view === navView) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     try { history.replaceState(null, '', '#' + view); } catch (e) {}
-    if (view === 'support') { $('thread').scrollTop = $('thread').scrollHeight; setSeen('support'); badge('support', 0); }
+    if (view === 'chat') { $('thread').scrollTop = $('thread').scrollHeight; setSeen('support'); badge('support', 0); }
     if (view === 'projects' && projNews.upd) { setSeen('updates'); projNews.upd = 0; projBadge(); }
     if (view === 'services' && Object.keys(svcMap).length) { setSeen('svc', JSON.stringify(svcMap)); badge('services', 0); }
     window.scrollTo(0, 0);

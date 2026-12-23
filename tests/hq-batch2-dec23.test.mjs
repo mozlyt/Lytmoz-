@@ -12,7 +12,7 @@ const apps = [...block.matchAll(/\[(\d+), '([^']+)', '[a-z-]+', \[([^\]]*)\], '[
 test('every app is still in the register, and merged apps name the app they sit in', () => {
   assert.equal(apps.length, 79);
   const inside = Object.fromEntries(apps.filter((a) => a.inside).map((a) => [a.n, a.inside]));
-  assert.deepEqual(inside, { 50: 76, 51: 53, 52: 48 });
+  assert.deepEqual(inside, { 25: 40, 50: 76, 51: 53, 52: 48, 60: 72 });
 });
 
 test('no screen has two homes', () => {

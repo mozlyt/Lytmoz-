@@ -15,9 +15,12 @@ test('only explicit opt-in contacts are eligible for campaign audiences',()=>{
  assert.match(sql,/consent_status='subscribed'/);assert.match(sql,/consented_at is not null and consent_source is not null/);
  assert.match(sql,/email_marketing_contact_save/);assert.match(sql,/email_marketing_contacts_email_key/);
 });
-test('campaign preparation does not implement email delivery or pretend to send',()=>{
- assert.doesNotMatch(app,/sendEmail|send_email|smtp|fetch\(/i);assert.match(app,/No email delivery provider is connected/);
- assert.match(sql,/status in \('draft','ready','archived'\)/);
+test('campaign sending goes only through the campaign-send function, after a test, when the owner presses Send (23 Dec 2026)',()=>{
+ const send=mig('_app58_email_sending.sql');
+ assert.doesNotMatch(app,/smtp|api\.resend\.com/i);assert.match(app,/\/functions\/v1\/campaign-send/);
+ assert.match(app,/data-em-confirm="send"/);assert.match(app,/Yes, send it/);
+ assert.match(send,/Send yourself a test of this version first/);assert.match(send,/when 'send' then public\.is_admin\(\)/);
+ assert.match(send,/c\.consent_status = 'subscribed' and c\.consented_at is not null/);
 });
 test('all direct table access is revoked and the event history is append-only',()=>{
  assert.match(sql,/enable row level security/);assert.match(sql,/revoke all on public\.email_marketing_contacts/);

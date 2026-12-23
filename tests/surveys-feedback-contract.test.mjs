@@ -44,7 +44,7 @@ test('management and response RPCs require active staff and the correct permissi
  assert.ok(sql.includes('surveys.manage'));
 });
 test('survey UI clearly excludes public links and external distribution',()=>{
- assert.ok(app.includes('Public survey links, anonymous external submissions, automated email distribution'));
+ assert.ok(app.includes('public link anyone can answer'));assert.ok(app.includes('Automated email distribution'));
  assert.doesNotMatch(app,/sendEmail|smtp|oauth|access_token|stripe/i);
 });
 

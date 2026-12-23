@@ -1,6 +1,6 @@
 // App 24 — Blog: articles from draft to review to published, with categories and a full history.
-// Writers draft and send for review; publishers publish, unpublish and archive. Articles stay inside HQ:
-// nothing here is shown on lytmoz.com.
+// Writers draft and send for review; publishers publish, unpublish and archive. Published articles show on lytmoz.com/blog/:
+// drafts and articles in review stay inside HQ.
 (function(){
  if(!window.LZ)return;
  var LZ=window.LZ,sb=LZ.sb,esc=LZ.esc,UI=LZ.ui.for('Blog', 'edit');
@@ -40,7 +40,7 @@
  }
  function reader(){var p=S.post;return '<button class="btn small ghost" data-bl-back>Back</button><article class="card stack"><div class="row between" style="gap:8px;flex-wrap:wrap"><h3 style="margin:0">'+esc(p.title)+'</h3><span class="pill">'+esc(ST[p.status]||p.status)+'</span></div><div class="muted">'+esc([cat(p.category_id),p.author_name,p.published_at?'published '+when(p.published_at):''].filter(Boolean).join(' · '))+'</div>'+(p.excerpt?'<p class="muted" style="margin:0"><em>'+esc(p.excerpt)+'</em></p>':'')+'<div>'+paras(p.body)+'</div>'+actions(p)+'</article><div class="card stack"><strong>History</strong>'+(p.history||[]).map(function(h){return '<div class="muted">'+esc(when(h.at))+' · '+esc(EV[h.event]||h.event)+(h.by?' by '+esc(h.by):'')+(h.note?': '+esc(h.note):'')+'</div>';}).join('')+'</div>';}
  function paint(){var r=root();if(!r)return;if(S.error){r.innerHTML='<p class="msg err">'+esc(S.error)+'</p><button class="btn ghost" data-bl-retry>Try again</button>';return;}if(!S.data){r.innerHTML='<p class="muted">Loading…</p>';return;}
-  r.innerHTML=(S.view==='edit'?editor():S.view==='read'&&S.post?reader():list())+'<div class="card"><strong>Where articles show</strong><p class="muted" style="margin:0">Articles are kept inside HQ. Publishing marks an article ready and final; it is not shown on lytmoz.com until a public blog page is added.</p></div>';}
+  r.innerHTML=(S.view==='edit'?editor():S.view==='read'&&S.post?reader():list())+'<div class="card"><strong>Where articles show</strong><p class="muted" style="margin:0">Drafts and articles in review stay inside HQ. Publishing puts the article on the public blog at lytmoz.com/blog/; unpublish or archive takes it off again.</p></div>';}
  function openPost(id){return rpc('blog_post_get',{id_:id}).then(function(p){S.post=p;S.view='read';paint();}).catch(function(e){UI.fail(friendly(e));});}
  function fail(f,x){var m=f.querySelector('.msg');if(m){LZ.setMsg(m,friendly(x),'err');m.hidden=false;}}
  document.addEventListener('input',function(e){var t=e.target;if(t.name==='title'&&t.form&&t.form.id==='bl-edit'){var s=t.form.querySelector('[name="slug"]');if(s&&s.dataset.blSlug==='auto')s.value=slugify(t.value);}else if(t.name==='slug'&&t.form&&t.form.id==='bl-edit')t.dataset.blSlug='kept';});
@@ -55,7 +55,7 @@
    var go=function(v){return rpc('blog_post_move',{id_:p.id,to_:to,note_:v&&v.note||''});};
    var after=function(ok){if(ok)return load().then(function(){return openPost(p.id);});};
    if(needs)UI.ask({title:label+' "'+p.title+'"?',fields:[{name:'note',label:'Reason',type:'textarea',required:true,min:3}],action:label,run:go,done:'Article updated.'}).then(after);
-   else UI.confirm({title:label+' "'+p.title+'"?',points:to==='published'?['It becomes the final version that staff with Blog access can read.','It is not shown on lytmoz.com.']:[],action:label,run:go,done:'Article updated.'}).then(after);}});
+   else UI.confirm({title:label+' "'+p.title+'"?',points:to==='published'?['It becomes the final version that staff with Blog access can read.','Anyone can read it on lytmoz.com/blog/.']:[],action:label,run:go,done:'Article updated.'}).then(after);}});
  document.addEventListener('submit',function(e){var f=e.target,v;
   if(f.id==='bl-cat'){e.preventDefault();v=Object.fromEntries(new FormData(f));rpc('blog_category_add',{name_:v.name}).then(function(){UI.ok('Category added.');}).then(load).then(paint).catch(function(x){fail(f,x);});}
   else if(f.id==='bl-edit'){e.preventDefault();v=Object.fromEntries(new FormData(f));var id=S.edit&&S.edit.id||null;

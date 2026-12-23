@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blog · Lytmoz</title>
+<meta name="description" content="Articles from Lytmoz on websites, apps and business systems for African businesses.">
+<link rel="canonical" href="https://lytmoz.com/blog/">
+<link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+<link rel="icon" href="/assets/favicon.svg?v=3" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/icon-180.png?v=3">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0E0D0C;color:#F2EDE4;font-family:Manrope,system-ui,sans-serif;line-height:1.65}
+a{color:#E2A97F}header,main,footer{max-width:760px;margin:0 auto;padding:20px}
+header{display:flex;align-items:center;gap:10px}header a{color:#F2EDE4;text-decoration:none;font-weight:700;display:flex;align-items:center;gap:10px}
+h1,h2{font-family:'Instrument Serif',Georgia,serif;font-weight:400;line-height:1.15}h1{font-size:44px;margin:18px 0 6px}h2{font-size:28px;margin:0 0 6px}
+.muted{color:#A9A096}.post{display:block;border:1px solid #2A2622;border-radius:14px;padding:18px;margin:14px 0;text-decoration:none;color:inherit;background:#151311}
+.post:hover{border-color:#C98A5E}.meta{font-size:13px;color:#A9A096}.body p{margin:0 0 16px}.back{display:inline-block;margin:10px 0}
+footer{border-top:1px solid #2A2622;font-size:15px;color:#A9A096}
+footer a,.back,header a{display:inline-flex;align-items:center;min-height:44px}
+</style>
+</head><body>
+<header><a href="/"><img src="/assets/favicon.svg" width="30" height="30" alt=""><span>Lytmoz</span></a></header>
+<main id="main" aria-live="polite"><p class="muted">Loading…</p></main>
+<footer><a href="/">Lytmoz home</a> · <a href="https://wa.me/233538729743">Chat on WhatsApp</a></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/config.js?v=4"></script>
+<script>
+(function(){
+  var main=document.getElementById('main');
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+  function day(v){return v?new Date(v).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}):'';}
+  function meta(p){return [p.category,day(p.published_at)].filter(Boolean).join(' · ');}
+  function fail(msg){main.textContent='';main.appendChild(el('p','muted',msg));}
+  var C=window.LYTMOZ||{};
+  if(!window.supabase||!C.supabaseUrl){fail('The blog could not load. Please try again later.');return;}
+  var sb=window.supabase.createClient(C.supabaseUrl,C.supabaseKey,{auth:{persistSession:false}});
+  var slug=new URLSearchParams(location.search).get('a');
+  if(slug){
+    sb.rpc('blog_public_get',{slug_:slug}).then(function(r){
+      if(r.error||!r.data){fail('This article is not available.');return;}
+      var p=r.data;document.title=p.title+' · Lytmoz';main.textContent='';
+      var back=el('a','back','← All articles');back.href='/blog/';main.appendChild(back);
+      main.appendChild(el('h1',null,p.title));main.appendChild(el('p','meta',meta(p)));
+      if(p.excerpt)main.appendChild(el('p','muted',p.excerpt));
+      var body=el('div','body');String(p.body||'').split(/\n\s*\n/).forEach(function(t){if(t.trim())body.appendChild(el('p',null,t.trim()));});
+      main.appendChild(body);
+    });
+  } else {
+    sb.rpc('blog_public_list').then(function(r){
+      main.textContent='';main.appendChild(el('h1',null,'Blog'));
+      main.appendChild(el('p','muted','Notes from Lytmoz on websites, apps and business systems.'));
+      var list=r.error?[]:(r.data||[]);
+      if(!list.length){main.appendChild(el('p','muted','No articles yet. Check back soon.'));return;}
+      list.forEach(function(p){var a=el('a','post');a.href='/blog/?a='+encodeURIComponent(p.slug);a.appendChild(el('h2',null,p.title));a.appendChild(el('p','meta',meta(p)));if(p.excerpt)a.appendChild(el('p','muted',p.excerpt));main.appendChild(a);});
+    });
+  }
+})();
+</script>
+</body></html>

@@ -44,7 +44,7 @@ test('Blog web address parts are made from titles the same way the database chec
  for(const [t,want] of [['Massage & Recovery: Top 5 Tips!','massage-recovery-top-5-tips'],['  Café   Accra  ','cafe-accra'],['A--B','a-b']]){const s=B.slugify(t);assert.equal(s,want);assert.ok(re.test(s));}
  assert.ok(B.slugify('x'.repeat(200)).length<=80);
 });
-test('Blog says it is not shown on lytmoz.com; screens use the shared dialogs only',()=>{
- assert.ok(blog.includes('it is not shown on lytmoz.com'));assert.ok(blog.includes("LZ.ui.for('Blog', 'edit')"));assert.ok(forum.includes("LZ.ui.for('Forum', 'chat')"));
+test('Blog says published articles show on lytmoz.com/blog/; screens use the shared dialogs only',()=>{
+ assert.ok(blog.includes('Anyone can read it on lytmoz.com/blog/.'));assert.ok(!blog.includes('it is not shown on lytmoz.com'));assert.ok(blog.includes("LZ.ui.for('Blog', 'edit')"));assert.ok(forum.includes("LZ.ui.for('Forum', 'chat')"));
  for(const s of [blog,forum])assert.doesNotMatch(s,/(^|[^.\w])(prompt|alert|confirm)\s*\(/m);
 });

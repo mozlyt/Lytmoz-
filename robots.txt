@@ -2,5 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /admin.html
 Disallow: /portal.html
+Disallow: /f/
 
 Sitemap: https://lytmoz.com/sitemap.xml

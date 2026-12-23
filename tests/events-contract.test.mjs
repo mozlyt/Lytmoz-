@@ -40,7 +40,7 @@ test('all management RPCs require staff (owner included) and manage permission',
  assert.ok(sql.includes('events.manage'));
 });
 test('event workspace does not claim ticketing, payment or external invitation support',()=>{
- assert.ok(app.includes('Ticket payments, public registration pages, email invitations, QR check-in'));
+ assert.ok(app.includes('Ticket payments, email invitations, QR check-in'));assert.ok(app.includes('public sign-up link'));
  assert.doesNotMatch(app,/createPayment|stripe|sendEmail|smtp|oauth|access_token/i);
 });
 

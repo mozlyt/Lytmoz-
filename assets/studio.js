@@ -14,11 +14,20 @@
     { key: 'openai', name: 'OpenAI', icon: 'bolt', what: 'A second AI that can write prototypes.', where: 'https://platform.openai.com/api-keys', how: 'OpenAI Platform → API keys → Create new secret key. Add credit under Billing first.' },
     { key: 'github', name: 'GitHub', icon: 'code', what: 'One code repository per client.', where: 'https://github.com/settings/personal-access-tokens', how: 'Fine-grained token with access to your repositories (Contents and Administration: read and write).', ref: 'GitHub account or organization name' },
     { key: 'supabase', name: 'Supabase', icon: 'net', what: 'The backend (database and sign-in) for client apps.', where: 'https://supabase.com/dashboard/account/tokens', how: 'Supabase → Account → Access Tokens → Generate new token.', ref: 'Organization ID (optional)' },
+    { key: 'resend', name: 'Resend (company email)', icon: 'inbox', what: 'Free: sends and receives the company email in Email & Inbox (100 emails a day, 3,000 a month).', where: 'https://resend.com/api-keys', how: 'Resend → API Keys → Create API key with Full access, so HQ can also read received mail.', ref: 'Sending address, for example Lytmoz <hello@lytmoz.com>' },
     { key: 'cloudflare', name: 'Cloudflare', icon: 'web', what: 'Pages hosting and client domains.', where: 'https://dash.cloudflare.com/profile/api-tokens', how: 'Cloudflare → My Profile → API Tokens → Create token with Cloudflare Pages: Edit (and DNS: Edit for domains).', ref: 'Account ID (on the right side of your Cloudflare overview page)' }
   ];
   var AI_NAME = { anthropic: 'Claude', openai: 'OpenAI', gemini: 'Gemini' };
   var STATUS = { queued: ['Waiting', ''], running: ['Being made…', 'blue'], ready: ['Ready to review', 'green'], failed: ['Failed', 'red'], approved: ['Approved', 'green'] };
 
+  function mailFn(body) { // Resend's Test goes to the mail function, which reads the key from Vault
+    return sb.auth.getSession().then(function (s) {
+      var h = { 'Content-Type': 'application/json', apikey: LZ.cfg.supabaseKey };
+      if (s.data.session) h.Authorization = 'Bearer ' + s.data.session.access_token;
+      return fetch(LZ.cfg.supabaseUrl + '/functions/v1/mail', { method: 'POST', headers: h, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong'); return d; }); });
+    });
+  }
   function callFn(body) {
     return sb.auth.getSession().then(function (s) {
       var h = { 'Content-Type': 'application/json', apikey: LZ.cfg.supabaseKey };
@@ -275,8 +284,8 @@
     if (t.closest('[data-ai-approve]')) { x = t.closest('[data-ai-approve]'); x.disabled = true; return void sb.rpc('ai_build_approve', { build_: S.id }).then(check).then(function () { return load(); }).catch(function (err) { x.disabled = false; msg($('ai-own-msg'), err.message, 'err'); }); }
     if (t.closest('[data-ai-del]')) { var bid = S.id; return void UIs.confirm({ title: 'Delete this prototype?', danger: true, irreversible: true, points: ['Its task, if any, stays.'], action: 'Delete prototype',
       run: function () { return sb.rpc('ai_build_delete', { build_: bid }).then(check); }, done: 'Prototype deleted.', after: function () { S.view = 'list'; S.id = null; load(); } }); }
-    if ((x = t.closest('[data-ai-test]'))) { f = x.closest('form'); x.disabled = true; msg(f.querySelector('.msg'), 'Testing…', 'ok'); return void callFn({ action: 'test', provider: f.dataset.p }).then(function () { settings($('ai-settings')); }).catch(function (err) { x.disabled = false; msg(f.querySelector('.msg'), err.message, 'err'); }); }
-    if ((x = t.closest('[data-ai-rm]'))) { f = x.closest('form'); var rmx = x, rmf = f; return void UIs.confirm({ title: 'Remove the ' + (f.dataset.p === 'anthropic' ? 'Claude' : f.dataset.p === 'openai' ? 'OpenAI' : f.dataset.p === 'gemini' ? 'Gemini' : f.dataset.p) + ' connection?', danger: true, points: ['The saved key is deleted.', 'HQ cannot use this provider until you connect it again.'], action: 'Remove connection' }).then(function (y) { if (y) studioRm(rmx, rmf); }); }
+    if ((x = t.closest('[data-ai-test]'))) { f = x.closest('form'); x.disabled = true; msg(f.querySelector('.msg'), 'Testing…', 'ok'); return void (f.dataset.p === 'resend' ? mailFn({ action: 'test' }) : callFn({ action: 'test', provider: f.dataset.p })).then(function () { settings($('ai-settings')); }).catch(function (err) { x.disabled = false; msg(f.querySelector('.msg'), err.message, 'err'); }); }
+    if ((x = t.closest('[data-ai-rm]'))) { f = x.closest('form'); var rmx = x, rmf = f; return void UIs.confirm({ title: 'Remove the ' + (f.dataset.p === 'anthropic' ? 'Claude' : f.dataset.p === 'openai' ? 'OpenAI' : f.dataset.p === 'gemini' ? 'Gemini' : f.dataset.p === 'resend' ? 'Resend' : f.dataset.p) + ' connection?', danger: true, points: ['The saved key is deleted.', 'HQ cannot use this provider until you connect it again.'], action: 'Remove connection' }).then(function (y) { if (y) studioRm(rmx, rmf); }); }
     function studioRm(x, f) { x.disabled = true; return void sb.rpc('integration_remove', { provider_: f.dataset.p }).then(check).then(function () { settings($('ai-settings')); }).catch(function (err) { x.disabled = false; msg(f.querySelector('.msg'), err.message, 'err'); }); }
 
   });

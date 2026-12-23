@@ -10,7 +10,7 @@ const fn=name=>{const i=sql.indexOf('function public.'+name+'(');assert.ok(i>0,n
 function load(src,name){const w={LZ:{sb:{},esc:String,ui:{for:()=>({})},cfg:{}}};const ctx={window:w,document:{addEventListener(){}},console};vm.runInNewContext(src,ctx);return w[name];}
 
 test('WhatsApp and Studio are built apps with their own panel, route, script and staff menu entry',()=>{
- assert.ok(admin.includes("[41, 'WhatsApp', 'phone', ['whatsapp']"));assert.ok(admin.includes("[52, 'Studio', 'blocks', ['hqstudio']"));
+ assert.ok(admin.includes("[41, 'WhatsApp', 'phone', ['whatsapp']"));assert.ok(admin.includes("[52, 'Business overview', 'blocks', ['hqstudio']"));
  assert.ok(admin.includes('id="whatsapp-root"'));assert.ok(admin.includes('id="hqstudio-root"'));
  assert.ok(admin.includes('assets/whatsapp-app.js?v=1'));assert.ok(admin.includes('assets/hq-studio-app.js?v=1'));
  assert.ok(admin.includes("tab === 'whatsapp' && window.LZWhatsApp"));assert.ok(admin.includes("tab === 'hqstudio' && window.LZHqStudio"));

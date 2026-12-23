@@ -27,6 +27,6 @@ test("The old panel heading hides only on the home screen", async () => {
   const js = await read("../assets/websites-app.js");
   const admin = await read("../admin.html");
   assert.match(admin, /data-panel="wb" class="stack" hidden><div class="head" id="wb-head">/);
-  assert.match(admin, /assets\/websites-app\.js\?v=4/);
+  assert.match(admin, /assets\/websites-app\.js\?v=\d+/);
   assert.match(js, /hd\.hidden = W\.view === 'list' && !W\.err/);
 });

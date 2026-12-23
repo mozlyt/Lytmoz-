@@ -19,6 +19,7 @@
 <meta name="apple-mobile-web-app-title" content="Lytmoz HQ">
 </head>
 <body>
+<script src="assets/hq-light.js?v=1"></script>
 
 <main id="login" class="login" hidden style="flex-wrap:wrap;gap:16px">
 <form id="login-form" class="card stack">
@@ -429,11 +430,11 @@
 <script src="assets/api.js?v=6"></script>
 <script src="assets/lz-ui.js?v=2"></script>
 <script src="assets/lz-appframe.js?v=17"></script>
-<script src="assets/lz-home.js?v=2"></script>
+<script src="assets/lz-home.js?v=3"></script>
 <script src="assets/chat.js?v=4"></script>
 <script src="assets/studio.js?v=10"></script>
 <script src="assets/assistant.js?v=4"></script>
-<script src="assets/owner.js?v=6"></script>
+<script src="assets/owner.js?v=7"></script>
 <script src="assets/owner-gov.js?v=2"></script>
 <script src="assets/owner-ctl.js?v=2"></script>
 <script src="assets/timeoff.js?v=4"></script>
@@ -461,7 +462,7 @@
 <script src="assets/timesheets-app.js?v=2"></script>
 <script src="assets/planning-app.js?v=2"></script>
 <script src="assets/budgets-app.js?v=3"></script>
-<script src="assets/stock-money-app.js?v=6"></script>
+<script src="assets/stock-money-app.js?v=7"></script>
 <script src="assets/partners-app.js?v=2"></script>
 <script src="assets/data-transfer-app.js?v=1"></script>
 <script src="assets/meetings-app.js?v=1"></script>
@@ -471,7 +472,7 @@
 <script src="assets/monitor-app.js?v=1"></script>
 <script src="assets/payroll-app.js?v=2"></script>
 <script src="assets/fleet-app.js?v=1"></script>
-<script src="assets/recruitment-app.js?v=2"></script>
+<script src="assets/recruitment-app.js?v=3"></script>
 <script src="assets/appraisals-app.js?v=1"></script>
 <script src="assets/purchase-app.js?v=3"></script>
 <script src="assets/barcode-app.js?v=1"></script>
@@ -484,10 +485,10 @@
 <script src="assets/appointments-app.js?v=2"></script>
 <script src="apps/calendar/calendar-app.js?v=4"></script>
 <script src="assets/fieldservice-app.js?v=2"></script>
-<script src="assets/helpdesk-app.js?v=2"></script>
+<script src="assets/helpdesk-app.js?v=3"></script>
 <script src="assets/connected-work.js?v=1"></script>
 <script src="assets/ecommerce-app.js?v=4"></script>
-<script src="assets/todo-app.js?v=2"></script>
+<script src="assets/todo-app.js?v=3"></script>
 <script src="assets/approvals-app.js?v=4"></script>
 <script src="assets/websites-app.js?v=5"></script>
 <script src="assets/site-domain.js?v=1"></script>
@@ -626,7 +627,7 @@
           '<br><span class="muted" style="font-weight:400;font-size:13px">' + esc(last.text.slice(0, 90)) + (last.text.length > 90 ? '…' : '') + '</span></span><span class="muted" style="font-weight:400;font-size:12px;white-space:nowrap">' + when(last.created_at) + '</span></summary>' +
           '<div class="muted" style="font-size:13px;margin:8px 0 12px">' + esc(c.email || '') + (c.phone ? ' · <a href="https://wa.me/' + wa + '" target="_blank" rel="noopener">' + esc(c.phone) + '</a>' : '') + (c.company ? ' · ' + esc(c.company) : '') + '</div>' +
           '<div class="stack" style="gap:8px">' + t.map(function (m) {
-            return '<div style="align-self:' + (m.from_admin ? 'flex-end' : 'flex-start') + ';max-width:82%;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.55;white-space:pre-wrap;background:' + (m.from_admin ? '#2A2017' : '#1E1B18') + ';border:1px solid var(--line2)">' + esc(m.text) + '<div class="muted" style="font-size:11px;margin-top:4px">' + (m.from_admin ? 'You' : esc((c.name || 'Member').split(' ')[0])) + ' · ' + when(m.created_at) + '</div></div>';
+            return '<div style="align-self:' + (m.from_admin ? 'flex-end' : 'flex-start') + ';max-width:82%;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.55;white-space:pre-wrap;background:' + (m.from_admin ? '#F6E3D3' : '#FFFFFF') + ';border:1px solid var(--line2)">' + esc(m.text) + '<div class="muted" style="font-size:11px;margin-top:4px">' + (m.from_admin ? 'You' : esc((c.name || 'Member').split(' ')[0])) + ' · ' + when(m.created_at) + '</div></div>';
           }).join('') + '</div>' +
           '<form data-reply="' + id + '" class="stack" style="margin-top:12px;gap:8px"><label>Reply<textarea name="text" rows="2" required></textarea></label><button class="btn small" type="submit" style="align-self:flex-start">Send reply</button></form></details>';
       }).join('') : '<p class="muted">No messages yet. When a member writes to you, it will show here.</p>';

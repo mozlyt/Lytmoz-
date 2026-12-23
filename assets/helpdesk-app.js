@@ -12,7 +12,8 @@
   var PRIO = { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' };
   var CAT = { question: 'Question', problem: 'Problem', billing: 'Billing', website: 'Website', account: 'Account', other: 'Other' };
   var VIEWS = [['inbox', 'Inbox'], ['mine', 'Mine'], ['unassigned', 'Unassigned'], ['overdue', 'Overdue'], ['escalated', 'Escalated'], ['done', 'Done'], ['all', 'All']];
-  var H = { view: 'inbox', q: '', data: null, stats: null, open: null, item: null, form: null, err: null, busy: false };
+  var H = { view: 'inbox', q: '', data: null, stats: null, open: null, item: null, form: null, err: null, busy: false, home: true };
+  function isHome() { return H.home && !H.open && !H.err && !!window.LZHome; }
 
   function rpc(fn, args) { return sb.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
   function friendly(err) { var m = (err && err.message) || 'Something went wrong. Try again.'; return /schema cache|Could not find the function/i.test(m) ? 'Helpdesk needs its database update before it can be used.' : m; }
@@ -35,14 +36,32 @@
     if (H.open) return rpc('hd_get', { tid: H.open }).then(function (t) { H.item = t; if (+t.unread) rpc('hd_seen', { tid: H.open }).catch(function () {}); }, function (e) { H.err = friendly(e); });
     return Promise.all([rpc('hd_list', { view_: H.view, q: H.q || null }), rpc('hd_stats', { days: 30 })]).then(function (r) { H.data = r[0]; H.stats = r[1]; }, function (e) { H.err = friendly(e); });
   }
-  function paint() { var b = $('hd-root'); if (b) b.innerHTML = render(); }
+  function paint() { var b = $('hd-root'); if (window.LZHome) window.LZHome.head('hd', !isHome()); if (b) b.innerHTML = render(); }
   function go() { var b = $('hd-root'); if (!b) return; if (!b.innerHTML) b.innerHTML = '<p class="muted">Loading Helpdesk…</p>'; load().then(paint); }
-  function open(sub) { H.open = sub && /^\d+$/.test(sub) ? +sub : null; H.form = null; var b = $('hd-root'); if (b) b.innerHTML = ''; go(); }
+  function open(sub) { H.open = sub && /^\d+$/.test(sub) ? +sub : null; H.form = null; if (!H.open) { H.home = true; H.view = 'inbox'; H.q = ''; } var b = $('hd-root'); if (b) b.innerHTML = ''; go(); }
 
   // ---------- queue ----------
   function render() {
     if (H.err) return '<p class="msg err">' + esc(H.err) + '</p><button type="button" class="btn ghost" data-hd-retry>Try again</button>';
-    return H.open ? detail() : queue();
+    return H.open ? detail() : isHome() ? home() : (window.LZHome ? window.LZHome.backTo('Helpdesk home', 'data-hd-home') : '') + queue();
+  }
+  // ---------- home (cream design, 23 Dec 2026) ----------
+  function home() {
+    var Hm = window.LZHome, d = H.data || { tickets: [], counts: {} }, c = d.counts || {}, s = H.stats || {};
+    return Hm.page({ title: 'Helpdesk', action: d.can_reply ? { label: 'Log a request', attrs: 'data-hd-new' } : null,
+      lead: 'Answer client support tickets on time and see what is overdue.',
+      starts: [{ attrs: 'data-hd-view="inbox"', icon: 'inbox', title: 'Inbox', help: 'Tickets that are new or open.', count: c.inbox || 0 },
+        { attrs: 'data-hd-view="overdue"', icon: 'alert', title: 'Overdue', help: 'Tickets past their reply time.', count: c.overdue || 0 },
+        { attrs: 'data-hd-view="mine"', icon: 'person', title: 'Mine', help: 'Tickets assigned to you.', count: c.mine || 0 }],
+      msgId: 'hd-msg',
+      sections: [{ title: 'Recent tickets', link: d.tickets.length ? { label: 'See all', attrs: 'data-hd-view="inbox"' } : null,
+          html: d.tickets.length ? Hm.list(d.tickets.slice(0, 6).map(function (t) { return { attrs: 'data-hd-open="' + t.id + '"', title: t.subject, pill: Hm.pill(STATUS[t.status] || t.status, t.status === 'resolved' || t.status === 'closed' ? 'green' : t.status === 'waiting_client' ? 'blue' : 'amber'), sub: '#' + t.id + (t.client ? ' · ' + t.client : '') + ' · ' + (t.assignee_name || 'Unassigned') + ' · ' + when(t.last_at || t.opened_at) }; }))
+            : Hm.empty('inbox', 'No open tickets.', 'Client requests from the portal and logged phone calls show here.') },
+        { title: 'At a glance · last 30 days', html: Hm.stats([{ label: 'Active', value: String(s.active || 0), attrs: 'data-hd-view="inbox"' },
+          { label: 'Overdue', value: String(s.overdue || 0), tone: s.overdue ? 'warn' : '', attrs: 'data-hd-view="overdue"' },
+          { label: 'Waiting on client', value: String(s.waiting_client || 0), attrs: 'data-hd-view="all"' },
+          { label: 'Resolved', value: String(s.resolved || 0), tone: s.resolved ? 'good' : '', attrs: 'data-hd-view="done"' }]) }],
+      foot: 'Any ticket can be passed to a manager, then to the owner, from the ticket itself.' });
   }
   function card(t) {
     return '<tr data-hd-row="' + t.id + '"><td><strong>' + esc(t.subject) + '</strong>' + (+t.unread ? '<small class="pill red table-sub">' + t.unread + ' new</small>' : '') + '</td>' +
@@ -135,12 +154,13 @@
   document.addEventListener('click', function (e) {
     var t = e.target, x; if (!t.closest || !t.closest('#hd-root')) return;
     if (t.closest('[data-hd-retry]')) return go();
-    if ((x = t.closest('[data-hd-view]'))) { H.view = x.dataset.hdView; return go(); }
+    if ((x = t.closest('[data-hd-view]'))) { H.view = x.dataset.hdView; H.home = false; window.scrollTo(0, 0); return go(); }
+    if (t.closest('[data-hd-home]')) { H.home = true; H.view = 'inbox'; H.q = ''; H.form = null; window.scrollTo(0, 0); return go(); }
     if ((x = t.closest('[data-hd-open]'))) { H.open = +x.dataset.hdOpen; H.form = null; window.scrollTo(0, 0); return go(); }
     if (t.closest('[data-hd-back]')) { H.open = null; H.item = null; H.form = null; return go(); }
     if (t.closest('[data-hd-x]')) { H.form = null; return paint(); }
     if (t.closest('[data-hd-new]')) {
-      H.form = 'new'; paint();
+      H.form = 'new'; H.home = false; paint();
       return void rpc('hd_clients').then(function (cs) { var s = document.querySelector('#hd-new [name=client]'); if (s) s.innerHTML = '<option value="">Choose the client…</option>' + cs.map(function (c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join(''); })
         .catch(function (er) { formErr('hd-new-msg', friendly(er)); });
     }

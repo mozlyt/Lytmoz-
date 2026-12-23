@@ -64,21 +64,21 @@
       '.lzh-list{grid-template-columns:repeat(2,1fr)}.lzh-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}' +
       // The app's inner screens (lists, forms, tables) in the same light cream look, by swapping HQ's colour variables
       // inside the app's panel only; HQ's dark top bar and menu stay as they are (owner's ask, 23 Dec 2026).
-      '.lz-light{--bg:#F4EFE7;--panel:#FFFFFF;--line:#E3D9CC;--line2:#D8CCBC;--text:#1B1714;--muted:#6E655C;--soft:#3B332C;--copper:#A8673A;--copper2:#8E5530;--field:#FFFFFF;--field-h:#FBF8F3;--warn:#8A5411}' +
-      '.lz-light.lz-light-inner{background:#F4EFE7;color:#1B1714;border-radius:20px;padding:16px 14px 22px;margin-left:-4px;margin-right:-4px}' +
-      '.lz-light input,.lz-light select,.lz-light textarea{color-scheme:light}' +
-      '.lz-light .btn{background:#E2A97F;color:#2A170A}.lz-light .btn:hover{background:#D99A6C;color:#2A170A}' +
-      '.lz-light .btn.ghost{background:#fff;color:#1B1714;border:1px solid #D8CCBC}.lz-light .btn.ghost:hover{border-color:#C98A5E}' +
-      '.lz-light .pill{background:#F6E3D3;color:#7A4620}.lz-light .pill.green{background:#DFF1E6;color:#1F6B42}.lz-light .pill.blue{background:#E1EAF7;color:#2D5186}' +
-      '.lz-light .pill.grey{background:#ECE4D9;color:#5E5146}.lz-light .pill.amber{background:#FBEBD3;color:#8A5411}.lz-light .pill.red{background:#F8DFDC;color:#8F2F25}' +
-      '.lz-light .msg.err{color:#A3352A}.lz-light .msg.ok{color:#1F6B42}' +
-      '.lz-light .tabs button[aria-selected="true"]{background:#fff}.lz-light .item>.ic{background:#F6E3D3}' +
-      '.lz-light .own-tab[aria-current="page"],.lz-light .itabs button[aria-selected="true"]{background:#F6E3D3;border-color:#C98A5E;color:#1B1714}' +
-      '.lz-light .own-card,.lz-light .lzf-kpi,.lz-light .lzf-table tr{background:#fff}.lz-light .own-card.hot{border-color:#E2A97F}' +
-      '.lz-light .lzf-tabs .own-tab[aria-current="page"] .lzf-n{background:#fff;color:#7A4620}.lz-light .lzf-needs{border-color:#E2A97F;background:#FFF8F1}' +
-      '.lz-light .lzf-kpi.good b{color:#1F6B42}.lz-light .lzf-kpi.warn{border-color:#E2A97F}.lz-light .lzf-kpi.warn b{color:#8A5411}.lz-light .lzf-kpi.bad{border-color:#E8B4AC}.lz-light .lzf-kpi.bad b{color:#A3352A}' +
-      '.lz-light .lzf-task.late,.lz-light .lzf-table tr.late{border-color:#E8B4AC}.lz-light .data-table tbody tr:hover{background:rgba(168,103,58,.06)}' +
-      '.lz-light .lzh-home-back{margin-bottom:2px}';
+      '.lz-light-inner{--bg:#F4EFE7;--panel:#FFFFFF;--line:#E3D9CC;--line2:#D8CCBC;--text:#1B1714;--muted:#6E655C;--soft:#3B332C;--copper:#A8673A;--copper2:#8E5530;--field:#FFFFFF;--field-h:#FBF8F3;--warn:#8A5411}' +
+      '.lz-light-inner{background:#F4EFE7;color:#1B1714;border-radius:20px;padding:16px 14px 22px;margin-left:-4px;margin-right:-4px}' +
+      '.lz-light-inner input,.lz-light-inner select,.lz-light-inner textarea{color-scheme:light}' +
+      '.lz-light-inner .btn{background:#E2A97F;color:#2A170A}.lz-light-inner .btn:hover{background:#D99A6C;color:#2A170A}' +
+      '.lz-light-inner .btn.ghost{background:#fff;color:#1B1714;border:1px solid #D8CCBC}.lz-light-inner .btn.ghost:hover{border-color:#C98A5E}' +
+      '.lz-light-inner .pill{background:#F6E3D3;color:#7A4620}.lz-light-inner .pill.green{background:#DFF1E6;color:#1F6B42}.lz-light-inner .pill.blue{background:#E1EAF7;color:#2D5186}' +
+      '.lz-light-inner .pill.grey{background:#ECE4D9;color:#5E5146}.lz-light-inner .pill.amber{background:#FBEBD3;color:#8A5411}.lz-light-inner .pill.red{background:#F8DFDC;color:#8F2F25}' +
+      '.lz-light-inner .msg.err{color:#A3352A}.lz-light-inner .msg.ok{color:#1F6B42}' +
+      '.lz-light-inner .tabs button[aria-selected="true"]{background:#fff}.lz-light-inner .item>.ic{background:#F6E3D3}' +
+      '.lz-light-inner .own-tab[aria-current="page"],.lz-light-inner .itabs button[aria-selected="true"]{background:#F6E3D3;border-color:#C98A5E;color:#1B1714}' +
+      '.lz-light-inner .own-card,.lz-light-inner .lzf-kpi,.lz-light-inner .lzf-table tr{background:#fff}.lz-light-inner .own-card.hot{border-color:#E2A97F}' +
+      '.lz-light-inner .lzf-tabs .own-tab[aria-current="page"] .lzf-n{background:#fff;color:#7A4620}.lz-light-inner .lzf-needs{border-color:#E2A97F;background:#FFF8F1}' +
+      '.lz-light-inner .lzf-kpi.good b{color:#1F6B42}.lz-light-inner .lzf-kpi.warn{border-color:#E2A97F}.lz-light-inner .lzf-kpi.warn b{color:#8A5411}.lz-light-inner .lzf-kpi.bad{border-color:#E8B4AC}.lz-light-inner .lzf-kpi.bad b{color:#A3352A}' +
+      '.lz-light-inner .lzf-task.late,.lz-light-inner .lzf-table tr.late{border-color:#E8B4AC}.lz-light-inner .data-table tbody tr:hover{background:rgba(168,103,58,.06)}' +
+      '.lz-light-inner .lzh-home-back{margin-bottom:2px}';
     var s = document.createElement('style'); s.id = 'lzh-style'; s.textContent = css; document.head.appendChild(s);
   }
   // attrs: a ready-made attribute string the app already listens for, e.g. 'data-crm-stage="won"'

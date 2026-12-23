@@ -8,7 +8,7 @@
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('Recruitment', 'user-plus'), F = function () { return LZ.frame; };
-  var S = { data: null, ob: null, error: null, tab: null };
+  var S = { data: null, ob: null, error: null, tab: null, home: true };
   var STAGES = [['applied', 'Applied'], ['screening', 'Screening'], ['interview', 'Interview'], ['offer', 'Offer'], ['hired', 'Hired'], ['rejected', 'Not hired'], ['withdrawn', 'Withdrew']];
   var SL = {}; STAGES.forEach(function (s) { SL[s[0]] = s[1]; });
   var SRC = [['referral', 'Referral'], ['walk_in', 'Walk-in'], ['whatsapp', 'WhatsApp'], ['social', 'Social media'], ['website', 'Website'], ['agency', 'Agency'], ['other', 'Other']];
@@ -21,9 +21,31 @@
       .then(function (r) { S.data = r[0]; S.ob = r[1]; S.error = null; }, function (e) { S.error = friendly(e); });
   }
   function canInvite() { return !!(S.data && S.data.owner) || !!(S.ob && S.ob.can_invite); }
-  function open(sub) { if (sub && /^[a-z]+$/.test(sub)) S.tab = sub; var r = root(); if (r) r.innerHTML = '<p class="muted">Loading hiring…</p>'; load().then(paint); }
+  function open(sub) { if (sub && /^[a-z]+$/.test(sub)) S.tab = sub; S.home = !sub; var r = root(); if (r) r.innerHTML = '<p class="muted">Loading hiring…</p>'; load().then(paint); }
   function refresh() { if (LZ.frame && LZ.frame.refreshNeeds) LZ.frame.refreshNeeds(); return load().then(paint); }
-  function paint() { var r = root(); if (r) r.innerHTML = render(); }
+  function isHome() { return S.home && !S.error && !!S.data && (S.data.can_view || S.data.can_manage) && !!window.LZHome; }
+  function paint() { var r = root(); if (window.LZHome) window.LZHome.head('recruitment', !isHome()); if (r) r.innerHTML = render(); }
+  // ---------- home (cream design, 23 Dec 2026), for people who run hiring; interviewers keep "My interviews" ----------
+  function home() {
+    var H = window.LZHome, d = S.data, cs = d.candidates || [], man = d.can_manage, live = cs.filter(function (c) { return ['hired', 'rejected', 'withdrawn'].indexOf(c.stage) < 0; });
+    var openJobs = (d.jobs || []).filter(function (j) { return j.status === 'open'; }).length;
+    var coming = cs.reduce(function (a, c) { return a + (c.interviews || []).filter(function (i) { return i.status === 'scheduled' && new Date(i.starts_at) > new Date(); }).length; }, 0);
+    var tone = function (st) { return st === 'hired' ? 'green' : st === 'offer' || st === 'interview' ? 'amber' : st === 'screening' ? 'blue' : ''; };
+    var recent = cs.slice().sort(function (a, b) { return String(b.updated_at || '').localeCompare(String(a.updated_at || '')); }).slice(0, 6);
+    return H.page({ title: 'Recruitment', action: man ? { label: 'Add candidate', attrs: 'data-rc-act="edit"' } : null,
+      lead: 'Open jobs, follow each candidate and book interviews.',
+      starts: (man ? [{ attrs: 'data-rc-act="edit"', icon: 'hire', title: 'Add a candidate', help: 'Someone who applied, by referral, walk-in or WhatsApp.' },
+        { attrs: 'data-rc-act="job"', icon: 'plus', title: 'Open a job', help: 'The role, department, contract and how many you need.' }] : [{ attrs: 'data-rc-tab="jobs"', icon: 'list', title: 'Jobs', help: 'Open, on hold and closed jobs.', count: openJobs }])
+        .concat([{ attrs: 'data-rc-tab="candidates"', icon: 'person', title: 'Candidates', help: 'Everyone in progress and the stage they are at.', count: live.length }]),
+      sections: [{ title: 'Recent candidates', link: cs.length ? { label: 'See all', attrs: 'data-rc-tab="candidates"' } : null,
+          html: recent.length ? H.list(recent.map(function (c) { return { attrs: 'data-rc-act="view" data-id="' + c.id + '"', title: c.name, pill: H.pill(SL[c.stage] || c.stage, tone(c.stage)), sub: (c.job || 'No job') + (c.avg ? ' · score ' + c.avg + '/5' : '') }; }))
+            : H.empty('hire', 'No candidates yet.', man ? 'Open a job, then add the people who apply.' : 'Candidates show here once someone adds them.') },
+        { title: 'At a glance', html: H.stats([{ label: 'Open jobs', value: String(openJobs), attrs: 'data-rc-tab="jobs"' },
+          { label: 'In progress', value: String(live.length), attrs: 'data-rc-tab="candidates"' },
+          { label: 'Interviews coming', value: String(coming), attrs: 'data-rc-tab="overview"' },
+          { label: 'Hired', value: String(cs.filter(function (c) { return c.stage === 'hired'; }).length), tone: 'good', attrs: 'data-rc-tab="candidates"' }]) }],
+      foot: 'Interviews go into each interviewer\'s Calendar with a free video link.' });
+  }
   function btn(attr, label, primary) { return '<button type="button" class="btn small' + (primary ? '' : ' ghost') + '" ' + attr + '>' + esc(label) + '</button>'; }
   function cand(id) { return (S.data.candidates || []).find(function (c) { return String(c.id) === String(id); }); }
   function job(id) { return (S.data.jobs || []).find(function (j) { return String(j.id) === String(id); }); }
@@ -107,6 +129,7 @@
   function render() {
     if (S.error) return '<p class="msg err">' + esc(S.error) + '</p><button class="btn ghost" data-rc-retry>Try again</button>';
     if (!S.data) return '<p class="muted">Loading…</p>';
+    if (isHome()) return home();
     var fr = F(), d = S.data, v = fr.viewFor(d.can_view);
     var ob = S.ob || {}, mine = (ob.onboarding || []).some(function (o) { return o.mine; });
     var tabs = v === 'overseer' && d.can_view ? [['overview', 'Overview'], ['candidates', 'Candidates'], ['jobs', 'Jobs']] : [['candidates', 'My interviews']];
@@ -115,7 +138,7 @@
     var body = S.tab === 'overview' ? overview() : S.tab === 'jobs' ? jobsTab() : S.tab === 'onboarding' ? onboardingTab() : candidatesTab();
     var acts = d.can_manage ? '<div class="row lzf-actions">' + btn('data-rc-act="edit"', '+ Candidate', true) + btn('data-rc-act="job"', '+ Job') +
       (ob.can_manage ? btn('data-rc-act="obstart"', '+ Onboard someone on staff') : '') + '</div>' : '';
-    return '<div class="lzf">' + fr.tabs(tabs, S.tab, 'data-rc-tab') + acts + body +
+    return '<div class="lzf">' + fr.tabs(tabs, S.tab, 'data-rc-tab') + (window.LZHome && (d.can_view || d.can_manage) ? window.LZHome.backTo('Recruitment home', 'data-rc-home') : '') + acts + body +
       '<details class="muted" style="font-size:13px"><summary>What this app does and does not do</summary><p>Recruitment tracks jobs and candidates, books interviews into each interviewer\'s Calendar with a free video link, and collects scorecards. When someone is hired, the owner, or HR with the invitation right, sends the normal staff invitation; Recruitment never creates accounts. HR can only invite into positions below their own level that carry no rights HR does not already hold. Each hire gets an onboarding checklist. The company email step only records the address once the mailbox exists; Recruitment never creates mailboxes. Candidates not hired keep their details for 12 months, then the details are removed.</p></details></div>';
   }
   function localDT(d) { var z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 16); }
@@ -189,8 +212,9 @@
         action: fin ? 'Finish' : 'Cancel onboarding', run: function (v) { return rpc('rc_onboard_close', { onb_: o.id, how_: b.dataset.how, why_: v.why || '' }); }, done: fin ? 'Onboarding finished.' : 'Onboarding cancelled.', after: refresh }); }
   };
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-rc-tab],[data-rc-act],[data-rc-retry]'); if (!b || !b.closest('[data-panel="recruitment"]')) return;
-    if (b.dataset.rcTab) { S.tab = b.dataset.rcTab; paint(); return; }
+    var b = e.target.closest && e.target.closest('[data-rc-tab],[data-rc-act],[data-rc-retry],[data-rc-home]'); if (!b || !b.closest('[data-panel="recruitment"]')) return;
+    if (b.dataset.rcTab) { S.tab = b.dataset.rcTab; S.home = false; paint(); window.scrollTo(0, 0); return; }
+    if (b.hasAttribute('data-rc-home')) { S.home = true; paint(); window.scrollTo(0, 0); return; }
     if (b.dataset.rcRetry !== undefined) { open(S.tab); return; }
     var f = ACT[b.dataset.rcAct]; if (f) { e.preventDefault(); f(b); }
   });

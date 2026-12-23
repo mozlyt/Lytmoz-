@@ -14,7 +14,7 @@
   var TECH = { wordpress: 'WordPress', shopify: 'Shopify', wix: 'Wix', squarespace: 'Squarespace', webflow: 'Webflow', custom: 'Custom-built' };
   var EV = { created: 'started it', answers: 'saved the answers', spec: 'made the plan', build_linked: 'added a prototype', checked: 'ran the checks', approved: 'recorded the client\'s approval',
     published: 'published it', unpublished: 'unpublished it', paused: 'paused it', resumed: 'resumed it', archived: 'archived it', verified: 'ownership verified',
-    scanned: 'connection checked', connection_lost: 'the site could not be reached', settings: 'changed settings', note: 'added a note' };
+    deployed: 'put it on its own address', deploy_failed: 'tried to put it on its own address', taken_offline: 'took its own address offline', scanned: 'connection checked', connection_lost: 'the site could not be reached', settings: 'changed settings', note: 'added a note' };
   var W = { view: 'list', id: null, data: null, list: null, who: null, choices: null, mode: 'create', q: '', err: null, busy: false, poll: null };
 
   function rpc(fn, args) { return sb.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
@@ -225,7 +225,8 @@
       out += (d.builds || []).length ? d.builds.map(function (b) { return buildCard(b, p, can && !locked); }).join('') : '<p class="muted" style="margin:0">No prototype yet.</p>';
     }
     out += '</div>';
-    if (can && p.status === 'approved') out += '<div class="card stack" style="gap:8px"><strong>4. Publish</strong><p class="muted" style="margin:0;font-size:14px">The approved prototype goes live at lytmoz.com/site/?p=' + esc(p.slug) + ' and appears in the client\'s Websites &amp; apps. The draft label is removed.</p><div><button type="button" class="btn" data-wb-publish>Publish</button></div></div>';
+    if (can && p.status === 'approved') out += '<div class="card stack" style="gap:8px"><strong>4. Publish</strong><p class="muted" style="margin:0;font-size:14px">The approved prototype goes live on its own address on Cloudflare (' + esc(p.slug) + '.pages.dev) and at lytmoz.com/site/?p=' + esc(p.slug) + ', and appears in the client\'s Websites &amp; apps. The draft label is removed.</p><div><button type="button" class="btn" data-wb-publish>Publish</button></div></div>';
+    if (window.LZPublish) out += window.LZPublish.slot(p); // its own address on Cloudflare Pages (assets/site-publish.js)
     if (window.LZDomain) out += window.LZDomain.slot(p); // step 5, the client's own domain (assets/site-domain.js)
     return out;
   }
@@ -335,12 +336,12 @@
       return void UI.ask({ title: 'Record the client\'s approval', body: 'The client has not approved it in their portal, so say how they approved it.', fields: [{ name: 'how', label: 'How did the client approve it?', maxlength: 300, placeholder: 'e.g. Approved on WhatsApp on 12 Dec' }], action: 'Record approval' }).then(function (v) { if (v) wbAp(v.how); });
     }
     if (t.closest('[data-wb-publish]')) { var wbPub = W.id; return void UI.confirm({ title: 'Publish this website?', points: ['It goes live at its public link.', 'You can pause or unpublish it later.'], action: 'Publish' }).then(function (y) { if (y) wbPublish(wbPub); }); }
-    function wbPublish(pid) { return void act(rpc('pf_publish', { pid: pid })).then(function (url) { return go().then(function () { msg('Published at ' + url, 'ok'); }); }).catch(function (er) { msg(friendly(er), 'err'); }); }
+    function wbPublish(pid) { return void act(rpc('pf_publish', { pid: pid })).then(function (url) { return go().then(function () { msg('Published at ' + url + '. Putting it on Cloudflare…', 'ok'); return window.LZPublish ? window.LZPublish.sync(pid) : null; }).then(function (r) { if (r && r.url) msg('Published at ' + r.url, 'ok'); else msg('Published at ' + url, 'ok'); }); }).catch(function (er) { msg(friendly(er), 'err'); }); }
     if ((x = t.closest('[data-wb-state]'))) {
       var a = x.dataset.wbState, wbS = W.id, WS = { pause: ['Pause this website?', ['It is offline until you resume it.'], 'Pause', true],
         resume: ['Resume this website?', ['It is live again at its public link.'], 'Resume', false], unpublish: ['Unpublish this website?', ['Its public link stops working.', 'You can publish it again later.'], 'Unpublish', true],
         archive: ['Archive this website?', ['It leaves the active list.', 'Its history is kept.'], 'Archive', true] }[a];
-      return void reason({ title: WS[0], points: WS[1], action: WS[2], danger: WS[3] }).then(function (why) { if (why) act(rpc('pf_set_state', { pid: wbS, action_: a, why_: why })).then(go).catch(function (er) { msg(friendly(er), 'err'); }); });
+      return void reason({ title: WS[0], points: WS[1], action: WS[2], danger: WS[3] }).then(function (why) { if (why) act(rpc('pf_set_state', { pid: wbS, action_: a, why_: why })).then(go).then(function () { if (window.LZPublish && a !== 'archive') return window.LZPublish.sync(wbS); }).catch(function (er) { msg(friendly(er), 'err'); }); });
     }
     if (t.closest('[data-wb-scan]')) { msg('Checking the site…', 'ok'); return void act(callFn('platform-connect', { action: 'check', platform_id: W.id })).then(function (r) { return go().then(function () { msg(r.status === 'connected' ? 'Connected. ' + r.pages + ' pages found.' : r.failed ? 'The check found ' + r.failed + ' problem(s). See below.' : 'Checked.', r.failed ? 'err' : 'ok'); }); }).catch(function (er) { msg(friendly(er), 'err'); }); }
   });

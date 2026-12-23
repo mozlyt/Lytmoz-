@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unsubscribe · Lytmoz</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+<link rel="icon" href="/assets/favicon.svg?v=3" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f1e7;color:#2b2118;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.6}
+main{max-width:480px;margin:0 auto;padding:48px 20px}.card{background:#fff;border-radius:18px;padding:28px 22px;box-shadow:0 1px 0 #e7dccb}
+h1{font-size:26px;line-height:1.25;margin:0 0 10px}p{margin:0 0 16px;color:#5b4d40}.mark{font-weight:800;letter-spacing:.14em;font-size:13px;color:#7a4b1e;margin:0 0 18px}
+button{font:inherit;font-weight:700;min-height:48px;padding:0 22px;border-radius:999px;border:0;background:#2b2118;color:#fff;cursor:pointer}button[disabled]{opacity:.6}
+.small{font-size:14px;color:#7d6f60}
+</style>
+</head><body>
+<main><p class="mark">LYTMOZ</p><div class="card" id="card" aria-live="polite"><p>Loading…</p></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/config.js?v=4"></script>
+<script>
+(function(){
+  var card=document.getElementById('card');
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+  function show(title,line,btn){card.textContent='';card.appendChild(el('h1',null,title));if(line)card.appendChild(el('p',null,line));if(btn)card.appendChild(btn);}
+  var t=new URLSearchParams(location.search).get('t')||'';
+  if(/^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(t)){show('This was a test email','In a real campaign email, this link lets the person stop getting emails. Nothing changed.');return;}
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t)){show('This link is not complete','Open the Unsubscribe link from the email again.');return;}
+  var C=window.LYTMOZ||{};
+  if(!window.supabase||!C.supabaseUrl){show('This page could not load','Please try again in a moment.');return;}
+  var sb=window.supabase.createClient(C.supabaseUrl,C.supabaseKey,{auth:{persistSession:false}});
+  sb.rpc('email_marketing_unsub_info',{token_:t}).then(function(r){
+    var d=r.data;
+    if(r.error||!d){show('This link is not valid','It may be from an old email. You can reply to the email and ask to stop.');return;}
+    if(d.unsubscribed){show('You are unsubscribed',d.email+' will not get emails from '+d.org+'.');return;}
+    var b=el('button',null,'Unsubscribe');b.type='button';
+    show('Stop emails from '+d.org+'?','Press the button and '+d.email+' will not get any more of these emails.',b);
+    card.appendChild(el('p','small','You can still get emails about work you have with us, such as invoices.'));
+    b.onclick=function(){b.disabled=true;b.textContent='Unsubscribing…';
+      sb.rpc('email_marketing_unsubscribe',{token_:t}).then(function(x){
+        if(x.error){b.disabled=false;b.textContent='Unsubscribe';card.appendChild(el('p','small','That did not work. Please try again.'));return;}
+        show('You are unsubscribed',d.email+' will not get emails from '+d.org+' any more. Sorry to see you go.');
+      });};
+  });
+})();
+</script>
+</body></html>

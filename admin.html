@@ -453,7 +453,7 @@
 <script src="assets/repairs-returns-app.js?v=1"></script>
 <script src="assets/shipping-delivery-app.js?v=1"></script>
 <script src="assets/lz-layout.js?v=1"></script>
-<script src="assets/governance.js?v=7"></script>
+<script src="assets/governance.js?v=8"></script>
 <script src="assets/admin-code.js?v=1"></script>
 <script src="assets/projects-app.js?v=3"></script>
 <script src="assets/timesheets-app.js?v=2"></script>
@@ -2855,44 +2855,33 @@
       { id: 'b-setup', icon: 'gear', label: 'Public Setup', desc: 'Website, business profile, services, client experience and policies.', items: [['set:web', 'web', 'Website editing'], ['set:org', 'pin', 'Business details'], ['set:services', 'case', 'Services & Expertise'], ['set:billing', 'wallet', 'Billing & Pricing'], ['set:consult', 'chat', 'Consultation & Intake'], ['set:privacy', 'shield', 'Privacy & Policy'], ['activity', 'activity', 'Activity log'], ['menu', 'menu', 'Edit top menu']] }
     ]
   };
-  // The 79 applications of Lytmoz Admin HQ, by department: the owner's 53 (10 Dec 2026), additions 54-78 (issue #37)
-  // and 79 Partners & Franchises (11 Dec 2026). [number, name, icon, [existing screens it covers], subtitle, note?];
-  // no screens yet = Planned (owner menu only; staff see only working apps).
+  // The 79 applications of Lytmoz Admin HQ, grouped into the areas a professional company uses (23 Dec 2026).
+  // App numbers and screens are unchanged, so every permission and 'Who can use it' rule keeps working.
+  // [number, name, icon, [existing screens it covers], subtitle, note?]; no screens yet = Planned (owner menu only).
   var DEPTS = [
-    { id: 'ghr', icon: 'org', label: 'Governance & HR', apps: [
-      [1, 'Owner / Founder', 'crown', ['owner', 'co:owner'], 'Executive governance'], [2, 'Board of Directors', 'gavel', ['co:gs-board', 'co:board'], 'Strategic oversight'], [3, 'CEO & Executive Management', 'case', ['co:gs-executives', 'co:ceo', 'co:exec'], 'Leadership & execution'],
-      [4, 'Departments & Teams', 'team', ['co:departments', 'co:gov', 'co:teams', 'co:people', 'co:positions', 'co:authority'], 'Organization structure'], [5, 'Recruitment', 'user-plus', ['recruitment'], 'Hiring pipeline'], [6, 'Time Off', 'sun', ['timeoff'], 'Leave & requests'],
-      [7, 'Appraisals', 'star', ['appraisals'], 'Performance reviews'], [8, 'Payroll', 'cash', ['payroll'], 'Salaries & pay'], [9, 'Fleet Management', 'truck', ['fleet'], 'Company vehicles'],
-      [54, 'Employees & Contracts', 'case', ['employees'], 'Staff records & terms'], [55, 'Attendance & Shifts', 'clock', ['attendance'], 'Shifts & check-ins'], [56, 'Learning & Skills', 'cap', ['learning'], 'Training & certificates']] },
+    { id: 'exec', icon: 'crown', label: 'Executive Office', apps: [
+      [1, 'Owner / Founder', 'crown', ['owner', 'co:owner'], 'Executive governance'], [2, 'Board of Directors', 'gavel', ['co:gs-board', 'co:board'], 'Strategic oversight'], [3, 'CEO & Executive Management', 'case', ['co:gs-executives', 'co:ceo', 'co:exec'], 'Leadership & execution'], [38, 'Equity', 'pie', ['equity'], 'Ownership records'], [39, 'ESG', 'leaf', ['esg'], 'Sustainability'], [48, 'Reports & Analytics', 'chart', ['dash', 'reports:rev', 'reports:req', 'reports:cli', 'activity'], 'Figures & insights']] },
+    { id: 'admin', icon: 'case', label: 'Administration', apps: [
+      [4, 'Organization & People', 'team', ['co:departments', 'co:gov', 'co:teams', 'co:people', 'co:positions', 'co:authority', 'owner:governance'], 'Structure, positions & roles'], [17, 'Approvals', 'check-circle', ['av'], 'Requests & decisions'], [43, 'Documents', 'doc', ['documents'], 'Files & records'], [37, 'Sign', 'signature', ['sign'], 'Digital signatures'], [72, 'Workflow Automation', 'flow', ['workflow'], 'Rules & routing'], [51, 'Organization Settings', 'flow', ['set:ostruct', 'set:opos', 'set:ojoin', 'set:owork', 'set:ows', 'set:ocomm', 'set:orecords'], 'Policies & rules'], [53, 'General Settings', 'gear', ['settings', 'set:org', 'set:services', 'set:consult', 'set:billing', 'set:pricing', 'set:privacy'], 'Preferences & public setup']] },
+    { id: 'hr', icon: 'members', label: 'Human Resources', apps: [
+      [54, 'Employees & Contracts', 'case', ['employees'], 'Staff records & terms'], [5, 'Recruitment', 'user-plus', ['recruitment'], 'Hiring pipeline'], [55, 'Attendance & Shifts', 'clock', ['attendance'], 'Shifts & check-ins'], [6, 'Time Off', 'sun', ['timeoff'], 'Leave & requests'], [8, 'Payroll', 'cash', ['payroll'], 'Salaries & pay'], [7, 'Appraisals', 'star', ['appraisals'], 'Performance reviews'], [56, 'Learning & Skills', 'cap', ['learning'], 'Training & certificates']] },
+    { id: 'fin', icon: 'calc', label: 'Finance & Accounting', apps: [
+      [34, 'Accounting', 'calc', ['money', 'billx:bal', 'billx:adj'], 'Money, ledger & balances'], [35, 'Invoicing', 'billing', ['payments', 'pos:debts'], 'Billing, payments & debts'], [36, 'Expenses', 'receipt', ['expenses'], 'Costs & approvals'], [67, 'Budgets & Forecasting', 'chart', ['budget'], 'Budgets & forecasts'], [68, 'Fixed Assets', 'box', ['fixedassets'], 'Assets & depreciation']] },
+    { id: 'sales', icon: 'target', label: 'Sales & Clients', apps: [
+      [18, 'CRM', 'target', ['leads'], 'Leads & relationships'], [45, 'Contacts', 'contacts', ['members', 'orgs'], 'Clients & partners'], [19, 'Sales', 'trend', ['sl'], 'Orders from connected businesses'], [20, 'Point of Sale', 'register', ['pos'], 'Sales, sellers & debts'], [21, 'Subscriptions', 'subs', ['subs'], 'Recurring services'], [23, 'eCommerce', 'cart', ['ec'], 'Marketplaces'], [57, 'Service Contracts & SLAs', 'signature', ['servicecontracts'], 'Service agreements'], [63, 'Loyalty & Gift Cards', 'tag', ['loyalty'], 'Rewards & cards'], [79, 'Partners & Franchises', 'biz', ['partners'], 'Franchises, marketers & distributors']] },
+    { id: 'mkt', icon: 'megaphone', label: 'Marketing & Creative', apps: [
+      [47, 'AI Studio', 'bolt', ['creative', 'design', 'studio', 'set:ai'], 'Creative House, Design Studio, prototypes & AI'], [22, 'Website Builder', 'web', ['wb', 'sites', 'set:web'], 'Create & connect websites'], [24, 'Blog', 'edit', ['blog'], 'Content & articles'], [59, 'Social Media', 'megaphone', ['socialmedia'], 'Posts & channels'], [58, 'Email Marketing', 'inbox', ['emailmarketing'], 'Email campaigns'], [60, 'Marketing Automation', 'flow', ['marketingautomation'], 'Follow-ups & journeys'], [61, 'Events', 'calendar', ['events'], 'Events & attendees'], [62, 'Surveys & Feedback', 'star', ['surveys'], 'Surveys & ratings']] },
     { id: 'ps', icon: 'projects', label: 'Projects & Services', apps: [
-      [10, 'Projects & Tasks', 'projects', ['pt', 'projects', 'co:tasks', 'svc', 'requests', 'files', 'infra'], 'Client projects & work'], [11, 'Timesheets', 'clock', ['ts'], 'Billable hours'], [12, 'Planning', 'gantt', ['pl'], 'Schedules & resources'],
-      [13, 'Appointments', 'cal-check', ['ap'], 'Bookings & meetings'], [14, 'Field Service', 'wrench', ['fs'], 'Site jobs'], [15, 'Helpdesk', 'support', ['hd', 'messages'], 'Support tickets'], [16, 'To-do', 'checklist', ['td'], 'My day & to-dos'], [17, 'Approvals', 'check-circle', ['av'], 'Requests & decisions'],
-      [57, 'Service Contracts & SLAs', 'signature', ['servicecontracts'], 'Service agreements']] },
-    { id: 'smw', icon: 'megaphone', label: 'Sales, Marketing & Web', apps: [
-      [18, 'CRM', 'target', ['leads'], 'Leads & relationships'], [19, 'Sales', 'trend', ['sl'], 'Orders from connected businesses'], [20, 'Point of Sale', 'register', ['pos'], 'Sales, sellers & debts'], [21, 'Subscriptions', 'subs', ['subs'], 'Recurring services'],
-      [22, 'Website Builder', 'web', ['wb', 'sites', 'set:web'], 'Create & connect websites'], [23, 'eCommerce', 'cart', ['ec'], 'Marketplaces'], [24, 'Blog', 'edit', ['blog'], 'Content & articles'], [25, 'Forum', 'chat', ['forum'], 'Community discussion'],
-      [58, 'Email Marketing', 'inbox', ['emailmarketing'], 'Email campaigns'], [59, 'Social Media', 'megaphone', ['socialmedia'], 'Posts & channels'], [60, 'Marketing Automation', 'flow', ['marketingautomation'], 'Follow-ups & journeys'], [61, 'Events', 'calendar', ['events'], 'Events & attendees'],
-      [62, 'Surveys & Feedback', 'star', ['surveys'], 'Surveys & ratings'], [63, 'Loyalty & Gift Cards', 'tag', ['loyalty'], 'Rewards & cards'], [79, 'Partners & Franchises', 'biz', ['partners'], 'Franchises, marketers & distributors']] },
-    { id: 'sco', icon: 'box', label: 'Supply Chain & Operations', apps: [
-      [26, 'Inventory', 'box', ['inventory'], 'Stock & sellers'], [27, 'Manufacturing', 'factory', ['manufacturing'], 'Work orders'], [28, 'Shop Floor', 'monitor', ['shopfloor'], 'Production terminal'], [29, 'Purchase', 'bag', ['purchase'], 'Suppliers & buying'],
-      [30, 'Barcode', 'barcode', ['barcode'], 'Scanning & tracking'], [31, 'Maintenance', 'hammer', ['maintenance'], 'Equipment & repairs'], [32, 'Quality', 'search', ['quality:rev', 'quality:fb', 'quality:perf'], 'Reviews & feedback'], [33, 'Kitchen Display', 'utensils', ['kitchen'], 'Order screens'],
-      [64, 'Product Lifecycle (PLM)', 'blocks', ['plm'], 'Product versions'], [65, 'Repairs & Returns', 'wrench', ['repairsreturns'], 'Returns & repairs'], [66, 'Shipping & Delivery', 'truck', ['shippingdelivery'], 'Deliveries & riders']] },
-    { id: 'fle', icon: 'scales', label: 'Finance, Legal & ESG', apps: [
-      [34, 'Accounting', 'calc', ['money', 'billx:bal', 'billx:adj'], 'Money, ledger & balances'], [35, 'Invoicing', 'billing', ['payments', 'pos:debts'], 'Billing, payments & debts'], [36, 'Expenses', 'receipt', ['expenses'], 'Costs & approvals'], [37, 'Sign', 'signature', ['sign'], 'Digital signatures'],
-      [38, 'Equity', 'pie', ['equity'], 'Ownership records'], [39, 'ESG', 'leaf', ['esg'], 'Sustainability'],
-      [67, 'Budgets & Forecasting', 'chart', ['budget'], 'Budgets & forecasts'], [68, 'Fixed Assets', 'box', ['fixedassets'], 'Assets & depreciation']] },
-    { id: 'ck', icon: 'chat', label: 'Communication & Knowledge', apps: [
-      [40, 'Discuss & Channels', 'megaphone', ['staffchat', 'co:orgroom', 'co:deptrooms', 'co:teamrooms', 'co:reports'], 'Team messages & rooms'], [41, 'WhatsApp', 'phone', ['whatsapp'], 'Customer messaging'], [42, 'Live Chat', 'live', ['chat', 'email'], 'Client chat & email'],
-      [43, 'Documents', 'doc', ['documents'], 'Files & records'], [44, 'Knowledge', 'book', ['kb', 'help'], 'Guides & how-tos'], [45, 'Contacts', 'contacts', ['members', 'orgs'], 'Clients & partners'], [46, 'Calendar', 'calendar', ['cal'], 'Shared schedule'],
-      [69, 'Email & Inbox', 'inbox', [], 'Company email'], [70, 'Meetings & Video', 'live', ['meetings'], 'Meetings, minutes & video'], [71, 'Notifications Center', 'bell', ['notifications'], 'Alerts in one place']] },
-    { id: 'isc', icon: 'net', label: 'Intelligence & System Control', apps: [
-      [47, 'AI Studio', 'bolt', ['creative', 'design', 'studio', 'set:ai'], 'Creative House, Design Studio, prototypes & AI'], [48, 'Reports & Analytics', 'chart', ['dash', 'reports:rev', 'reports:req', 'reports:cli', 'activity'], 'Figures & insights'], [49, 'Data Cleaning', 'broom', ['datacleaning'], 'Duplicates & quality'],
-      [50, 'Data & storage', 'db', ['datastorage'], 'Data & storage'], [51, 'Organization Settings', 'flow', ['set:ostruct', 'set:opos', 'set:ojoin', 'set:owork', 'set:ows', 'set:ocomm', 'set:orecords'], 'Policies & rules'],
-      [52, 'Studio', 'blocks', ['hqstudio'], 'Reads connected systems'], [53, 'General Settings', 'gear', ['settings', 'set:org', 'set:services', 'set:consult', 'set:billing', 'set:pricing', 'set:privacy'], 'Preferences & public setup'],
-      [72, 'Workflow Automation', 'flow', ['workflow'], 'Rules & routing'], [73, 'Integration Registry & Oversight', 'link', ['cx'], 'Connected businesses'],
-      [74, 'Security & Access Control', 'shield', ['security'], 'Access & sessions'], [75, 'Audit & Compliance', 'activity', ['audit'], 'Logs & checks'],
-      [76, 'Backup & Recovery', 'db', ['backup'], 'Backups & restore'], [77, 'System Monitoring', 'monitor', ['monitor'], 'Uptime & health'], [78, 'Data Import & Export', 'up', ['dataio'], 'Move data in & out']] }
+      [10, 'Projects & Tasks', 'projects', ['pt', 'projects', 'co:tasks', 'svc', 'requests', 'files', 'infra'], 'Client projects & work'], [12, 'Planning', 'gantt', ['pl'], 'Schedules & resources'], [11, 'Timesheets', 'clock', ['ts'], 'Billable hours'], [16, 'To-do', 'checklist', ['td'], 'My day & to-dos'], [13, 'Appointments', 'cal-check', ['ap'], 'Bookings & meetings'], [14, 'Field Service', 'wrench', ['fs'], 'Site jobs'], [15, 'Helpdesk', 'support', ['hd', 'messages'], 'Support tickets'], [32, 'Quality', 'search', ['quality:rev', 'quality:fb', 'quality:perf'], 'Reviews & feedback']] },
+    { id: 'ops', icon: 'box', label: 'Operations & Supply', apps: [
+      [26, 'Inventory', 'box', ['inventory'], 'Stock & sellers'], [29, 'Purchase', 'bag', ['purchase'], 'Suppliers & buying'], [66, 'Shipping & Delivery', 'truck', ['shippingdelivery'], 'Deliveries & riders'], [9, 'Fleet Management', 'truck', ['fleet'], 'Company vehicles'], [31, 'Maintenance', 'hammer', ['maintenance'], 'Equipment & repairs'], [27, 'Manufacturing', 'factory', ['manufacturing'], 'Work orders'], [28, 'Shop Floor', 'monitor', ['shopfloor'], 'Production terminal'], [64, 'Product Lifecycle (PLM)', 'blocks', ['plm'], 'Product versions'], [65, 'Repairs & Returns', 'wrench', ['repairsreturns'], 'Returns & repairs'], [30, 'Barcode', 'barcode', ['barcode'], 'Scanning & tracking'], [33, 'Kitchen Display', 'utensils', ['kitchen'], 'Order screens']] },
+    { id: 'comm', icon: 'chat', label: 'Communication', apps: [
+      [40, 'Discuss & Channels', 'megaphone', ['staffchat', 'co:orgroom', 'co:deptrooms', 'co:teamrooms', 'co:reports'], 'Team messages & rooms'], [42, 'Live Chat', 'live', ['chat', 'email'], 'Client chat & email'], [41, 'WhatsApp', 'phone', ['whatsapp'], 'Customer messaging'], [69, 'Email & Inbox', 'inbox', [], 'Company email'], [46, 'Calendar', 'calendar', ['cal'], 'Shared schedule'], [70, 'Meetings & Video', 'live', ['meetings'], 'Meetings, minutes & video'], [71, 'Notifications Center', 'bell', ['notifications'], 'Alerts in one place'], [25, 'Forum', 'chat', ['forum'], 'Community discussion'], [44, 'Knowledge', 'book', ['kb', 'help'], 'Guides & how-tos']] },
+    { id: 'sys', icon: 'shield', label: 'System & Security', apps: [
+      [74, 'Security & Access Control', 'shield', ['security'], 'Access & sessions'], [75, 'Audit & Compliance', 'activity', ['audit'], 'Logs & checks'], [76, 'Backup & Recovery', 'db', ['backup'], 'Backups & restore'], [77, 'System Monitoring', 'monitor', ['monitor'], 'Uptime & health'], [73, 'Integration Registry & Oversight', 'link', ['cx'], 'Connected businesses'], [52, 'Studio', 'blocks', ['hqstudio'], 'Reads connected systems'], [78, 'Data Import & Export', 'up', ['dataio'], 'Move data in & out'], [49, 'Data Cleaning', 'broom', ['datacleaning'], 'Duplicates & quality'], [50, 'Data & storage', 'db', ['datastorage'], 'Data & storage']] }
   ];
+  var APP_AREA = {}, APP_LABEL = {}; DEPTS.forEach(function (d) { d.apps.forEach(function (a) { APP_AREA[a[0]] = d.label; APP_LABEL[a[0]] = a[1]; }); });
+  window.LZAppArea = APP_AREA; window.LZAppLabel = APP_LABEL;
   var PUB = { cal: ['calendar', 'Calendar'], home: ['overview', 'HQ Home'], sl: ['trend', 'Sales orders'], cx: ['link', 'Connected businesses'], ec: ['cart', 'eCommerce'], wb: ['web', 'Website Builder'], ap: ['cal-check', 'Appointments'], fs: ['wrench', 'Site jobs'], hd: ['support', 'Helpdesk'], td: ['checklist', 'To-do'], av: ['check-circle', 'Approvals'], pt: ['projects', 'Projects board'], ts: ['clock', 'Timesheets'], pl: ['gantt', 'Planning'], dash: ['chart', 'Business overview'], projects: ['projects', 'Clients & projects'], svc: ['services', 'Service requests'], requests: ['edit', 'Change requests'], sites: ['sites', 'Websites & apps'], files: ['files', 'Client files'],
     reports: ['chart', 'Reports'], payments: ['billing', 'Payments'], chat: ['chat', 'Client messages'], 'billx:bal': ['wallet', 'Outstanding balances'], 'billx:adj': ['edit', 'Refunds & adjustments'], 'quality:rev': ['shield', 'Delivery reviews'], 'quality:fb': ['chat', 'Client feedback'], 'quality:perf': ['projects', 'Project performance'], messages: ['support', 'Support'], email: ['inbox', 'Email'], leads: ['inbox', 'Consultations'], members: ['members', 'Client members'], orgs: ['biz', 'Businesses'],
     subs: ['subs', 'Subscriptions'], 'set:pricing': ['tag', 'Public prices'], infra: ['key', 'Client accounts'], activity: ['activity', 'Activity log'], 'set:web': ['web', 'Website editing'], 'set:org': ['pin', 'Business details'], 'set:privacy': ['shield', 'Privacy & Policy'], menu: ['menu', 'Edit top menu'], 'set:services': ['case', 'Services & Expertise'], 'set:consult': ['chat', 'Consultation & Intake'], 'set:billing': ['wallet', 'Billing & Pricing'] };
@@ -2956,37 +2945,39 @@
     }).join('');
     paintBadges();
   }
-  // ---------- Department menu (sidebar) ----------
+  // ---------- App menu by area (sidebar) ----------
   function screenName(k) { // the label each existing screen already has
     if (k === 'co:owner') return 'Owner duties';
     if (k === 'co:board') return 'Board seats';
+    if (k === 'owner:governance') return 'Admins, app access & security';
     var n = null; NAV.side.forEach(function (g) { if (g.key === k) n = n || g.label; (g.items || []).forEach(function (i) { if (i[0] === k) n = n || i[2]; }); });
     return n || (PUB[k] && PUB[k][1]) || k;
   }
   function screenIcon(k) {
+    if (k === 'owner:governance') return 'shield';
     var n = null; NAV.side.forEach(function (g) { if (g.key === k) n = n || g.icon; (g.items || []).forEach(function (i) { if (i[0] === k) n = n || i[1]; }); });
     return n || (PUB[k] && PUB[k][0]) || 'chev';
   }
   function dmOpenSet() { try { return JSON.parse(localStorage.getItem('lz-dm-open') || '[]'); } catch (e) { return []; } }
   function dmSave(list) { try { localStorage.setItem('lz-dm-open', JSON.stringify(list)); } catch (e) {} }
-  // Governance section apps shown in Governance & HR after App 03. Not numbered apps (no data-app-keys): the 79-app register stays as approved
-  var GS_MENU = [['directors', 'Directors', 'signature', 'Appointments & duties'], ['management', 'Management', 'flow', 'Managers & delivery'], ['administration', 'Administration', 'doc', 'Records & coordination'], ['supervision', 'Supervision', 'team', 'Team leaders & work'], ['workforce', 'Workforce / Labor', 'members', 'Employees & training']];
+  // Governance level apps shown in Executive Office after App 03. Not numbered apps (no data-app-keys): the 79-app register stays as approved
+  var GS_MENU = [['directors', 'Directors', 'signature', 'Appointments & duties'], ['management', 'Management', 'flow', 'Managers & delivery'], ['administration', 'Administrative Office', 'doc', 'Records & coordination'], ['supervision', 'Supervision', 'team', 'Team leaders & work'], ['workforce', 'Workforce / Labor', 'members', 'Employees & training']];
   function deptMenu() {
     var open = dmOpenSet(), mapped = {};
     DEPTS.forEach(function (d) { d.apps.forEach(function (a) { a[3].forEach(function (k) { mapped[k] = 1; }); }); });
     var more = (sideGroups.filter(function (g) { return g.id === 'more'; })[0] || { items: [] }).items.filter(function (i) { return !mapped[i[0]]; });
     var row = function (k, label, icon, cls, extra) { return '<button type="button" class="' + cls + '" data-go="' + esc(k) + '" data-app-keys="' + esc(extra || k) + '">' + ICN(icon) + '<span>' + esc(label) + '</span><b class="side-app-n dm-n" hidden></b></button>'; };
-    var html = '<p class="dm-head">Departments</p>' + DEPTS.map(function (d) {
+    var html = '<p class="dm-head">All apps</p>' + DEPTS.map(function (d) {
       var on = open.indexOf(d.id) >= 0, keys = [];
       d.apps.forEach(function (a) { keys = keys.concat(a[3]); });
-      if (d.id === 'ghr') keys = keys.concat(GS_MENU.map(function (g) { return 'co:gs-' + g[0]; }));
+      if (d.id === 'exec') keys = keys.concat(GS_MENU.map(function (g) { return 'co:gs-' + g[0]; }));
       var apps = d.apps.map(function (a) {
         var num = ('0' + a[0]).slice(-2);
         if (!a[3].length) return '<button type="button" class="dm-a planned" data-dm-planned="' + a[0] + '" aria-expanded="false">' + ICN(a[2]) + '<span>' + esc(a[1]) + '</span><small>Planned</small></button>' +
           '<p class="dm-note" id="dm-note-' + a[0] + '" hidden>App ' + num + ' is in the approved plan and not built yet.' + (a[5] ? ' ' + esc(a[5]) : '') + '</p>';
         return row(a[3][0], a[1], a[2], 'dm-a', a[3].join(' ')) +
           (a[3].length > 1 ? '<div class="dm-subs">' + a[3].slice(1).map(function (k) { return row(k, screenName(k), screenIcon(k), 'dm-s'); }).join('') + '</div>' : '') +
-          (d.id === 'ghr' && a[0] === 3 ? GS_MENU.map(function (g) { return '<button type="button" class="dm-sec" data-go="co:gs-' + g[0] + '">' + ICN(g[2]) + '<span>' + esc(g[1]) + '</span></button>'; }).join('') : '');
+          (d.id === 'exec' && a[0] === 3 ? GS_MENU.map(function (g) { return '<button type="button" class="dm-sec" data-go="co:gs-' + g[0] + '">' + ICN(g[2]) + '<span>' + esc(g[1]) + '</span></button>'; }).join('') : '');
       }).join('');
       return '<button type="button" class="dm-d" title="' + esc(d.label) + '" data-dm-dept="' + d.id + '" aria-expanded="' + on + '" aria-controls="dm-' + d.id + '" data-app-keys="' + esc(keys.join(' ')) + '">' + ICN(d.icon) + '<span>' + esc(d.label) + '</span><b class="side-app-n dm-n" hidden></b>' + ICN('chev', 'dm-chev') + '</button>' +
         '<div class="dm-apps" id="dm-' + d.id + '"' + (on ? '' : ' hidden') + '>' + apps + '</div>';
@@ -3112,7 +3103,7 @@
     var pOpen = hhPulseOpen();
     body.innerHTML = '<section class="hh-pulse-sec"><button type="button" class="hh-pulse-toggle" data-hh-pulse-toggle aria-expanded="' + pOpen + '" aria-controls="hh-pulses"><span>Executive pulse</span>' + ICN('chev', 'hh-pulse-tchev') + '</button>' +
       '<div class="hh-pulses" id="hh-pulses"' + (pOpen ? '' : ' hidden') + '>' + pulse + '</div></section>' +
-      '<p class="muted hl-key">All 79 apps by department, plus 5 governance section apps. Dimmed apps are planned: approved, not built yet.</p>' + homeApps(cnt);
+      '<p class="muted hl-key">All 79 apps, grouped by area like a professional company. The 5 leadership levels sit in Executive Office. Dimmed apps are planned: approved, not built yet.</p>' + homeApps(cnt);
     if (window.LZSuccession) LZSuccession.home(body); // the named successor sees their emergency-access card
   }
   var hhOpenQ = null;
@@ -3131,7 +3122,7 @@
       b.setAttribute('aria-expanded', on ? 'true' : 'false'); if (m) m.hidden = !on;
     });
   }
-  // HQ Home app launcher: big icon tiles for all 79 apps, grouped by department, coloured per department.
+  // HQ Home app launcher: big icon tiles for all 79 apps, grouped by area.
   function homeApps(cnt) {
     return DEPTS.map(function (d) {
       return '<section class="hl-dept"><h2 class="hh-h">' + esc(d.label) + '</h2><div class="hl-grid">' + d.apps.map(function (a) {
@@ -3139,7 +3130,7 @@
         var tile = '<span class="hl-ic">' + ICN(a[2]) + (n ? '<b class="side-app-n">' + (n > 99 ? '99+' : n) + '</b>' : '') + '</span><span class="hl-t"><span class="hl-name">' + esc(a[1]) + '</span><small class="hl-desc">' + esc(a[4] || '') + '</small></span>';
         return (keys.length ? '<button type="button" class="hl-app" data-go="' + esc(keys[0]) + '">' + tile + '</button>'
           : '<button type="button" class="hl-app planned" data-hl-planned="' + a[0] + '" aria-describedby="hl-note-' + d.id + '">' + tile + '</button>') +
-          (d.id === 'ghr' && a[0] === 3 ? GS_MENU.map(function (g) { // governance section apps: same tile, not numbered register apps
+          (d.id === 'exec' && a[0] === 3 ? GS_MENU.map(function (g) { // governance section apps: same tile, not numbered register apps
             return '<button type="button" class="hl-app hl-sec" data-go="co:gs-' + g[0] + '"><span class="hl-ic">' + ICN(g[2]) + '</span><span class="hl-t"><span class="hl-name">' + esc(g[1]) + '</span><small class="hl-desc">' + esc(g[3]) + '</small></span></button>'; }).join('') : '');
       }).join('')+'</div><p class="hl-note muted" id="hl-note-' + d.id + '" role="status" hidden></p></section>';
     }).join('');
@@ -3151,7 +3142,7 @@
     var add = function (k, icon, label, sub) { if (seen[k] || !k) return; seen[k] = 1; list.push([k, icon, label, sub || '']); };
     (sideGroups.length ? sideGroups : NAV.side).forEach(function (g) { if (g.key) add(g.key, g.icon, g.label, g.desc); (g.items || []).forEach(function (i) { add(i[0], i[1], i[2], (i[3] || '') + ' · ' + g.label); }); });
     Object.keys(PUB).forEach(function (k) { add(k, PUB[k][0], PUB[k][1], 'Top bar'); });
-    GS_MENU.forEach(function (g) { add('co:gs-' + g[0], g[2], g[1], g[3] + ' · Governance & HR'); });
+    GS_MENU.forEach(function (g) { add('co:gs-' + g[0], g[2], g[1], g[3] + ' · Executive Office'); });
     var hits = list.filter(function (r) { return (r[2] + ' ' + r[3]).toLowerCase().indexOf(q) >= 0; }).slice(0, 12);
     box.hidden = false;
     box.innerHTML = '<div class="card" style="padding:6px 10px">' + (hits.length ? hits.map(function (r) { return '<button type="button" class="menu-i" data-go="' + r[0] + '">' + ICN(r[1]) + '<span><strong>' + esc(r[2]) + '</strong><small>' + esc(r[3]) + '</small></span>' + ICN('chev') + '</button>'; }).join('') : '<p class="muted" style="margin:10px 4px">Nothing found for “' + esc(q) + '”.</p>') + '</div>';

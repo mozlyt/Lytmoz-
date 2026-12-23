@@ -19,29 +19,29 @@ async def main():
     b=await p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])
     for name,vp,dsf in (("phone",{"width":412,"height":915},2),("desktop",{"width":1366,"height":900},1)):
       ctx,pg,errs=await page(b,vp,dsf); ev=pg.evaluate; who=name+" owner: "
-      ok(who+"7 departments", await ev("document.querySelectorAll('#side-nav .dm-d[data-dm-dept]:not([data-dm-dept=more])').length")==7)
+      ok(who+"10 areas", await ev("document.querySelectorAll('#side-nav .dm-d[data-dm-dept]:not([data-dm-dept=more])').length")==10)
       ok(who+"79 apps in the menu", await ev("document.querySelectorAll('#side-nav .dm-a:not([data-go]), #side-nav .dm-a[data-app-keys]').length - document.querySelectorAll('#dm-more .dm-a').length")==79,
          str(await ev("document.querySelectorAll('#side-nav .dm-a').length")))
       live=await ev("[...document.querySelectorAll('#side-nav .dm-a:not(.planned)')].filter(b=>!b.closest('#dm-more')).length")
       planned=await ev("document.querySelectorAll('#side-nav .dm-a.planned').length")
       ok(who+"working apps open; the rest say Planned", live+planned==79 and live>=71 and planned>=1, f"{live} working, {planned} planned")
-      for n,dept in ((76,'isc'),):
+      for n,dept in ((76,'sys'),):
         ok(who+f"app {n} is under its department", await ev(f"!!document.querySelector('#dm-{dept} [data-dm-planned=\"{n}\"]')"))
-      for key,dept in (('employees','ghr'),('attendance','ghr'),('learning','ghr'),('notifications','ck'),('servicecontracts','ps'),('fixedassets','fle'),('budget','fle'),('leads','smw'),('emailmarketing','smw'),('socialmedia','smw'),('marketingautomation','smw'),('events','smw'),('surveys','smw'),('loyalty','smw'),('plm','sco'),('repairsreturns','sco'),('shippingdelivery','sco'),('inventory','sco'),('pos','smw'),('expenses','fle'),('money','fle'),('partners','smw'),('dataio','isc'),('meetings','ck'),('workflow','isc'),('security','isc'),('audit','isc'),('monitor','isc'),('payroll','ghr'),('fleet','ghr'),('recruitment','ghr'),('appraisals','ghr'),('purchase','sco'),('barcode','sco'),('maintenance','sco'),('manufacturing','sco'),('shopfloor','sco'),('kitchen','sco')):
+      for key,dept in (('employees','hr'),('attendance','hr'),('learning','hr'),('notifications','comm'),('servicecontracts','sales'),('fixedassets','fin'),('budget','fin'),('leads','sales'),('emailmarketing','mkt'),('socialmedia','mkt'),('marketingautomation','mkt'),('events','mkt'),('surveys','mkt'),('loyalty','sales'),('plm','ops'),('repairsreturns','ops'),('shippingdelivery','ops'),('inventory','ops'),('pos','sales'),('expenses','fin'),('money','fin'),('partners','sales'),('dataio','sys'),('meetings','comm'),('workflow','admin'),('security','sys'),('audit','sys'),('monitor','sys'),('payroll','hr'),('fleet','ops'),('recruitment','hr'),('appraisals','hr'),('purchase','ops'),('barcode','ops'),('maintenance','ops'),('manufacturing','ops'),('shopfloor','ops'),('kitchen','ops')):
         ok(who+f"released app {key} is live under its department", await ev(f"!!document.querySelector('#dm-{dept} .dm-a[data-go=\"{key}\"]:not(.planned)')"))
-      ok(who+"existing apps still open their screens", await ev("!!document.querySelector('#dm-ps .dm-a[data-go=\"hd\"]') && !!document.querySelector('#dm-ghr .dm-a[data-go=\"timeoff\"]') && !!document.querySelector('#dm-smw .dm-a[data-go=\"wb\"]')"))
+      ok(who+"existing apps still open their screens", await ev("!!document.querySelector('#dm-ps .dm-a[data-go=\"hd\"]') && !!document.querySelector('#dm-hr .dm-a[data-go=\"timeoff\"]') && !!document.querySelector('#dm-mkt .dm-a[data-go=\"wb\"]')"))
       await ev("(()=>{var m=document.getElementById('menu-btn')||document.querySelector('[data-side-open],.menu-btn'); if(m && getComputedStyle(m).display!='none') m.click();})()"); await pg.wait_for_timeout(300)
-      await ev("document.querySelector('[data-dm-dept=isc]').click()"); await pg.wait_for_timeout(300)
+      await ev("document.querySelector('[data-dm-dept=sys]').click()"); await pg.wait_for_timeout(300)
       await ev("document.querySelector('[data-dm-planned=\"76\"]').scrollIntoView({block:'center'}); document.querySelector('[data-dm-planned=\"76\"]').click()"); await pg.wait_for_timeout(300)
       note=await ev("document.getElementById('dm-note-76').hidden?'':document.getElementById('dm-note-76').innerText")
       ok(who+"tapping a Planned app explains it", 'App 76 is in the approved plan and not built yet' in note, note)
-      await pg.screenshot(path=f"{SHOTS}/menu-owner-{name}-sales-marketing.png")
-      await ev("document.querySelector('[data-dm-dept=isc]').click()"); await pg.wait_for_timeout(300)
-      ok(who+"apps 19 and 73 now open their screens", await ev("!!document.querySelector('#dm-smw .dm-a[data-go=\"sl\"]') && !!document.querySelector('#dm-isc .dm-a[data-go=\"cx\"]')"))
-      await pg.screenshot(path=f"{SHOTS}/menu-owner-{name}-intelligence.png")
+      await pg.screenshot(path=f"{SHOTS}/menu-owner-{name}-system.png")
+      await ev("document.querySelector('[data-dm-dept=sys]').click()"); await pg.wait_for_timeout(300)
+      ok(who+"apps 19 and 73 now open their screens", await ev("!!document.querySelector('#dm-sales .dm-a[data-go=\"sl\"]') && !!document.querySelector('#dm-sys .dm-a[data-go=\"cx\"]')"))
+      await pg.screenshot(path=f"{SHOTS}/menu-owner-{name}-sales.png")
       await ev(GO,"home"); await pg.wait_for_timeout(800)
       tiles=await ev("document.querySelectorAll('.hl-app:not(.hl-sec)').length")
-      ok(who+"HQ Home also shows the 5 governance section apps in Governance & HR", await ev("[...document.querySelectorAll('.hl-app.hl-sec')].map(b=>b.dataset.go).join(',')")=='co:gs-directors,co:gs-management,co:gs-administration,co:gs-supervision,co:gs-workforce')
+      ok(who+"HQ Home also shows the 5 leadership levels in Executive Office", await ev("[...document.querySelectorAll('.hl-app.hl-sec')].map(b=>b.dataset.go).join(',')")=='co:gs-directors,co:gs-management,co:gs-administration,co:gs-supervision,co:gs-workforce')
       ok(who+"HQ Home shows all 79 app tiles", tiles==79 and "All 79 apps" in await ev("document.querySelector('.hl-key').innerText"), str(tiles))
       await ev("document.querySelector('.hl-app[data-hl-planned=\"76\"]').scrollIntoView({block:'center'}); document.querySelector('.hl-app[data-hl-planned=\"76\"]').click()"); await pg.wait_for_timeout(300)
       hn=await ev("document.querySelector('.hl-app[data-hl-planned=\"76\"]').closest('.hl-dept').querySelector('.hl-note').innerText")

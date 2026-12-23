@@ -135,6 +135,16 @@ test("Ask AI escapes text before formatting and the server checks chat access an
   assert.match(ts, /Never ask for, store or repeat passwords/);
 });
 
+test("Ask AI button can be dragged on a phone, stays on screen and a drag does not open the chat", async () => {
+  const js = await read("../assets/assistant.js");
+  assert.match(js, /addEventListener\('pointermove'[\s\S]*?\{ passive: false \}\)/);
+  assert.match(js, /Math\.max\(m, Math\.min\(x, innerWidth - w - m\)\)/);
+  assert.match(js, /if \(dragged\) \{ dragged = false; e\.preventDefault\(\); return; \}/);
+  assert.match(js, /localStorage\.setItem\(POS_KEY/);
+  const css = await read("../assets/app.css");
+  assert.match(css, /\.ai-fab\{touch-action:none;/);
+});
+
 test("Owner app Phase 1: database guards and screens stay owner-only and append-only", async () => {
   const sql = await read("../supabase/owner_app_phase1.sql");
   for (const fn of ["owner_inbox", "owner_health"]) assert.match(sql, new RegExp(`function public\\.${fn}\\(\\)[\\s\\S]*?if not public\\.is_admin\\(\\) then raise exception`));

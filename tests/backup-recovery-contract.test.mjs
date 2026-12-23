@@ -11,9 +11,9 @@ test('Backup & Recovery is a built app with its own panel, route and script, and
  assert.ok(admin.includes('assets/backup-app.js'));assert.ok(admin.includes("tab === 'backup' && window.LZBackup"));
  assert.ok(!admin.includes('data-go="backup">'),'owner-only: not added to the staff menu');
 });
-test('only Email & Inbox is still planned once WhatsApp and Studio are built',()=>{
+test('no app is still planned now that Email & Inbox is built (23 Dec 2026)',()=>{
  const planned=[...admin.matchAll(/\[(\d+), '([^']+)', '[a-z-]+', \[\]/g)].map(m=>m[2]);
- assert.deepEqual(planned.sort(),['Email & Inbox']);
+ assert.deepEqual(planned.sort(),[]);
 });
 test('every Backup function is for the owner only',()=>{
  for(const f of ['bk_context','bk_create','bk_download','bk_remove','bk_restore_preview','bk_restore'])assert.ok(fn(f).includes("if auth.uid() is null or not public.is_admin() then raise exception 'Backup & Recovery is for the owner.'"),f);

@@ -665,6 +665,9 @@ body.staff-mode .hq-nav .nav-i[aria-selected="true"] .ic{color:#1a120b}
 /* Ask AI assistant */
 .ai-fab{position:fixed;right:16px;bottom:18px;z-index:60;display:inline-flex;align-items:center;gap:8px;padding:12px 18px;border:0;border-radius:999px;background:var(--copper);color:#1a120b;font:inherit;font-weight:800;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);cursor:pointer}
 .ai-fab .ic{width:18px;height:18px}.ai-fab:hover{background:var(--copper2)}
+/* The button can be dragged: no page scroll, text selection or long-press menu while the finger is on it */
+.ai-fab{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.ai-fab.dragging{cursor:grabbing;transform:scale(1.06);box-shadow:0 16px 40px rgba(0,0,0,.6)}
 body.ai-open .ai-fab{display:none}
 .ai-panel{position:fixed;right:16px;bottom:16px;z-index:61;width:min(420px,calc(100vw - 32px));height:min(640px,calc(100vh - 32px));display:flex;flex-direction:column;background:#141210;border:1px solid var(--line2);border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,.6);overflow:hidden}
 .ai-panel[hidden]{display:none}

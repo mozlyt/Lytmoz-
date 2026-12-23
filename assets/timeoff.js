@@ -6,7 +6,9 @@
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc;
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
-  var T = { el: null, tab: null, ctx: null, types: [], holidays: [], mine: [], bal: [], todo: [], off: [], all: [], names: {}, err: null, busy: false, note: null };
+  var T = { el: null, tab: null, ctx: null, types: [], holidays: [], mine: [], bal: [], todo: [], off: [], all: [], names: {}, err: null, busy: false, note: null, view: 'list' };
+  // the Time Off app itself opens on its home screen; inside a staff workspace it stays as it was
+  function isHome() { return T.view === 'home' && !!T.el && T.el.id === 'to-view' && !!window.LZHome; }
   var STATUS = { requested: ['Waiting', 'amber'], approved: ['Approved', 'green'], declined: ['Declined', 'red'], cancelled: ['Cancelled', ''] };
 
   function day(d) { return new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
@@ -40,6 +42,7 @@
     T.err = null; T.busy = true; paint();
     return sb.rpc('leave_context').then(check).then(function (c) {
       T.ctx = c || {}; var t = tabs(); if (!T.tab || !t.some(function (x) { return x[0] === T.tab; })) T.tab = t[0][0];
+      if (isHome()) return loadHome();
       var jobs = [sb.from('leave_types').select('*').order('name').then(check), sb.rpc('org_people').then(check, function () { return []; })];
       if (T.tab === 'holidays') jobs.push(sb.from('leave_public_holidays').select('*').order('holiday_date').then(check));
       if (T.tab === 'mine') jobs.push(sb.rpc('leave_my_balance').then(check), sb.from('leave_requests').select('*').eq('profile_id', LZOwnerMe()).order('starts_on', { ascending: false }).then(check));
@@ -55,6 +58,39 @@
         if (T.tab === 'all') T.all = r[2] || [];
       });
     }).catch(function (e) { T.err = friendly(e); }).then(function () { T.busy = false; paint(); });
+  }
+  function loadHome() {
+    var c = T.ctx, jobs = [sb.from('leave_types').select('*').order('name').then(check), sb.rpc('org_people').then(check, function () { return []; }), sb.rpc('leave_who_is_off').then(check, function () { return []; })];
+    if (c.staff) jobs.push(sb.rpc('leave_my_balance').then(check, function () { return []; }), sb.from('leave_requests').select('*').eq('profile_id', LZOwnerMe()).order('starts_on', { ascending: false }).limit(6).then(check));
+    return Promise.all(jobs).then(function (r) {
+      T.types = r[0] || []; T.names = {}; (r[1] || []).forEach(function (p) { T.names[p.id] = p.name; });
+      T.off = r[2] || []; if (c.staff) { T.bal = r[3] || []; T.mine = r[4] || []; }
+    });
+  }
+  function home() {
+    var H = window.LZHome, c = T.ctx || {}, now = today(), offNow = T.off.filter(function (r) { return r.starts_on <= now && r.ends_on >= now; });
+    var decide = c.owner || c.manage || c.to_decide > 0, waiting = T.mine.filter(function (r) { return r.status === 'requested'; }).length;
+    var main = T.bal.filter(function (b) { return b.allowance !== null; })[0];
+    var left = main ? Math.max(Number(main.allowance) - Number(main.approved) - Number(main.waiting), 0) : null;
+    var starts = (c.staff ? [{ attrs: 'data-to-tab="mine"', icon: 'plus', title: 'Request time off', help: 'Pick the days and send it to your manager.' }] : [])
+      .concat(decide ? [{ attrs: 'data-to-tab="decide"', icon: 'inbox', title: 'To approve', help: 'Time off your team asked for.', count: c.to_decide || 0 }] : [])
+      .concat([{ attrs: 'data-to-tab="off"', icon: 'sun', title: "Who's off", help: 'Who is away today and in the coming weeks.', count: offNow.length }])
+      .concat(!c.staff && c.manage ? [{ attrs: 'data-to-tab="all"', icon: 'list', title: 'All requests', help: 'Every request and its decision.' }] : []);
+    var sections = [];
+    if (c.staff) sections.push({ title: 'My recent requests', link: T.mine.length ? { label: 'See all', attrs: 'data-to-tab="mine"' } : null,
+      html: T.mine.length ? H.list(T.mine.map(function (r) { var st = STATUS[r.status] || [r.status, '']; return { attrs: 'data-to-tab="mine"', title: typeName(r.type_id), pill: H.pill(st[0], st[1]), sub: span(r) + ' · ' + num(r.days) + ' day' + (Number(r.days) === 1 ? '' : 's') }; }))
+        : H.empty('sun', '', 'Your time-off requests show here with their decision.') });
+    sections.push({ title: "Who's off", link: T.off.length > 6 ? { label: 'See all', attrs: 'data-to-tab="off"' } : null,
+      html: T.off.length ? H.list(T.off.slice(0, 6).map(function (r) { var on = r.starts_on <= now && r.ends_on >= now; return { attrs: 'data-to-tab="off"', title: r.name || name(r.profile_id), pill: H.pill(on ? 'Off now' : 'Coming up', on ? 'amber' : 'blue'), sub: (r.type || 'Leave') + ' · ' + span(r) }; }))
+        : H.empty('sun', 'Everyone is in.', 'Approved time off shows here.') });
+    sections.push({ title: 'At a glance', html: H.stats([
+      { label: main ? main.name + ' left' : 'Days left', value: left === null ? (c.staff ? 'No limit' : '—') : num(left), attrs: c.staff ? 'data-to-tab="mine"' : null },
+      { label: 'My requests waiting', value: String(waiting), attrs: c.staff ? 'data-to-tab="mine"' : null },
+      { label: 'To approve', value: String(c.to_decide || 0), tone: c.to_decide ? 'warn' : '', attrs: decide ? 'data-to-tab="decide"' : null },
+      { label: 'Off today', value: String(offNow.length), attrs: 'data-to-tab="off"' }]) });
+    return H.page({ title: 'Time Off', action: c.staff ? { label: 'Request time off', attrs: 'data-to-tab="mine"' } : null,
+      lead: 'Ask for days off, approve your team\'s requests and see who is away.', starts: starts, sections: sections,
+      foot: 'Weekends and confirmed Ghana public holidays are not counted.' });
   }
   var me = null;
   function LZOwnerMe() { return me; }
@@ -145,10 +181,12 @@
 
   function paint() {
     var el = T.el; if (!el) return;
+    if (el.id === 'to-view' && window.LZHome) window.LZHome.head('timeoff', !(isHome() && T.ctx && !T.err && !T.busy));
+    if (isHome() && T.ctx && !T.err && !T.busy) { el.innerHTML = (T.note ? '<p class="msg ok" role="status">' + esc(T.note) + '</p>' : '') + home(); return; }
     var t = T.ctx ? tabs() : [];
     var body = T.err ? '<p class="msg err">' + esc(T.err) + '</p>' : (T.busy && !T.ctx) ? '<p class="muted">Loading…</p>' :
       T.tab === 'mine' ? mine() : T.tab === 'decide' ? decide() : T.tab === 'off' ? off() : T.tab === 'all' ? all() : T.tab === 'types' ? types() : T.tab === 'holidays' ? holidays() : '';
-    el.innerHTML = (t.length > 1 ? '<div class="own-tabs" role="tablist">' + t.map(function (x) { return '<button type="button" class="own-tab" data-to-tab="' + x[0] + '" aria-current="' + (T.tab === x[0] ? 'page' : 'false') + '">' + ICN(x[1]) + '<span>' + esc(x[2]) + '</span></button>'; }).join('') + '</div>' : '') +
+    el.innerHTML = (el.id === 'to-view' && window.LZHome ? window.LZHome.backTo('Time Off home', 'data-to-home') : '') + (t.length > 1 ? '<div class="own-tabs" role="tablist">' + t.map(function (x) { return '<button type="button" class="own-tab" data-to-tab="' + x[0] + '" aria-current="' + (T.tab === x[0] ? 'page' : 'false') + '">' + ICN(x[1]) + '<span>' + esc(x[2]) + '</span></button>'; }).join('') + '</div>' : '') +
       (T.note ? '<p class="msg ok" role="status">' + esc(T.note) + '</p>' : '') + '<div class="stack" style="gap:14px">' + (T.busy && T.ctx ? '<p class="muted">Loading…</p>' : body) + '</div>';
   }
   function done(text) { T.note = text; return load(); }
@@ -158,7 +196,8 @@
     if (el.__toWired) return; el.__toWired = true;
     el.addEventListener('click', function (e) {
       var x = e.target.closest('[data-to-tab]');
-      if (x) { T.tab = x.dataset.toTab; T.note = null; return void load(); }
+      if (x) { T.tab = x.dataset.toTab; T.note = null; T.view = 'list'; window.scrollTo(0, 0); return void load(); }
+      if (e.target.closest('[data-to-home]')) { T.view = 'home'; T.note = null; window.scrollTo(0, 0); return void load(); }
       if ((x = e.target.closest('[data-to-cancel]'))) {
         var rid = +x.dataset.toCancel;
         return void LZ.ui.for('Time off', 'calendar').confirm({ title: 'Cancel this time off?', points: ['The days go back into your balance.'], action: 'Cancel time off', cancel: 'Keep it',
@@ -200,7 +239,7 @@
 
   function mount(el) {
     if (!el) return;
-    T.el = el; wire(el);
+    T.el = el; wire(el); T.view = el.id === 'to-view' ? 'home' : 'list';
     var start = me ? Promise.resolve() : sb.auth.getUser().then(function (r) { me = r.data.user && r.data.user.id; }).catch(function () {});
     start.then(load);
   }

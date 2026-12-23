@@ -12,7 +12,8 @@
   var RULES = { dept_head: 'Department head', finance_admin: 'Finance', owner: 'The owner', people_admin: 'People admin', security_admin: 'Security admin', senior: 'A more senior person' };
   var SRC = { approval: 'Approval', leave: 'Leave', timesheet: 'Timesheet', work: 'Work to review', payment: 'Client payment', invite: 'Staff invitation', prototype: 'AI prototype', post: 'Room post', report: 'Reported chat', design: 'Design', creative: 'Creative House video' };
   var STATUS = { pending: 'Waiting', approved: 'Approved', rejected: 'Rejected', cancelled: 'Withdrawn' };
-  var A = { tab: 'inbox', data: null, open: null, item: null, policies: null, edit: null, err: null, busy: false };
+  var A = { tab: 'inbox', data: null, open: null, item: null, policies: null, edit: null, err: null, busy: false, view: 'home', mineHome: null };
+  function isHome() { return A.view === 'home' && !A.open && !!window.LZHome; }
 
   function rpc(fn, args) { return sb.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
   function friendly(err) { var m = (err && err.message) || 'Something went wrong. Try again.'; return /schema cache|Could not find the function/i.test(m) ? 'Approvals needs its database update before it can be used.' : m; }
@@ -33,23 +34,57 @@
       : Promise.resolve();
     var pol = (A.tab === 'new' || A.tab === 'routing') ? rpc('apv_policies_list').then(function (x) { A.policies = x; }) : Promise.resolve();
     var who = A.inboxMeta ? Promise.resolve() : rpc('apv_inbox').then(function (x) { A.inboxMeta = x; if (A.tab === 'inbox') A.data = x; });
-    return Promise.all([p, pol, who]).catch(function (e) { A.err = friendly(e); });
+    var mh = isHome() ? rpc('apv_mine').then(function (x) { A.mineHome = x || []; }, function () { A.mineHome = []; }) : Promise.resolve();
+    return Promise.all([p, pol, who, mh]).catch(function (e) { A.err = friendly(e); });
   }
-  function paint() { var b = $('av-root'); if (b) b.innerHTML = render(); preview(); }
+  function paint() { var b = $('av-root'); if (window.LZHome) window.LZHome.head('av', !(isHome() && !A.err)); if (b) b.innerHTML = render(); preview(); }
   function go() { var b = $('av-root'); if (!b) return; if (!b.innerHTML) b.innerHTML = '<p class="muted">Loading approvals…</p>'; load().then(paint); }
-  function open(sub) { A.open = sub && /^\d+$/.test(sub) ? +sub : null; A.inboxMeta = null; var b = $('av-root'); if (b) b.innerHTML = ''; go(); }
+  function open(sub) { A.open = sub && /^\d+$/.test(sub) ? +sub : null; A.inboxMeta = null; A.view = 'home'; var b = $('av-root'); if (b) b.innerHTML = ''; go(); }
 
   // ---------- rendering ----------
   function render() {
     if (A.err) return '<p class="msg err">' + esc(A.err) + '</p><button type="button" class="btn ghost" data-av-retry>Try again</button>';
     if (A.open) return detail();
+    if (isHome()) return home();
     var m = A.inboxMeta || {}, n = (m.items || []).length;
     var tabs = [['inbox', 'Waiting for me' + (n ? ' (' + n + ')' : '')], ['mine', 'My requests']];
     if (m.can_request) tabs.push(['new', 'New request']);
     tabs.push(['history', 'My decisions'], ['routing', 'Routing']);
     var head = '<div class="tabs" role="tablist" style="flex-wrap:wrap">' + tabs.map(function (t) { return '<button type="button" role="tab" data-av-tab="' + t[0] + '" aria-selected="' + (A.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
     var body = A.tab === 'inbox' ? inbox() : A.tab === 'mine' ? mine() : A.tab === 'new' ? newForm() : A.tab === 'history' ? history() : routing();
-    return head + '<p id="av-msg" class="msg" role="status" hidden></p>' + body;
+    return (window.LZHome ? window.LZHome.backTo('Approvals home', 'data-av-home') : '') + head + '<p id="av-msg" class="msg" role="status" hidden></p>' + body;
+  }
+  // ---------- home (cream design, 23 Dec 2026) ----------
+  function home() {
+    var H = window.LZHome, m = A.inboxMeta || {}, items = m.items || [], mine = A.mineHome || [];
+    var open_ = mine.filter(function (x) { return x.status === 'pending'; }).length;
+    var starts = [{ attrs: 'data-av-tab="inbox"', icon: 'inbox', title: 'Waiting for me', help: 'Decisions from across HQ that need your answer.', count: items.length }]
+      .concat(m.can_request ? [{ attrs: 'data-av-tab="new"', icon: 'plus', title: 'Ask for approval', help: 'A purchase, a document sign-off or any other request.' }] : [])
+      .concat([{ attrs: 'data-av-tab="mine"', icon: 'list', title: 'My requests', help: 'See where each request you sent has reached.', count: open_ }])
+      .concat(m.can_request ? [] : [{ attrs: 'data-av-tab="history"', icon: 'clock', title: 'My decisions', help: 'What you approved or rejected in the last six months.' }]);
+    return H.page({
+      title: 'Approvals', action: m.can_request ? { label: 'New request', attrs: 'data-av-tab="new"' } : null,
+      lead: 'Every decision waiting for you across HQ, in one place.',
+      starts: starts, msgId: 'av-msg',
+      sections: [
+        { title: 'Waiting for your decision', link: items.length > 6 ? { label: 'See all', attrs: 'data-av-tab="inbox"' } : null,
+          html: items.length ? H.list(items.slice(0, 6).map(function (x) {
+            var sub = x.source === 'approval' ? (KIND[x.kind] || 'Approval') + ' · step ' + x.step + ' of ' + x.steps : SRC[x.source] || '';
+            return { attrs: 'data-av-item="' + esc(x.source) + '" data-av-id="' + x.id + '"', title: x.title, pill: H.pill(SRC[x.source] || 'Approval', 'amber'),
+              sub: sub + (x.who ? ' · ' + x.who : '') + (x.amount_cents != null ? ' · ' + money(x.amount_cents, x.currency) : '') + (x.since ? ' · ' + when(x.since) : '') };
+          })) : H.empty('inbox', 'Nothing is waiting for you.', 'New requests show here as soon as they need your answer.') },
+        { title: 'My requests', link: mine.length ? { label: 'See all', attrs: 'data-av-tab="mine"' } : null,
+          html: mine.length ? H.list(mine.slice(0, 4).map(function (x) {
+            return { attrs: 'data-av-open="' + x.id + '"', title: x.title, pill: H.pill(STATUS[x.status] || x.status, x.status === 'approved' ? 'green' : x.status === 'rejected' ? 'red' : x.status === 'pending' ? 'amber' : ''),
+              sub: (KIND[x.kind] || x.kind) + ' · ' + x.steps_done + ' of ' + x.steps_total + ' steps' + (x.waiting_on ? ' · waiting on ' + x.waiting_on : '') };
+          })) : H.empty('list', '', 'Requests you send show here with how far they have gone.') },
+        { title: 'At a glance', html: H.stats([
+          { label: 'Waiting for me', value: String(items.length), tone: items.length ? 'warn' : '', attrs: 'data-av-tab="inbox"' },
+          { label: 'My open requests', value: String(open_), attrs: 'data-av-tab="mine"' },
+          { label: 'Approved', value: String(mine.filter(function (x) { return x.status === 'approved'; }).length), tone: 'good', attrs: 'data-av-tab="mine"' },
+          { label: 'Rejected', value: String(mine.filter(function (x) { return x.status === 'rejected'; }).length), attrs: 'data-av-tab="mine"' }]) }],
+      foot: 'Each step is a different person, and nobody decides their own request.'
+    });
   }
   function inbox() {
     var items = (A.data && A.data.items) || [];
@@ -166,7 +201,8 @@
   document.addEventListener('click', function (e) {
     var t = e.target, x; if (!t.closest || !t.closest('#av-root')) return;
     if (t.closest('[data-av-retry]')) return go();
-    if ((x = t.closest('[data-av-tab]'))) { A.tab = x.dataset.avTab; A.open = null; A.edit = null; return go(); }
+    if ((x = t.closest('[data-av-tab]'))) { A.tab = x.dataset.avTab; A.open = null; A.edit = null; A.view = 'list'; window.scrollTo(0, 0); return go(); }
+    if (t.closest('[data-av-home]')) { A.view = 'home'; A.open = null; A.edit = null; window.scrollTo(0, 0); return go(); }
     if ((x = t.closest('[data-av-item]'))) { if (x.dataset.avItem === 'approval') { A.open = +x.dataset.avId; return go(); } return goApp(x.dataset.avItem, +x.dataset.avId); }
     if ((x = t.closest('[data-av-open]'))) { A.open = +x.dataset.avOpen; return go(); }
     if (t.closest('[data-av-back]')) { A.open = null; A.item = null; A.inboxMeta = null; return go(); }

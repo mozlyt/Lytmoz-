@@ -1,4 +1,4 @@
-// AI Studio for Lytmoz HQ: connect services (owner), generate prototypes from a client brief,
+// AI Studio for Lytmoz HQ: connect services (owner); website prototypes are started in Website Builder (App 22, 23 Dec 2026),
 // preview them safely, revise them, approve them and hand them to a builder as a task.
 // API keys are sent once to the database (stored encrypted in Vault) and never come back to the browser.
 (function () {
@@ -88,13 +88,7 @@
     var ready = (S.access.ai_ready || []);
     var form = !canMake() ? '' : !ready.length
       ? '<div class="card stack" style="gap:8px"><strong>Connect an AI first</strong><p class="muted" style="margin:0">' + (S.access.owner ? 'Go to General Settings → AI & Integrations and add a Gemini (free), Claude or OpenAI key.' : 'Ask the owner to connect Gemini, Claude or OpenAI.') + '</p>' + (S.access.owner ? '<button type="button" class="btn small" data-go="set:ai" style="align-self:flex-start">Open AI & Integrations</button>' : '') + '</div>'
-      : '<form class="card stack" id="ai-new" style="gap:12px"><h3 class="set-sec" style="margin:0">New prototype</h3>' +
-        '<label>Name<input name="title" required maxlength="160" placeholder="e.g. Ama\'s Bakery website"></label>' +
-        '<label>Client project <span class="muted" style="font-weight:400">· optional</span><select name="project"><option value="">Not linked yet</option>' + (S.projects || []).map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('') + '</select></label>' +
-        '<label>AI<select name="provider">' + ready.map(function (p) { return '<option value="' + p + '">' + AI_NAME[p] + '</option>'; }).join('') + '</select></label>' +
-        '<label>What the client wants<textarea name="brief" required minlength="20" maxlength="20000" rows="8" placeholder="Business name, what they do, who their customers are, the pages they need, colours they like, their contact details, WhatsApp number, anything they said in the consultation…"></textarea></label>' +
-        '<p class="muted" style="margin:0;font-size:13px">The AI uses only what you write here. Anything missing is marked [confirm: …] for the builder.</p>' +
-        '<div class="row"><button class="btn" type="submit">' + ICN('bolt') + 'Generate prototype</button><p class="msg" role="status" style="margin:0"></p></div></form>';
+      : '<div class="card stack" style="gap:8px"><strong>New client websites start in Website Builder</strong><p class="muted" style="margin:0">Website Builder asks the client\'s questions, plans the pages and then makes the prototype. It appears here for preview, revisions and hand-over.</p><button type="button" class="btn small" data-go="wb" style="align-self:flex-start">' + ICN('web') + 'Open Website Builder</button></div>';
     var list = S.builds.length ? '<div class="card" style="padding:6px 14px">' + S.builds.map(function (b) {
       var st = stuck(b) ? ['Stopped', 'red'] : STATUS[b.status] || [b.status, ''];
       return '<button type="button" class="item" data-ai-open="' + b.id + '" style="width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer"><div class="main"><strong>' + esc(b.title) + (b.parent_id ? ' <span class="muted" style="font-weight:400">· revision</span>' : '') + '</strong><span>' + AI_NAME[b.provider] + ' · ' + when(b.created_at) + (S.access.owner && b.cost_cents != null ? ' · ' + dollars(b.cost_cents) : '') + (b.work_item_id ? ' · handed to a builder' : '') + (b.client_response === 'accepted' ? ' · <b style="color:#9FD3AE">client said yes</b>' : b.client_response === 'changes' ? ' · <b>client wants changes</b>' : b.share_enabled ? ' · sent to client' : '') + '</span></div><span class="pill ' + st[1] + '">' + st[0] + '</span></button>';

@@ -10,7 +10,7 @@
   var KIND = { request_purchase: 'Purchase', request_document: 'Document', request_general: 'General request', exception: 'Policy exception' };
   var KINDS = { purchase: 'Purchase', document: 'Document sign-off', general: 'General request' };
   var RULES = { dept_head: 'Department head', finance_admin: 'Finance', owner: 'The owner', people_admin: 'People admin', security_admin: 'Security admin', senior: 'A more senior person' };
-  var SRC = { approval: 'Approval', leave: 'Leave', timesheet: 'Timesheet', work: 'Work to review', payment: 'Client payment', invite: 'Staff invitation', prototype: 'AI prototype' };
+  var SRC = { approval: 'Approval', leave: 'Leave', timesheet: 'Timesheet', work: 'Work to review', payment: 'Client payment', invite: 'Staff invitation', prototype: 'AI prototype', post: 'Room post', report: 'Reported chat', design: 'Design', creative: 'Creative House video' };
   var STATUS = { pending: 'Waiting', approved: 'Approved', rejected: 'Rejected', cancelled: 'Withdrawn' };
   var A = { tab: 'inbox', data: null, open: null, item: null, policies: null, edit: null, err: null, busy: false };
 
@@ -151,7 +151,8 @@
   function goApp(src, id) {
     var owner = !staffMode();
     if (owner) {
-      var key = { leave: 'timeoff', timesheet: 'ts', work: 'co:tasks', payment: 'payments', invite: 'co:people', prototype: 'studio' }[src];
+      var key = { leave: 'timeoff', timesheet: 'ts', work: 'co:tasks', payment: 'payments', invite: 'co:people', prototype: 'studio', post: 'co:orgroom', report: 'co:reports', design: 'design', creative: 'creative' }[src];
+      if (src === 'prototype') key = 'studio:' + id;
       var b = document.createElement('button'); b.dataset.go = key; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); return;
     }
     if (src === 'work') { var w = document.createElement('button'); w.dataset.wkGoto = 'sent'; w.dataset.wkId = id; w.hidden = true; document.body.appendChild(w); w.click(); w.remove(); return; }

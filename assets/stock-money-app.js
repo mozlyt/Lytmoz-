@@ -1,4 +1,5 @@
-// Apps 26 Inventory, 20 Point of Sale, 36 Expenses, debts (shown under 35 Invoicing) and the Money overview (34).
+// Apps 26 Inventory, 20 Point of Sale, 36 Expenses, debts (shown under 35 Invoicing) and the Money overview (34),
+// which since 23 Dec 2026 also counts client payments and what clients still owe (sm_money).
 // Taken from the MOZLYT Inventory app (inventory.mozlyt.com) and rebuilt on the HQ app frame: staff roles, every
 // action recorded with who did it, expenses approved by someone other than the person who recorded them.
 // One data call (sm_context) feeds all four screens; each screen only shows what the person may see.
@@ -243,23 +244,28 @@
     var t = S.tab.money, m = S.data.money, owner = can('owner');
     var acts = owner ? bar([btn('data-sm-act="fund-open"', m && m.started ? 'Reset cash in hand' : 'Set cash in hand', !(m && m.started)), btn('data-sm-act="fund-add"', 'Add money'), btn('data-sm-act="settings"', 'Settings')]) : '';
     var body = t === 'profit' ? moneyProfit() : t === 'record' ? moneyRecord() : moneyOverview();
-    return frame(tabs, 'data-sm-tab', acts + body, 'The Money overview reads Point of Sale, Inventory and Expenses and shows where the money is. It is read only: it does not post accounting entries or change any sale, stock or expense.');
+    return frame(tabs, 'data-sm-tab', acts + body, 'The Money overview reads Point of Sale, Inventory, Expenses and client invoices and payments, and shows where the money is. Client payments count in the profit; cash in hand only counts shop money. It is read only: it does not post accounting entries or change any sale, stock or expense.');
   }
   function moneyOverview() {
     var fr = F(), m = S.data.money, p = m.parts;
     if (!m.started) return fr.empty('Set the cash you have in hand now as the starting point. From then on, sales and hand-ins add to it and stock bought and expenses take from it.', can('owner') ? btn('data-sm-act="fund-open"', 'Set cash in hand', true) : '');
     var k = fr.kpis([{ label: 'Cash in hand', value: cedi(m.cash_in_hand), tone: m.cash_in_hand < 0 ? 'bad' : '' }, { label: 'Money for stock', value: cedi(m.stock_money) }, { label: 'General money', value: cedi(m.general_money) },
-      { label: 'Still to collect', value: cedi(m.to_collect), hint: 'customers ' + cedi(m.customers_owe) + ' · sellers ' + cedi(m.with_sellers) }, { label: 'Stock value (cost)', value: cedi(m.stock_value) }]);
+      { label: 'Still to collect', value: cedi(m.to_collect), hint: 'customers ' + cedi(m.customers_owe) + ' · sellers ' + cedi(m.with_sellers) }, { label: 'Stock value (cost)', value: cedi(m.stock_value) }, { label: 'Clients still owe', value: cedi(m.client_owed || 0), hint: 'due invoices (GHS)', tone: m.client_owed > 0 ? 'warn' : '' }]);
     var rows = [['Starting cash', m.start_amount, 'Set on ' + day(String(m.started_at).slice(0, 10))], ['Money added for stock', p.stock_capital], ['Handed in by sellers', p.handed_in], ['Business\'s own cash & MoMo sales', p.own_sales],
       ['Customer debts paid to the business', p.debts_received], ['Stock bought', -p.stock_bought], ['Money added for general use', p.general_capital], ['Approved business expenses', -p.business_expenses], ['Savings held for sellers', p.savings_held]];
     var wt = fr.table('money-where', [{ k: 0, label: 'Item', text: function (r) { return r[0]; } }, { k: 1, label: 'Amount', main: true, text: function (r) { return cedi(r[1]); } }, { k: 2, label: 'Note', text: function (r) { return r[2] || ''; } }], rows, { share: 'where-the-money-is' });
     return k + fr.section('Where the money is', wt, { open: true, count: rows.length }) + fr.section('How the profit is shared · ' + monthName(S.month), split(m), { count: (m.split || []).length });
   }
+  function otherCur(m) { // client money in other currencies is shown, never converted into cedis
+    var a = m.client_income_other || {}, b = m.client_owed_other || {}, ka = Object.keys(a), kb = Object.keys(b);
+    if (!ka.length && !kb.length) return '';
+    return '<p class="muted" style="margin:0;font-size:13px">Not counted in cedis: ' + (ka.length ? 'client payments ' + ka.map(function (c) { return c + ' ' + Number(a[c]).toLocaleString(); }).join(', ') : '') + (ka.length && kb.length ? ' · ' : '') + (kb.length ? 'clients still owe ' + kb.map(function (c) { return c + ' ' + Number(b[c]).toLocaleString(); }).join(', ') : '') + '.</p>';
+  }
   function split(m) { return F().table('money-split', [{ k: 'name', label: 'Share' }, { k: 'amount', label: 'Amount', main: true, text: function (r) { return cedi(r.amount); } }, { k: 'share', label: 'Percent', text: function (r) { return r.share + '%'; } }], m.split || [], { empty: 'No profit shares set.' }); }
   function moneyProfit() {
     var fr = F(), m = S.data.money;
-    var k = fr.kpis([{ label: 'Sales', value: cedi(m.revenue) }, { label: 'Cost of goods sold', value: cedi(m.cost) }, { label: 'Gross profit', value: cedi(m.gross) }, { label: 'Approved expenses', value: cedi(m.expenses) }, { label: 'Profit after expenses', value: cedi(m.profit), tone: m.profit < 0 ? 'bad' : 'good' }]);
-    return monthBar('data-sm-month') + k + fr.section('How the profit is shared', split(m), { open: true, count: (m.split || []).length });
+    var k = fr.kpis([{ label: 'Shop sales', value: cedi(m.revenue) }, { label: 'Cost of goods sold', value: cedi(m.cost) }, { label: 'Client payments received', value: cedi(m.client_income || 0), hint: 'confirmed this month (GHS)' }, { label: 'Approved expenses', value: cedi(m.expenses) }, { label: 'Profit after expenses', value: cedi(m.profit), tone: m.profit < 0 ? 'bad' : 'good' }]);
+    return monthBar('data-sm-month') + k + otherCur(m) + fr.section('How the profit is shared', split(m), { open: true, count: (m.split || []).length });
   }
   function moneyRecord() {
     var fr = F(), labels = { sale: 'Sale', sale_removed: 'Sale removed', debt_payment: 'Debt payment', debt_payment_cancelled: 'Payment cancelled', hand_in: 'Hand-in', saving: 'Saving', saving_paid_out: 'Savings paid out',

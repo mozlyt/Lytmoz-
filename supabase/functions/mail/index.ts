@@ -45,14 +45,14 @@ Deno.serve(async (req) => {
     const str = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
     const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 25).map((x) => str(x, 300)) : []);
     const { data: d, error } = await asUser.rpc("mail_new", { to_: list(body.to), cc_: list(body.cc), subject_: str(body.subject, 300), body_: str(body.text, 100000),
-      reply_to_id_: Number.isInteger(body.reply_to) ? body.reply_to : null });
+      reply_to_id_: Number.isInteger(body.reply_to) ? body.reply_to : null, from_alias_: Number.isInteger(body.from_alias) ? body.from_alias : null });
     if (error || !d) return json(req, { error: error?.message || "Could not send" }, 400);
     const r = await send(fetch as any, key as string, d);
     await admin.rpc("mail_sent", { id_: d.id, ok_: r.ok, provider_id_: r.id || null, error_: r.error || null });
     return r.ok ? json(req, { ok: true, id: d.id }) : json(req, { error: r.error, id: d.id }, 502);
   }
 
-  if (!ctx.can?.read) return json(req, { error: "You cannot read the inbox" }, 403);
+  if (!ctx.can?.read && !ctx.can?.member) return json(req, { error: "You cannot read the inbox" }, 403);
 
   if (action === "attachment") {
     const id = Number(body.id), att = typeof body.attachment === "string" ? body.attachment.slice(0, 100) : "";

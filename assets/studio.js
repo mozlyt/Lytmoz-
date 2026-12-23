@@ -123,6 +123,10 @@
       if (b.notes) html += '<div class="card stack" style="gap:6px"><strong>Things to confirm with the client</strong><p style="margin:0;white-space:pre-wrap">' + esc(b.notes) + '</p></div>';
       html += '<details class="card"><summary><strong>The brief</strong></summary><p style="white-space:pre-wrap;margin:10px 0 0">' + esc(b.brief) + '</p></details>';
       if (chain.length) html += '<div class="card stack" style="gap:6px"><strong>Other versions</strong>' + chain.map(function (x) { return '<button type="button" class="btn small ghost" data-ai-open="' + x.id + '" style="align-self:flex-start">' + (x.id === b.parent_id ? 'Earlier version' : 'Revision') + ' · ' + when(x.created_at) + '</button>'; }).join('') + '</div>';
+      var gaps = b.status === 'ready' && canMake() ? (String(b.html || '').match(/\[confirm:[^\]]{1,160}\]/g) || []).filter(function (g, i, a) { return a.indexOf(g) === i; }).slice(0, 30) : [];
+      if (gaps.length) html += '<form class="card stack" id="ai-facts" style="gap:10px"><strong>Fill in the facts</strong><p class="muted" style="margin:0;font-size:13px">Type the real details and they replace the gaps in the prototype. Leave a box empty to keep that gap for later.</p>' +
+        gaps.map(function (g, i) { return '<label>' + esc(g.slice(9, -1).trim()) + '<input name="f' + i + '" data-gap="' + esc(g) + '" maxlength="1000"></label>'; }).join('') +
+        '<div class="row"><button class="btn small" type="submit">Save the facts</button><p class="msg" role="status" style="margin:0"></p></div></form>';
       if (done && canMake()) html += clientCard(b);
       if (done && canMake()) html += '<form class="card stack" id="ai-rev" style="gap:10px"><strong>Ask the AI to change it</strong><textarea name="ins" required minlength="3" maxlength="4000" rows="3" placeholder="e.g. Make the colours green and gold, add a menu page, move WhatsApp to the top"></textarea><div class="row"><button class="btn small" type="submit">Make a revised version</button><p class="msg" role="status" style="margin:0"></p></div></form>';
       if (done && canMake()) html += b.work_item_id ? '<p class="muted">Handed to a builder as a task. Follow it in Staff work.</p>' :
@@ -220,6 +224,14 @@
       return void callFn({ action: 'revise', build_id: S.id, instruction: f.ins.value.trim() })
         .then(function (d) { S.view = 'build'; S.id = d.id; return load(); })
         .catch(function (err) { busy(b, false); msg(m, err.message, 'err'); });
+    }
+    if (f.id === 'ai-facts') {
+      e.preventDefault(); m = f.querySelector('.msg'); b = f.querySelector('button[type=submit]');
+      var facts = {}; Array.prototype.forEach.call(f.querySelectorAll('[data-gap]'), function (i) { if (i.value.trim()) facts[i.dataset.gap] = i.value.trim(); });
+      if (!Object.keys(facts).length) return void msg(m, 'Type at least one fact.', 'err');
+      busy(b, true);
+      return void sb.rpc('ai_build_facts', { build_: S.id, facts_: facts }).then(check)
+        .then(function () { return load(); }).catch(function (err) { busy(b, false); msg(m, err.message, 'err'); });
     }
     if (f.id === 'ai-share') {
       e.preventDefault(); b = f.querySelector('button[type=submit]'); busy(b, true);

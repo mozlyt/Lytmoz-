@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>Lytmoz</title>
+<link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+<link rel="icon" href="/assets/favicon.svg?v=3" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0E0D0C;color:#F2EDE4;font-family:Manrope,system-ui,sans-serif;line-height:1.6}
+main{max-width:620px;margin:0 auto;padding:20px}h1{font-family:'Instrument Serif',Georgia,serif;font-weight:400;font-size:40px;line-height:1.15;margin:16px 0 6px}
+.muted{color:#A9A096}form{display:flex;flex-direction:column;gap:14px;margin-top:18px}label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:15px}
+input,textarea,select{font:inherit;color:#F2EDE4;background:#151311;border:1px solid #3A342E;border-radius:10px;padding:12px}
+button{font:inherit;font-weight:700;background:#C98A5E;color:#0E0D0C;border:0;border-radius:999px;padding:15px 22px;cursor:pointer}
+button[disabled]{opacity:.6}.err{color:#F09A8A}.card{border:1px solid #2A2622;border-radius:14px;padding:16px;background:#151311;margin-top:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F2EDE4;text-decoration:none;font-weight:700;min-height:44px}
+</style>
+</head><body>
+<main><a class="brand" href="/"><img src="/assets/favicon.svg" width="30" height="30" alt=""><span>Lytmoz</span></a><div id="box" aria-live="polite"><p class="muted">Loading…</p></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/config.js?v=4"></script>
+<script>
+(function(){
+  var box=document.getElementById('box'),q=new URLSearchParams(location.search),kind=q.get('s')?'survey':q.get('e')?'event':'',key=q.get('s')||q.get('e')||'';
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+  function field(label,name,type,opt){var l=el('label',null,label);var i=el(type==='textarea'?'textarea':'input');if(type!=='textarea')i.type=type||'text';i.name=name;if(opt)Object.keys(opt).forEach(function(k){i[k]=opt[k];});l.appendChild(i);return l;}
+  function done(title,text){box.textContent='';box.appendChild(el('h1',null,title));box.appendChild(el('p','muted',text));}
+  var C=window.LYTMOZ||{};
+  if(!kind||!/^[0-9a-f]{32}$/.test(key)||!window.supabase){done('Link not found','Check the link you were sent.');return;}
+  var sb=window.supabase.createClient(C.supabaseUrl,C.supabaseKey,{auth:{persistSession:false}});
+  sb.rpc('pub_form_get',{kind_:kind,key_:key}).then(function(r){
+    var d=r.data;
+    if(r.error||!d){done(kind==='survey'?'This survey is closed':'Sign-up is closed','Thank you for your interest.');return;}
+    document.title=d.title+' · Lytmoz';box.textContent='';box.appendChild(el('h1',null,d.title));
+    if(d.description)box.appendChild(el('p','muted',d.description));
+    var f=el('form');f.noValidate=false;
+    if(kind==='event'){
+      var w=el('div','card');w.appendChild(el('div',null,new Date(d.starts_at).toLocaleString(undefined,{weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})+' to '+new Date(d.ends_at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})));
+      if(d.location)w.appendChild(el('div','muted',d.location));box.appendChild(w);
+      f.appendChild(field('Your name','name','text',{required:true,maxLength:140,autocomplete:'name'}));
+      f.appendChild(field('Email','email','email',{maxLength:254,autocomplete:'email'}));
+      f.appendChild(field('Phone or WhatsApp','phone','tel',{maxLength:40,autocomplete:'tel'}));
+      f.appendChild(el('p','muted','Give your email or phone number so the organisers can reach you.'));
+    } else {
+      (d.questions||[]).forEach(function(qn,i){f.appendChild(field(qn.prompt,'q'+i,'textarea',{rows:3,maxLength:3000}));});
+      var rl=el('label',null,'Overall rating');var sel=el('select');sel.name='rating';[['','No rating'],['5','5 · Excellent'],['4','4 · Good'],['3','3 · Fair'],['2','2 · Poor'],['1','1 · Very poor']].forEach(function(o){var op=el('option',null,o[1]);op.value=o[0];sel.appendChild(op);});rl.appendChild(sel);f.appendChild(rl);
+      f.appendChild(field('Anything else? (optional)','feedback','textarea',{rows:3,maxLength:3000}));
+      f.appendChild(field('Your name (optional)','name','text',{maxLength:140,autocomplete:'name'}));
+      f.appendChild(field('Email (optional)','email','email',{maxLength:254,autocomplete:'email'}));
+    }
+    var msg=el('p','err');msg.setAttribute('role','status');var btn=el('button',null,kind==='event'?'Sign me up':'Send my answers');btn.type='submit';f.appendChild(msg);f.appendChild(btn);box.appendChild(f);
+    f.addEventListener('submit',function(ev){ev.preventDefault();msg.textContent='';var v=Object.fromEntries(new FormData(f));
+      var call;
+      if(kind==='event'){if(!v.email.trim()&&!v.phone.trim()){msg.textContent='Enter your email or phone number.';return;}call=sb.rpc('pub_event_signup',{key_:key,name_:v.name,email_:v.email,phone_:v.phone});}
+      else{var ans={};(d.questions||[]).forEach(function(qn,i){ans[qn.prompt]=v['q'+i]||'';});call=sb.rpc('pub_survey_answer',{key_:key,name_:v.name,email_:v.email,answers_:ans,rating_:v.rating?Number(v.rating):null,feedback_:v.feedback});}
+      btn.disabled=true;
+      call.then(function(r){if(r.error){btn.disabled=false;msg.textContent=r.error.message||'Something went wrong. Please try again.';return;}
+        done(kind==='event'?'You are signed up':'Thank you',kind==='event'?'We look forward to seeing you.':'Your answers were sent.');});
+    });
+  });
+})();
+</script>
+</body></html>

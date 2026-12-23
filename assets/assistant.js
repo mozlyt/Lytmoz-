@@ -25,7 +25,7 @@
   function mount() {
     if ($('ai-fab')) return;
     document.body.insertAdjacentHTML('beforeend',
-      '<button type="button" id="ai-fab" class="ai-fab" aria-haspopup="dialog" aria-controls="ai-panel">' + IC('bolt') + '<span>Ask AI</span></button>' +
+      '<button type="button" id="ai-fab" class="ai-fab" aria-haspopup="dialog" aria-controls="ai-panel" title="Tap to ask. Hold and drag to move.">' + IC('bolt') + '<span>Ask AI</span></button>' +
       '<section id="ai-panel" class="ai-panel" role="dialog" aria-modal="false" aria-label="AI assistant" hidden>' +
         '<header class="ai-head">' + IC('bolt') + '<div><strong>Lytmoz AI assistant</strong><small>Plans, writing, code and questions about your work</small></div>' +
         '<button type="button" class="ai-x" id="ai-new" title="Start a new chat">New</button><button type="button" class="ai-x" id="ai-close" aria-label="Close">✕</button></header>' +
@@ -64,9 +64,51 @@
       .then(function () { A.busy = false; save(); paint(); });
   }
 
+  // The Ask AI button can be dragged anywhere on the screen. Where it is left is kept on this device,
+  // as a share of the free space, so it stays in the same spot after turning the phone or resizing.
+  var POS_KEY = 'lz-ai-fab-pos', drag = null, dragged = false;
+  function moveFab(x, y) {
+    var f = $('ai-fab'); if (!f) return null;
+    var m = 8, w = f.offsetWidth, h = f.offsetHeight;
+    x = Math.max(m, Math.min(x, innerWidth - w - m)); y = Math.max(m, Math.min(y, innerHeight - h - m));
+    f.style.left = x + 'px'; f.style.top = y + 'px'; f.style.right = 'auto'; f.style.bottom = 'auto';
+    return { x: x, y: y, w: w, h: h };
+  }
+  function placeFab() {
+    var f = $('ai-fab'), p = null; if (!f || f.hidden || !f.offsetWidth) return;
+    try { p = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); } catch (e) {}
+    if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') return;
+    moveFab(p.x * (innerWidth - f.offsetWidth), p.y * (innerHeight - f.offsetHeight));
+  }
+  function endDrag(e) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    var d = drag; drag = null; var f = $('ai-fab'); if (f) f.classList.remove('dragging');
+    if (!d.moving || !f) return;
+    dragged = true; setTimeout(function () { dragged = false; }, 400); // the tap that ends a drag does not open the chat
+    var r = f.getBoundingClientRect(), fw = Math.max(1, innerWidth - r.width), fh = Math.max(1, innerHeight - r.height);
+    try { localStorage.setItem(POS_KEY, JSON.stringify({ x: Math.min(1, Math.max(0, r.left / fw)), y: Math.min(1, Math.max(0, r.top / fh)) })); } catch (x) {}
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var f = e.target.closest && e.target.closest('#ai-fab'); if (!f || e.button > 0) return;
+    var r = f.getBoundingClientRect();
+    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moving: false };
+    try { f.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moving) {
+      if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) < 10) return; // a small wobble is still a tap
+      drag.moving = true; $('ai-fab').classList.add('dragging');
+    }
+    e.preventDefault(); moveFab(e.clientX - drag.dx, e.clientY - drag.dy);
+  }, { passive: false });
+  document.addEventListener('pointerup', endDrag);
+  document.addEventListener('pointercancel', endDrag);
+  window.addEventListener('resize', placeFab);
+
   document.addEventListener('click', function (e) {
     var t = e.target, x;
-    if (t.closest('#ai-fab')) return show(!A.open);
+    if (t.closest('#ai-fab')) { if (dragged) { dragged = false; e.preventDefault(); return; } return show(!A.open); }
     if (t.closest('#ai-close')) return show(false);
     if (t.closest('#ai-new')) { var fresh = function () { A.msgs = []; save(); paint(); }; if (!A.msgs.length) fresh(); else LZ.ui.for('Assistant', 'bolt').confirm({ title: 'Start a new chat?', points: ['This chat is cleared from this device.'], action: 'Start new chat', cancel: 'Keep this chat' }).then(function (y) { if (y) fresh(); }); return; }
     if ((x = t.closest('[data-ai-q]'))) return send(x.dataset.aiQ);
@@ -90,7 +132,7 @@
       return sb.rpc('ai_access').then(function (res) {
         var a = res.data || {}; A.ok = !!a.chat;
         if (!A.ok) { var f = $('ai-fab'); if (f) f.hidden = true; return; }
-        mount(); restore(); $('ai-fab').hidden = false;
+        mount(); restore(); $('ai-fab').hidden = false; placeFab();
       });
     }).catch(function () {});
   }

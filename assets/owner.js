@@ -1,5 +1,5 @@
 // App 01 · Owner / Founder: Dashboard, Approvals, Leadership, Continuity (Phase 1), the Monthly report (Phase 2); Phase 3 pages plug in via addPage/addDash.
-// Reads owner_health() and owner_inbox(); every approval uses the same database action HQ already uses.
+// Reads owner_health() and apv_inbox() (the same list as App 17 Approvals); every approval uses the same database action HQ already uses.
 // Continuity sets up authenticator sign-in (a second device is the backup) and shows the owner's own activity log.
 (function () {
   var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc, UIown = LZ.ui.for('Owner Approvals', 'shield'), UIsec = LZ.ui.for('Sign-in security', 'shield');
@@ -8,8 +8,18 @@
   var O = { page: 'dash', inbox: null, health: null, sec: null, factors: null, log: null, enrol: null, open: null, uid: null, rep: null, repMonth: null, repErr: null };
   var KIND = {
     payment: ['Payment to confirm', 'billing'], work: ['Work to review', 'case'], invitation: ['Invitation request', 'members'],
-    post: ['Room post', 'megaphone'], report: ['Reported chat', 'shield'], prototype: ['AI prototype', 'sites']
+    post: ['Room post', 'megaphone'], report: ['Reported chat', 'shield'], prototype: ['AI prototype', 'sites'],
+    approval: ['Request to decide', 'check-circle'], leave: ['Time off', 'sun'], timesheet: ['Timesheet', 'clock'],
+    design: ['Design to approve', 'brand'], creative: ['Video to approve', 'bolt']
   };
+  // The Owner page shows the same list as App 17 Approvals (apv_inbox), so the two always match (23 Dec 2026).
+  var FROM_APV = { invite: 'invitation' };
+  var GO = { payment: 'payments', work: 'co:tasks', invitation: 'co:people', post: 'co:orgroom', report: 'co:reports', approval: 'av', leave: 'timeoff', timesheet: 'ts', design: 'design', creative: 'creative' };
+  function fromApv(x) {
+    var k = FROM_APV[x.source] || x.source;
+    return { kind: k, id: x.id, title: x.title, detail: x.detail || (x.who ? 'From ' + x.who : ''), created_at: x.since || new Date().toISOString(),
+      go: k === 'prototype' ? 'studio:' + x.id : k === 'approval' ? 'av:' + x.id : GO[k] || 'av' };
+  }
   var PAGES = [['dash', 'overview', 'Dashboard'], ['approvals', 'shield', 'Approvals'], ['leadership', 'crown', 'Leadership'], ['continuity', 'key', 'Continuity'], ['report', 'chart', 'Monthly report']];
   var EXT = {}; // pages added by other files (the Phase 2 screens): id -> { load(), render() }
   var DASH = []; // notices other files put at the top of the dashboard (Phase 3: an open emergency request)
@@ -20,7 +30,7 @@
   function hqRefresh() { if (window.LZHQ && LZHQ.refresh) LZHQ.refresh(); }
 
   // ---------- data ----------
-  function loadInbox() { return sb.rpc('owner_inbox').then(check).then(function (r) { O.inbox = r || []; O.waiting = O.inbox.length; if (window.LZHQ && LZHQ.badges) LZHQ.badges(); }); }
+  function loadInbox() { return sb.rpc('apv_inbox').then(check).then(function (r) { O.inbox = ((r && r.items) || []).filter(function (x) { return KIND[FROM_APV[x.source] || x.source]; }).map(fromApv); O.waiting = O.inbox.length; if (window.LZHQ && LZHQ.badges) LZHQ.badges(); }); }
   function loadHealth() { return sb.rpc('owner_health').then(check).then(function (r) { O.health = r; }); }
   function loadSecurity() {
     return Promise.all([sb.rpc('owner_security_status').then(check), sb.auth.mfa.listFactors()]).then(function (r) {
@@ -88,7 +98,7 @@
   }
   function approvals() {
     var ib = O.inbox || [];
-    if (!ib.length) return '<div class="card stack" style="gap:6px"><strong>Nothing is waiting for you</strong><p class="muted" style="margin:0">Payments, work to review, invitation requests, room posts, reported chats and AI prototypes appear here when they need you.</p></div>';
+    if (!ib.length) return '<div class="card stack" style="gap:6px"><strong>Nothing is waiting for you</strong><p class="muted" style="margin:0">Everything waiting for your decision across HQ appears here, the same list as the Approvals app.</p></div>';
     return '<p class="muted" style="margin:0;font-size:13px">Oldest first. Each action works exactly as on its own HQ screen.</p>' + ib.map(function (x) {
       var key = x.kind + ':' + x.id, need = O.open === key;
       return '<div class="card stack own-appr" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill">' + ICN(KIND[x.kind][1]) + KIND[x.kind][0] + '</span><small class="muted" style="margin-left:auto">waiting ' + days(x.created_at) + '</small></div>' +

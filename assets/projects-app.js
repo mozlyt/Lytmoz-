@@ -9,7 +9,7 @@
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
   var STATUS = { planned: 'Planned', active: 'Active', on_hold: 'On hold', completed: 'Completed', cancelled: 'Cancelled' };
   var TASK = { assigned: 'To do', in_progress: 'In progress', submitted: 'Waiting for review', returned: 'Returned', approved: 'Done', cancelled: 'Cancelled' };
-  var P = { list: null, err: null, q: '', f: 'open', open: null, detail: null, choices: null, form: null, me: null, busy: false };
+  var P = { list: null, err: null, q: '', f: 'open', open: null, detail: null, choices: null, form: null, me: null, busy: false, view: 'home' };
 
   function rpc(fn, args) { return sb.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
   function friendly(err) {
@@ -24,7 +24,12 @@
   function tone(s) { return s === 'active' || s === 'approved' ? ' green' : s === 'on_hold' || s === 'returned' || s === 'submitted' ? ' amber' : ''; }
   function pill(t, cls) { return '<span class="pill' + (cls || '') + '">' + esc(t) + '</span>'; }
   function box() { return $('pt-root'); }
-  function paint() { var b = box(); if (b) b.innerHTML = P.open ? detail() : board(); }
+  function isHome() { return !P.open && P.view === 'home' && !P.err && !!window.LZHome; }
+  function paint() {
+    var b = box(); if (!b) return;
+    if (window.LZHome) window.LZHome.head('pt', !isHome());
+    b.innerHTML = P.open ? detail() : isHome() ? home() : board();
+  }
   function msg(t, kind) { var el = $('pt-msg'); if (el) { LZ.setMsg(el, t, kind); el.hidden = !t; } }
 
   // ---------- loading ----------
@@ -38,29 +43,32 @@
     return Promise.all([me(), rpc('pt_get', { pid: id }), P.choices ? P.choices : rpc('pt_choices').catch(function () { return null; })])
       .then(function (r) { P.detail = r[1]; P.choices = r[2]; }, function (err) { P.detail = null; P.err = friendly(err); });
   }
-  function open(sub) {
+  function open(sub, keepView) {
     var b = box(); if (!b) return;
     P.open = sub && /^\d+$/.test(sub) ? +sub : null; P.form = null;
+    if (!P.open && !keepView) P.view = 'home';
     b.innerHTML = '<p class="muted">Loading projects…</p>';
     (P.open ? loadDetail(P.open) : loadList()).then(paint);
   }
   function refresh() { return (P.open ? loadDetail(P.open) : loadList()).then(paint); }
 
   // ---------- board ----------
+  function isOpen(p) { return p.status === 'planned' || p.status === 'active' || p.status === 'on_hold'; }
+  function isLate(p) { return isOpen(p) && ((p.due_on && p.due_on < today()) || p.overdue_tasks > 0); }
   function visible() {
     var q = P.q.toLowerCase();
     return (P.list || []).filter(function (p) {
-      var okF = P.f === 'all' ? true : P.f === 'open' ? (p.status === 'planned' || p.status === 'active' || p.status === 'on_hold') : p.status === P.f;
+      var okF = P.f === 'all' ? true : P.f === 'open' ? isOpen(p) : P.f === 'late' ? isLate(p) : p.status === P.f;
       return okF && (!q || [p.name, p.client_name, p.owner_name].join(' ').toLowerCase().indexOf(q) >= 0);
     });
   }
   function board() {
     if (P.err) return '<p class="msg err">' + esc(P.err) + '</p><button type="button" class="btn ghost" data-pt-retry>Try again</button>';
     var can = P.choices && P.choices.can_create, list = visible(), all = P.list || [];
-    var head = '<div class="row between" style="flex-wrap:wrap;gap:10px"><input id="pt-q" type="search" placeholder="Search projects, clients or owners" value="' + esc(P.q) + '" style="flex:1;min-width:200px">' +
+    var head = (window.LZHome ? window.LZHome.backTo('Projects home', 'data-pt-home') : '') + '<div class="row between" style="flex-wrap:wrap;gap:10px"><input id="pt-q" type="search" placeholder="Search projects, clients or owners" value="' + esc(P.q) + '" style="flex:1;min-width:200px">' +
       (can ? '<button type="button" class="btn" data-pt-new>' + ICN('plus') + 'New project</button>' : '') + '</div>' +
-      '<div class="tabs" role="tablist">' + [['open', 'Open'], ['planned', 'Planned'], ['active', 'Active'], ['on_hold', 'On hold'], ['completed', 'Completed'], ['cancelled', 'Cancelled'], ['all', 'All']].map(function (t) {
-        var n = t[0] === 'all' ? all.length : t[0] === 'open' ? all.filter(function (p) { return /^(planned|active|on_hold)$/.test(p.status); }).length : all.filter(function (p) { return p.status === t[0]; }).length;
+      '<div class="tabs" role="tablist">' + [['open', 'Open'], ['late', 'Running late'], ['planned', 'Planned'], ['active', 'Active'], ['on_hold', 'On hold'], ['completed', 'Completed'], ['cancelled', 'Cancelled'], ['all', 'All']].map(function (t) {
+        var n = t[0] === 'all' ? all.length : t[0] === 'open' ? all.filter(isOpen).length : t[0] === 'late' ? all.filter(isLate).length : all.filter(function (p) { return p.status === t[0]; }).length;
         return '<button type="button" role="tab" data-pt-f="' + t[0] + '" aria-selected="' + (P.f === t[0]) + '">' + t[1] + ' (' + n + ')</button>'; }).join('') + '</div>' +
       '<p id="pt-msg" class="msg" role="status" hidden></p>' + (P.form === 'new' ? form(null) : '');
     if (!all.length) return head + '<div class="card"><p class="muted" style="margin:0">' + (can ? 'No projects yet. Use "New project" to create the first one.' : 'No projects yet. Projects you own, or where you have a task, will show here.') + '</p></div>';
@@ -73,6 +81,36 @@
         '<small class="muted">' + (p.due_on ? (late ? '<b style="color:var(--warn,#d97706)">Overdue since ' + day(p.due_on) + '</b>' : 'Due ' + day(p.due_on)) : 'No due date') + '</small>' +
         '<span class="row" style="gap:6px;flex-wrap:wrap">' + pill(p.open_tasks + ' open') + (p.overdue_tasks > 0 ? pill(p.overdue_tasks + ' overdue', ' amber') : '') + pill(p.done_tasks + ' done', ' green') + '</span></button>';
     }).join('') + '</div>';
+  }
+
+  // ---------- home (cream design, 23 Dec 2026) ----------
+  function home() {
+    var H = window.LZHome, can = P.choices && P.choices.can_create, all = P.list || [];
+    var open_ = all.filter(isOpen), late = all.filter(isLate), sum = function (k) { return all.reduce(function (a, p) { return a + (Number(p[k]) || 0); }, 0); };
+    var tones = { active: 'green', on_hold: 'amber', completed: 'blue', cancelled: 'red' };
+    var recent = all.slice().sort(function (a, b) { return String(b.updated_at || '').localeCompare(String(a.updated_at || '')); }).slice(0, 6);
+    var starts = (can ? [{ attrs: 'data-pt-start="new"', icon: 'plus', title: 'Start a new project', help: 'Pick the client, who is accountable and the dates.' }] : [])
+      .concat([{ attrs: 'data-pt-start="late"', icon: 'alert', title: 'Running late', help: 'Projects past their due date or with overdue tasks.', count: late.length },
+        { attrs: 'data-pt-start="open"', icon: 'folder', title: 'Open projects', help: 'Open one to add tasks, check work and add notes.', count: open_.length }])
+      .concat(can ? [] : [{ attrs: 'data-pt-start="completed"', icon: 'list', title: 'Finished projects', help: 'Completed projects and their history.', count: all.filter(function (p) { return p.status === 'completed'; }).length }]);
+    return H.page({
+      title: 'Projects & Tasks', action: can ? { label: 'New project', attrs: 'data-pt-start="new"' } : null,
+      lead: 'Plan client work, give out tasks and follow every project to done.',
+      starts: starts, msgId: 'pt-msg',
+      sections: [
+        { title: 'Recent projects', link: all.length ? { label: 'See all', attrs: 'data-pt-start="all"' } : null,
+          html: recent.length ? H.list(recent.map(function (p) {
+            var due = p.due_on ? (isOpen(p) && p.due_on < today() ? 'Overdue since ' + day(p.due_on) : 'Due ' + day(p.due_on)) : 'No due date';
+            return { attrs: 'data-pt-open="' + p.id + '"', title: p.name, pill: H.pill(STATUS[p.status] || p.status, tones[p.status] || ''),
+              sub: (p.client_name || 'Client') + ' · ' + due + ' · ' + p.open_tasks + ' open task' + (p.open_tasks == 1 ? '' : 's') };
+          })) : H.empty('folder', 'No projects yet.', can ? 'Tap \'New project\' to start the first one.' : 'Projects you own, or where you have a task, will show here.') },
+        { title: 'At a glance', html: H.stats([
+          { label: 'Open projects', value: String(open_.length), attrs: 'data-pt-start="open"' },
+          { label: 'Open tasks', value: String(sum('open_tasks')) },
+          { label: 'Overdue tasks', value: String(sum('overdue_tasks')), tone: sum('overdue_tasks') ? 'warn' : '', attrs: 'data-pt-start="late"' },
+          { label: 'Tasks done', value: String(sum('done_tasks')), tone: sum('done_tasks') ? 'good' : '' }]) }],
+      foot: 'Each task goes to the person it is given to, and is checked before it counts as done.'
+    });
   }
 
   // ---------- form ----------
@@ -166,8 +204,14 @@
   document.addEventListener('click', function (e) {
     var t = e.target, x;
     if (!t.closest || !t.closest('#pt-root')) return;
-    if (t.closest('[data-pt-retry]')) return open(P.open ? String(P.open) : null);
+    if (t.closest('[data-pt-retry]')) return open(P.open ? String(P.open) : null, true);
     if ((x = t.closest('[data-pt-f]'))) { P.f = x.dataset.ptF; return paint(); }
+    if ((x = t.closest('[data-pt-start]'))) {
+      var k = x.dataset.ptStart; P.view = 'board'; P.q = ''; window.scrollTo(0, 0);
+      if (k === 'new') { P.f = 'open'; P.form = 'new'; paint(); var nm = document.querySelector('#pt-form [name=name]'); if (nm) nm.focus(); return; }
+      P.form = null; P.f = k; return paint();
+    }
+    if (t.closest('[data-pt-home]')) { P.view = 'home'; P.form = null; window.scrollTo(0, 0); return paint(); }
     if (t.closest('[data-pt-new]')) { P.form = 'new'; paint(); var n = document.querySelector('#pt-form [name=name]'); if (n) n.focus(); return; }
     if (t.closest('[data-pt-edit]')) { P.form = 'edit'; return paint(); }
     if (t.closest('[data-pt-cancel]')) { P.form = null; return paint(); }
@@ -176,7 +220,7 @@
       if (!window.LZWebsites || !window.LZWebsites.openForProject) return msg('Website Builder is not available right now.', 'err');
       return void window.LZWebsites.openForProject(P.open).catch(function (err) { msg(friendly(err), 'err'); });
     }
-    if (t.closest('[data-pt-back]')) { window.scrollTo(0, 0); return open(null); }
+    if (t.closest('[data-pt-back]')) { window.scrollTo(0, 0); P.view = 'board'; return open(null, true); }
     if ((x = t.closest('[data-pt-act]'))) {
       var a = x.dataset.ptAct, id = +x.dataset.id;
       var ptGo = function (note, link) { return guard(rpc('work_act', { item: id, act: a, note: note || null, link_: link || null }).then(refresh)).catch(function (err) { msg(friendly(err), 'err'); }); };

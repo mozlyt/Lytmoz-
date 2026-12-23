@@ -401,7 +401,7 @@ $function$;
 -- due scheduled campaigns start; then the next emails within today's allowance are handed out
 create or replace function public.em_claim(max_ int)
  returns jsonb language plpgsql security definer set search_path to '' as $function$
-declare c record; left_ int; out_ jsonb := '[]'::jsonb; r record;
+declare c record; left_ int; out_ jsonb := '[]'::jsonb; r record; mine bigint[] := '{}';
 begin
  for c in select id from public.email_marketing_campaigns where status = 'scheduled' and scheduled_at <= now() order by scheduled_at loop
   perform public.em_queue(c.id);
@@ -414,13 +414,14 @@ begin
    where s.status = 'queued' and cm.status = 'sending' order by cm.started_at, s.id limit left_ for update of s skip locked
  loop
   update public.email_marketing_sends set status = 'sending', attempts = attempts + 1, queued_at = now() where id = r.id;
+  mine := mine || r.id;
  end loop;
  select coalesce(jsonb_agg(jsonb_build_object('send_id', s.id, 'to', s.email) || public.em_render(cm, k)), '[]'::jsonb) into out_
    from public.email_marketing_sends s join public.email_marketing_campaigns cm on cm.id = s.campaign_id join public.email_marketing_contacts k on k.id = s.contact_id
-  where s.status = 'sending' and s.provider_id is null and s.queued_at > now() - interval '1 minute' and k.consent_status = 'subscribed';
+  where s.id = any(mine) and k.consent_status = 'subscribed'; -- only what this run took, so two runs never send the same email
  -- anyone who stopped agreeing since the queue was made is skipped
  update public.email_marketing_sends s set status = 'skipped', error = 'No longer subscribed.' from public.email_marketing_contacts k
-  where k.id = s.contact_id and s.status = 'sending' and s.provider_id is null and k.consent_status <> 'subscribed';
+  where k.id = s.contact_id and s.id = any(mine) and k.consent_status <> 'subscribed';
  return jsonb_build_object('items', out_, 'budget', public.email_marketing_budget());
 end $function$;
 

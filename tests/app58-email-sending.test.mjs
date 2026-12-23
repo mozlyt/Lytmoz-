@@ -30,6 +30,9 @@ test('every email carries a working unsubscribe link and header', () => {
   assert.match(unsub, /<meta name="robots" content="noindex">/);
   assert.match(unsub, /b\.onclick=/); // a press, so link scanners in mail apps do not unsubscribe people
 });
+test('two sending runs never hand out the same email', () => {
+  assert.match(sql, /mine := mine \|\| r\.id;/); assert.match(sql, /where s\.id = any\(mine\) and k\.consent_status = 'subscribed'/);
+});
 test('a bounce or a spam complaint stops future campaigns to that address', () => {
   assert.match(sql, /set consent_status = case when e = 'bounced' then 'bounced' else 'complaint' end/);
 });

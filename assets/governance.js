@@ -141,13 +141,16 @@
       (live.map(function (r) { return row(r, true); }).join('') || '<tr><td colspan="5" class="muted">No administrators yet. Only you administer.</td></tr>') + '</tbody></table></div>' +
       (past.length ? '<details><summary>History (' + past.length + ')</summary><div class="table"><table><tbody>' + past.map(function (r) { return row(r, false); }).join('') + '</tbody></table></div></details>' : '');
   }
+  // The area each app sits in on the HQ menu (admin.html); the stored label is only a fallback.
+  function area(a) { return (window.LZAppArea && window.LZAppArea[a.app_no]) || a.department || ''; }
+  function appName(a) { return (window.LZAppLabel && window.LZAppLabel[a.app_no]) || a.name; }
   function apps() {
-    var q = G.appQ.toLowerCase(), list = G.apps.filter(function (a) { return !q || (a.name + ' ' + a.department + ' ' + a.app_no).toLowerCase().indexOf(q) >= 0; });
+    var q = G.appQ.toLowerCase(), list = G.apps.filter(function (a) { return !q || (appName(a) + ' ' + area(a) + ' ' + a.app_no).toLowerCase().indexOf(q) >= 0; });
     return unitsForm() + '<input id="gov-app-q" type="search" placeholder="Search 79 applications" value="' + esc(G.appQ) + '">' +
-      '<div class="table"><table><thead><tr><th>#</th><th>Application</th><th>Department</th><th>Status</th><th></th></tr></thead><tbody>' +
+      '<div class="table"><table><thead><tr><th>#</th><th>Application</th><th>Area</th><th>Status</th><th></th></tr></thead><tbody>' +
       list.map(function (a) {
         var who = appUnits(a.app_no);
-        return '<tr data-app-name="' + esc(a.name) + '"><td>' + a.app_no + '</td><td>' + esc(a.name) + '</td><td>' + esc(a.department) + '</td><td>' + (a.is_enabled ? pill('On', 'ok') : pill('Off', 'warn') + (a.disabled_reason ? ' <small class="muted">' + esc(a.disabled_reason) + '</small>' : '')) +
+        return '<tr data-app-name="' + esc(a.name) + '"><td>' + a.app_no + '</td><td>' + esc(appName(a)) + '</td><td>' + esc(area(a)) + '</td><td>' + (a.is_enabled ? pill('On', 'ok') : pill('Off', 'warn') + (a.disabled_reason ? ' <small class="muted">' + esc(a.disabled_reason) + '</small>' : '')) +
           '<br><small class="' + (who.length ? '' : 'muted') + '" data-gov-who="' + a.app_no + '">' + (who.length ? 'Only: ' + esc(who.map(unitName).join(', ')) : 'Everyone') + '</small></td><td style="white-space:nowrap">' +
           '<button type="button" class="btn ghost" data-gov-app="' + a.app_no + '" data-on="' + (!a.is_enabled) + '">' + (a.is_enabled ? 'Switch off' : 'Switch on') + '</button> ' +
           '<button type="button" class="btn ghost" data-gov-units="' + a.app_no + '">Who can use it</button></td></tr>';
@@ -326,7 +329,7 @@
     var dname = function (d) { var p = d.parent_id && t.depts.filter(function (x) { return x.id === d.parent_id; })[0]; return (p ? p.name + ' › ' : '') + d.name; };
     var box = function (val, label, checked) { return '<label><input type="checkbox" name="unit" value="' + val + '"' + checked + '><span>' + esc(label) + '</span></label>'; };
     var depts = t.depts.filter(function (d) { return d.is_active; }), teams = t.teams.filter(function (m) { return m.is_active; });
-    return '<form id="gov-units-form" class="card stack" data-app="' + a.app_no + '" style="gap:10px"><h2 style="font-size:17px;margin:0">Who can use ' + esc(a.name) + '?</h2>' +
+    return '<form id="gov-units-form" class="card stack" data-app="' + a.app_no + '" style="gap:10px"><h2 style="font-size:17px;margin:0">Who can use ' + esc(appName(a)) + '?</h2>' +
       '<p class="muted" style="margin:0;font-size:13.5px;line-height:1.55">Tick the parts of Lytmoz that keep this app. Everyone else is refused by the database. Untick everything to open it to everyone again. You can always use every app.</p>' +
       '<fieldset class="gov-checks"><legend>Sections</legend>' + t.secs.filter(function (s) { return s.is_active; }).map(function (s) { return box('section:' + s.key, s.name, on('section_key', s.key)); }).join('') + '</fieldset>' +
       '<fieldset class="gov-checks"><legend>Departments</legend>' + (depts.map(function (d) { return box('department:' + d.id, dname(d), on('department_id', d.id)); }).join('') || '<p class="muted" style="margin:0">No departments yet.</p>') + '</fieldset>' +

@@ -40,11 +40,11 @@
     var who = W.who ? Promise.resolve() : rpc('pf_who').then(function (x) { W.who = x; });
     var p = W.view === 'detail' ? rpc('pf_get', { pid: W.id }).then(function (x) { W.data = x; })
       : W.view === 'new' ? (W.choices ? Promise.resolve() : rpc('pf_choices').then(function (x) { W.choices = x; }))
-      : rpc('pf_list', { kind_: 'website', q_: W.q || null }).then(function (x) { W.list = x; });
+      : Promise.all([rpc('pf_list', { kind_: 'website', q_: W.q || null }).then(function (x) { W.list = x; }), loadProtos()]);
     return Promise.all([who, p]).catch(function (e) { W.err = friendly(e); });
   }
-  function paint() { var b = $('wb-root'); if (b) b.innerHTML = render(); watch(); }
-  function go() { var b = $('wb-root'); if (!b) return; if (!b.innerHTML) b.innerHTML = '<p class="muted">Loading websites…</p>'; return load().then(paint); }
+  function paint() { var b = $('wb-root'), hd = $('wb-head'); if (hd) hd.hidden = W.view === 'list' && !W.err; if (b) b.innerHTML = render(); watch(); }
+  function go() { style(); var b = $('wb-root'); if (!b) return; if (!b.innerHTML) b.innerHTML = '<p class="muted">Loading websites…</p>'; return load().then(paint); }
   function open(sub) {
     var projectStart = !!W.prefillProjectId;
     W.view = projectStart ? 'new' : (sub && /^\d+$/.test(sub) ? 'detail' : 'list');
@@ -66,30 +66,114 @@
     if (W.err) return '<p class="msg err">' + esc(W.err) + '</p><button type="button" class="btn ghost" data-wb-retry>Try again</button>';
     if (W.view === 'new') return newForm();
     if (W.view === 'detail') return detail();
-    return list();
+    return home();
   }
-  function list() {
-    var can = W.who && W.who.websites, rows = W.list || [];
-    var head = '<div class="row between" style="gap:8px;flex-wrap:wrap"><form id="wb-search" class="row" style="gap:8px;flex:1 1 220px"><input name="q" type="search" placeholder="Search websites or clients" value="' + esc(W.q) + '" aria-label="Search websites" style="flex:1"><button class="btn ghost small" type="submit">Search</button></form>' +
-      (can ? '<div class="row" style="gap:8px"><button type="button" class="btn small" data-wb-new="create">New website</button><button type="button" class="btn small ghost" data-wb-new="connect">Connect a site</button></div>' : '') + '</div>';
-    if (!rows.length) return head + '<div class="card"><p class="muted" style="margin:0">' + (W.q ? 'No websites match.' : 'No websites yet. Create a new one for a client, or connect a site they already have.') + '</p></div>';
-    return head + '<p id="wb-msg" class="msg" role="status" hidden></p><div class="stack" style="gap:8px">' + rows.map(function (p) {
+  // ---------- home (cream design, 23 Dec 2026) ----------
+  // Status words on the home screen: one word for each stage a client website is in.
+  var HST = { planning: ['Draft', ''], spec_ready: ['Draft', ''], building: ['Draft', ''], in_review: ['In review', 'amber'], approved: ['Ready to hand over', 'blue'], live: ['Published', 'green'] };
+  var PST = { queued: ['Draft', ''], running: ['Draft', ''], ready: ['In review', 'amber'], approved: ['Ready to hand over', 'blue'], failed: ['Failed', 'red'] };
+  var LOOKS = [['Clean and minimal', 'Lots of white space, simple type, calm.'], ['Bold and colourful', 'Strong colour blocks and big headlines.'], ['Warm and friendly', 'Soft colours, rounded shapes, welcoming words.'],
+    ['Luxury and elegant', 'Dark or cream tones, fine serif type.'], ['Corporate and professional', 'Clear structure, trust signals, sober colours.']];
+  var SVG = function (d, s) { return '<svg viewBox="0 0 24 24" width="' + (s || 24) + '" height="' + (s || 24) + '" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
+  var IC = {
+    back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    brief: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h2"/>',
+    layout: '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M9.5 9v11"/>',
+    rebuild: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 8h18M6 6h.01M8.5 6h.01"/><path d="M15.5 12.5a3 3 0 1 0 .9 2.6M16.6 11v2h-2"/>',
+    doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'
+  };
+  function style() {
+    if ($('wbh-style')) return;
+    var css = '#wb-root .wbh{--h-bg:#F4EFE7;--h-head:#0E0D0C;--h-cu:#E2A97F;--h-cu2:#A8673A;--h-ink:#1B1714;--h-muted:#7C7268;--h-line:#E3D9CC;background:var(--h-bg);color:var(--h-ink);border-radius:20px;overflow:hidden;margin:0 -4px}' +
+      '.wbh-top{background:var(--h-head);color:#F4EFE7;display:flex;align-items:center;gap:10px;padding:12px 14px}' +
+      '.wbh-back{background:none;border:0;color:#F4EFE7;padding:6px;margin:-6px 0 -6px -6px;border-radius:10px;cursor:pointer;display:grid;place-items:center}' +
+      '.wbh-mark{font-family:"Instrument Serif",Georgia,serif;font-size:21px;letter-spacing:2.5px;line-height:1}' +
+      '.wbh-title{font-size:14px;padding-left:10px;border-left:1px solid #3a342e;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.wbh-new{background:var(--h-cu);color:#2a170a;border:0;border-radius:10px;padding:8px 13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}' +
+      '@media (max-width:420px){.wbh-top{gap:7px;padding:12px 10px}.wbh-back{margin-right:-2px}.wbh-mark{font-size:16px;letter-spacing:1px}.wbh-title{font-size:12px;padding-left:7px}.wbh-new{font-size:11.5px;padding:7px 9px}}' +
+      '.wbh-body{padding:16px 14px 6px;max-width:1040px;margin:0 auto}.wbh-lead{margin:2px 0 14px;font-size:15px;color:#3b332c}' +
+      '.wbh-starts{display:grid;grid-template-columns:1fr;gap:10px}' +
+      '.wbh-start{display:flex;gap:12px;align-items:center;text-align:left;background:#fff;border:1px solid var(--h-line);border-radius:14px;padding:13px 14px;font:inherit;color:var(--h-ink);cursor:pointer;box-shadow:0 1px 2px rgba(60,40,20,.05)}' +
+      '.wbh-start:hover,.wbh-start:focus-visible{border-color:var(--h-cu)}.wbh-start .ic2{color:var(--h-cu2);flex:none;display:grid}' +
+      '.wbh-start b{display:block;font-size:14.5px;font-weight:600}.wbh-start small{display:block;color:var(--h-muted);font-size:12.5px;margin-top:2px;line-height:1.35}' +
+      '.wbh-sec{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:22px 0 8px}.wbh-sec h3{margin:0;font-size:15.5px;font-weight:700}' +
+      '.wbh-link{background:none;border:0;color:var(--h-cu2);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:4px 0}' +
+      '.wbh-empty{border:1.5px dashed #D8CCBC;border-radius:14px;background:rgba(255,255,255,.55);text-align:center;padding:22px 16px;color:var(--h-muted)}' +
+      '.wbh-empty .ic2{color:var(--h-cu2);display:inline-grid;margin-bottom:6px}.wbh-empty b{display:block;color:var(--h-ink);font-size:14px;font-weight:600}.wbh-empty small{display:block;font-size:12.5px;margin-top:3px}' +
+      '.wbh-list{display:grid;grid-template-columns:1fr;gap:8px}' +
+      '.wbh-item{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;background:#fff;border:1px solid var(--h-line);border-radius:12px;padding:11px 13px;font:inherit;color:var(--h-ink);cursor:pointer}' +
+      '.wbh-item .r{width:100%;display:flex;justify-content:space-between;gap:8px;align-items:center}.wbh-item b{font-size:14px;font-weight:600;overflow-wrap:anywhere;min-width:0}.wbh-item small{color:var(--h-muted);font-size:12.5px}' +
+      '.wbh-pill{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:#ECE4D9;color:#5E5146;white-space:nowrap;flex:none}' +
+      '.wbh-pill.amber{background:#FBEBD3;color:#8A5411}.wbh-pill.blue{background:#E1EAF7;color:#2D5186}.wbh-pill.green{background:#DFF1E6;color:#1F6B42}.wbh-pill.red{background:#F8DFDC;color:#8F2F25}' +
+      '.wbh-search{display:flex;gap:6px;margin:0 0 8px}.wbh-search input{flex:1;min-width:0;background:#fff;color:var(--h-ink);border:1px solid var(--h-line);border-radius:10px;padding:8px 11px;font:inherit;font-size:13.5px}' +
+      '.wbh-search button{background:#fff;color:var(--h-ink);border:1px solid var(--h-line);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer}' +
+      '.wbh-note{color:var(--h-muted);font-size:13px;margin:0}' +
+      '.wbh-foot{background:#E9E0D4;color:#4a4036;text-align:center;font-size:12.5px;padding:11px 14px;margin-top:22px}' +
+      '#wb-root .wbh .msg{margin:10px 0 0}' +
+      '@media (min-width:760px){.wbh-top{padding:14px 26px}.wbh-mark{font-size:24px}.wbh-title{font-size:15px}.wbh-body{padding:22px 26px 8px}' +
+      '.wbh-starts{grid-template-columns:repeat(3,1fr);gap:14px}.wbh-start{flex-direction:column;align-items:flex-start;gap:10px;padding:16px}.wbh-list{grid-template-columns:repeat(2,1fr)}}' +
+      '#wb-root .wbh-pick{display:grid;grid-template-columns:1fr;gap:8px}@media (min-width:600px){#wb-root .wbh-pick{grid-template-columns:1fr 1fr}}' +
+      '#wb-root .wbh-look{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;flex-direction:row}' +
+      '#wb-root .wbh-look input{width:auto;margin-top:3px}#wb-root .wbh-look b{display:block;font-size:14px}#wb-root .wbh-look small{display:block;font-size:12.5px}';
+    var s = document.createElement('style'); s.id = 'wbh-style'; s.textContent = css; document.head.appendChild(s);
+  }
+  function hPill(x) { return '<span class="wbh-pill' + (x[1] ? ' ' + x[1] : '') + '">' + esc(x[0]) + '</span>'; }
+  function projPill(p) { return hPill(p.mode === 'create' && HST[p.status] ? HST[p.status] : (ST[p.status] || [p.status, ''])); }
+  function empty(icon, title, line) { return '<div class="wbh-empty"><span class="ic2">' + SVG(IC[icon], 26) + '</span>' + (title ? '<b>' + esc(title) + '</b>' : '') + '<small>' + esc(line) + '</small></div>'; }
+  function home() {
+    var can = W.who && W.who.websites, rows = W.list || [], protos = W.protos || [];
+    var h = '<div class="wbh"><div class="wbh-top"><button type="button" class="wbh-back" data-go="home" aria-label="Back to HQ">' + SVG(IC.back, 22) + '</button>' +
+      '<span class="wbh-mark">LYTMOZ</span><span class="wbh-title">Website Builder</span>' + (can ? '<button type="button" class="wbh-new" data-wb-new="create">New website</button>' : '') + '</div>' +
+      '<div class="wbh-body"><p class="wbh-lead">Build, preview and hand over client websites.</p>';
+    if (can) h += '<div class="wbh-starts">' +
+      [['create', 'brief', 'Start from a client brief', 'Generate a tailor-made site from brief notes'],
+       ['template', 'layout', 'Start from a template', 'Choose from 5 curated looks'],
+       ['rebuild', 'rebuild', 'Rebuild an existing site', 'Add the old site\'s URL to modernize it']].map(function (c) {
+        return '<button type="button" class="wbh-start" data-wb-new="' + c[0] + '"><span class="ic2">' + SVG(IC[c[1]], 26) + '</span><span><b>' + c[2] + '</b><small>' + c[3] + '</small></span></button>';
+      }).join('') + '</div>';
+    else h += '<p class="wbh-note">You can see the websites here. To start one, ask your manager for Website Builder access.</p>';
+    h += '<p id="wb-msg" class="msg" role="status" hidden></p>';
+    h += '<div class="wbh-sec"><h3>Recent projects</h3></div>';
+    if (rows.length > 4 || W.q) h += '<form id="wb-search" class="wbh-search"><input name="q" type="search" placeholder="Search websites or clients" value="' + esc(W.q) + '" aria-label="Search websites"><button type="submit">Search</button></form>';
+    if (!rows.length) h += W.q ? empty('doc', 'No websites match.', 'Try another name, or clear the search.')
+      : empty('doc', 'No projects yet, start your first website.', can ? 'Tap \'New website\' or select a starting option above to begin.' : 'Websites will appear here once someone starts one.');
+    else h += '<div class="wbh-list">' + rows.map(function (p) {
       var sub = (p.mode === 'connect' ? 'Connected · ' + esc((p.connected_url || '').replace(/^https:\/\//, '')) : 'Made by Lytmoz') + (p.client ? ' · ' + esc(p.client) : '') + (p.pages ? ' · ' + p.pages + ' pages' : '') + ' · ' + when(p.updated_at);
-      return '<button type="button" class="card" data-wb-open="' + p.id + '" style="text-align:left;color:var(--text);font:inherit;width:100%;display:flex;flex-direction:column;gap:4px;cursor:pointer;padding:12px 14px">' +
-        '<span class="row between" style="gap:8px;flex-wrap:wrap"><strong style="overflow-wrap:anywhere;min-width:0">' + esc(p.name) + '</strong>' + stPill(p.status) + '</span><small class="muted">' + sub + '</small></button>';
+      return '<button type="button" class="wbh-item" data-wb-open="' + p.id + '"><span class="r"><b>' + esc(p.name) + '</b>' + projPill(p) + '</span><small>' + sub + '</small></button>';
     }).join('') + '</div>';
+    h += '<div class="wbh-sec"><h3>Prototypes</h3>' + (protos.length ? '<button type="button" class="wbh-link" data-go="studio">See all</button>' : '') + '</div>';
+    if (!protos.length) h += empty('layout', '', 'No prototypes ready yet. Drafts will appear here once generated.');
+    else h += '<div class="wbh-list">' + protos.slice(0, 6).map(function (b) {
+      return '<button type="button" class="wbh-item" data-wb-studio="' + b.id + '"><span class="r"><b>#' + b.id + ' ' + esc(b.title || 'Prototype') + '</b>' + hPill(PST[b.status] || [b.status, '']) + '</span><small>' + when(b.updated_at || b.created_at) + '</small></button>';
+    }).join('') + '</div>';
+    return h + '</div><div class="wbh-foot">AI builds the first draft. You review before anything goes live.</div></div>';
+  }
+  // the newest prototypes this person may see (the database decides which); none when they have no AI Studio access
+  function loadProtos() {
+    return sb.from('ai_builds').select('id, title, status, created_at, updated_at').order('id', { ascending: false }).limit(6)
+      .then(function (r) { W.protos = r.error ? [] : (r.data || []); }, function () { W.protos = []; });
   }
   function newForm() {
-    var c = W.choices || { clients: [], projects: [] }, conn = W.mode === 'connect';
+    var c = W.choices || { clients: [], projects: [] }, m = W.mode, conn = m === 'connect', reb = m === 'rebuild', tpl = m === 'template';
     var selectedProject = c.projects.filter(function (x) { return String(x.id) === String(W.prefillProjectId || ''); })[0] || null;
+    var title = conn ? 'Connect a site the client already has' : reb ? 'Rebuild an existing site' : tpl ? 'Start from a template' : 'Create a new website';
+    var lead = conn ? 'Their site keeps its own design, pages and code. Lytmoz only reads it to check it and list its pages, after the client proves it is theirs.'
+      : reb ? 'Lytmoz cannot copy pages from the old site into a new build yet. Give its address, then choose: connect it as it is, or start a new build that notes the old address for the plan and the AI.'
+      : tpl ? 'Pick a look. It fills in the "look and feel" answer; then you answer the other questions, make the plan and generate the first draft with AI.'
+      : 'You will answer questions about the business, make a plan, generate a prototype with AI, check it, get the client\'s approval and publish it to its own link.';
     return '<button type="button" class="btn ghost small" data-wb-back style="align-self:flex-start">Back</button>' +
-      '<form id="wb-new" class="card stack" style="gap:10px" novalidate><h3 style="margin:0">' + (conn ? 'Connect a site the client already has' : 'Create a new website') + '</h3>' +
-      '<p class="muted" style="margin:0;font-size:14px">' + (conn ? 'Their site keeps its own design, pages and code. Lytmoz only reads it to check it and list its pages, after the client proves it is theirs.' : 'You will answer questions about the business, make a plan, generate a prototype with AI, check it, get the client\'s approval and publish it to its own link.') + '</p>' +
-      '<label>Name<input name="name" maxlength="120" required placeholder="' + (conn ? 'e.g. Ama Bakes main site' : 'e.g. Ama Bakes') + '"></label>' +
-      (conn ? '<label>Address of the site<input name="url" inputmode="url" maxlength="300" placeholder="https://their-site.com" required></label>' : '<label>Link name (optional)<input name="slug" maxlength="40" placeholder="ama-bakes"><small class="muted">The site will open at lytmoz.com/site/?p=link-name</small></label>') +
+      '<form id="wb-new" class="card stack" style="gap:10px" novalidate><h3 style="margin:0">' + title + '</h3>' +
+      '<p class="muted" style="margin:0;font-size:14px">' + esc(lead) + '</p>' +
+      (tpl ? '<fieldset style="border:0;padding:0;margin:0"><legend style="font-size:14px;margin-bottom:6px">Look</legend><div class="wbh-pick">' + LOOKS.map(function (l, i) {
+        return '<label class="wbh-look"><input type="radio" name="look" value="' + esc(l[0]) + '"' + (i === 0 ? ' checked' : '') + '><span><b>' + esc(l[0]) + '</b><small class="muted">' + esc(l[1]) + '</small></span></label>'; }).join('') + '</div></fieldset>' : '') +
+      '<label>Name<input name="name" maxlength="120" required placeholder="' + (conn || reb ? 'e.g. Ama Bakes main site' : 'e.g. Ama Bakes') + '"></label>' +
+      (conn || reb ? '<label>Address of the ' + (reb ? 'old ' : '') + 'site<input name="url" inputmode="url" maxlength="300" placeholder="https://their-site.com" required></label>' : '<label>Link name (optional)<input name="slug" maxlength="40" placeholder="ama-bakes"><small class="muted">The site will open at lytmoz.com/site/?p=link-name</small></label>') +
       '<label>Client<select name="client"><option value="">No client yet</option>' + c.clients.map(function (x) { return '<option value="' + x.id + '"' + (selectedProject && selectedProject.client_id === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
       '<label>Project (optional)<select name="project"><option value="">None</option>' + c.projects.map(function (x) { return '<option value="' + x.id + '" data-client="' + esc(x.client_id || '') + '"' + (selectedProject && String(selectedProject.id) === String(x.id) ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
-      '<p id="wb-new-msg" class="msg" role="alert" hidden></p><div><button class="btn" type="submit">' + (conn ? 'Connect' : 'Start') + '</button></div></form>';
+      '<p id="wb-new-msg" class="msg" role="alert" hidden></p>' +
+      (reb ? '<div class="stack" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" type="submit" name="how" value="create">Start a new build</button><button class="btn ghost" type="submit" name="how" value="connect">Connect it as it is</button></div>' +
+        '<small class="muted">A new build makes a fresh Lytmoz site; the old address goes into the answers. Connecting keeps their site unchanged and lists its pages after the client proves it is theirs.</small></div>'
+        : '<div><button class="btn" type="submit">' + (conn ? 'Connect' : 'Start') + '</button></div>') + '</form>';
   }
   function steps(p) {
     var order = ['planning', 'spec_ready', 'building', 'in_review', 'approved', 'live'], names = ['Questions', 'Plan', 'Prototype', 'Checks', 'Approval', 'Live'];
@@ -269,10 +353,18 @@
     e.preventDefault();
     if (f.id === 'wb-search') { W.q = f.q.value.trim(); return go(); }
     if (f.id === 'wb-new') {
-      var conn = W.mode === 'connect', body = { kind: 'website', mode: W.mode, name: f.name.value.trim(), client_id: f.client.value || null, project_id: f.project.value || null };
+      var how = W.mode === 'rebuild' ? ((e.submitter && e.submitter.value) || 'create') : W.mode, conn = how === 'connect', mode = conn ? 'connect' : 'create';
+      var body = { kind: 'website', mode: mode, name: f.name.value.trim(), client_id: f.client.value || null, project_id: f.project.value || null }, pre = null;
       if (body.name.length < 2) return formErr('wb-new-msg', 'Give it a name.');
-      if (conn) { body.url = f.url.value.trim(); if (!body.url) return formErr('wb-new-msg', 'Give the address of the site.'); } else if (f.slug.value.trim()) body.slug = f.slug.value.trim().toLowerCase();
-      return void act(rpc('pf_create', { f: body })).then(function (id) { W.prefillProjectId = null; W.view = 'detail'; W.id = id; return go(); }).catch(function (er) { formErr('wb-new-msg', friendly(er)); });
+      if (f.url) {
+        var u = f.url.value.trim(); if (!u) return formErr('wb-new-msg', 'Give the address of the site.');
+        if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+        if (conn) body.url = f.url.value.trim();
+        else pre = { business_name: body.name, references: 'Rebuild of their current site ' + u + '. Keep what works there (content, services, contact details) and give it a modern look.', domain: u.replace(/^https?:\/\//i, '').replace(/\/.*$/, '') };
+      } else if (f.slug && f.slug.value.trim()) body.slug = f.slug.value.trim().toLowerCase();
+      if (W.mode === 'template') { var lk = f.querySelector('input[name=look]:checked'); if (!lk) return formErr('wb-new-msg', 'Pick a look.'); pre = { business_name: body.name, style: lk.value }; }
+      return void act(rpc('pf_create', { f: body }).then(function (id) { return pre ? rpc('pf_answers_save', { pid: id, a: pre }).then(function () { return id; }, function () { return id; }) : id; }))
+        .then(function (id) { W.prefillProjectId = null; W.view = 'detail'; W.id = id; return go(); }).catch(function (er) { formErr('wb-new-msg', friendly(er)); });
     }
     if (f.id === 'wb-answers') {
       var a = {}; W.data.questions.forEach(function (q) {

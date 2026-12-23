@@ -29,7 +29,7 @@ async def main():
       ok(who+"App 22 opens Website Builder", await ev("!!document.querySelector('#side-nav .dm-a[data-go=\"wb\"]')"))
       ok(who+"the existing Websites & apps and Website editing stay in App 22", await ev("!!document.querySelector('#side-nav .dm-s[data-go=\"sites\"]')") and await ev("!!document.querySelector('#side-nav .dm-s[data-go=\"set:web\"]')"))
       await ev(GO,"wb"); await pg.wait_for_timeout(900); t=await ev(TXT)
-      ok(who+"the list shows made and connected sites with their state", 'Ama Bakes' in t and 'Answering questions' in t and 'Kofi Tours' in t and 'Waiting for verification' in t and 'Esi Catering' in t and 'Connected · esicatering.com' in t and '3 pages' in t)
+      ok(who+"the list shows made and connected sites with their state", 'Ama Bakes' in t and 'Draft' in t and 'Kofi Tours' in t and 'Waiting for verification' in t and 'Esi Catering' in t and 'Connected · esicatering.com' in t and '3 pages' in t)
       await pg.screenshot(path=f"{SHOTS}/app22-owner-{name}-list.png", full_page=False)
       # ---- create flow ----
       await pg.click("[data-wb-open='1']"); await pg.wait_for_timeout(700); t=await ev(TXT)
@@ -83,10 +83,10 @@ async def main():
       await pg.click("[data-wb-studio='502']"); await pg.wait_for_timeout(700)
       ok(who+"sending to the client opens that prototype in AI Studio", await ev(VISIBLE,'studio'))
       # ---- connect flow ----
-      await ev(GO,"wb"); await pg.wait_for_timeout(800); await pg.click("[data-wb-new='connect']"); await pg.wait_for_timeout(700)
-      await pg.fill("#wb-new [name=name]","Ama Catering"); await pg.fill("#wb-new [name=url]","nonsense"); await pg.click("#wb-new button[type=submit]"); await pg.wait_for_timeout(500)
+      await ev(GO,"wb"); await pg.wait_for_timeout(800); await pg.click("[data-wb-new='rebuild']"); await pg.wait_for_timeout(700)
+      await pg.fill("#wb-new [name=name]","Ama Catering"); await pg.fill("#wb-new [name=url]","nonsense"); await pg.click("#wb-new button[value=connect]"); await pg.wait_for_timeout(500)
       ok(who+"a wrong address is explained", 'does not look right' in await ev(TXT))
-      await pg.fill("#wb-new [name=url]","amacatering.com"); await pg.select_option("#wb-new [name=project]","9"); await pg.click("#wb-new button[type=submit]"); await pg.wait_for_timeout(800)
+      await pg.fill("#wb-new [name=url]","amacatering.com"); await pg.select_option("#wb-new [name=project]","9"); await pg.click("#wb-new button[value=connect]"); await pg.wait_for_timeout(800)
       ok(who+"connecting: choosing the project fills in its client", await ev("__CREATED")=={'kind':'website','mode':'connect','name':'Ama Catering','client_id':'c1','project_id':'9','url':'amacatering.com'}, str(await ev("__CREATED")))
       t=await ev(TXT)
       ok(who+"the verification line to give the client", '<meta name="lytmoz-site-verification" content="lytmoz-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa">' in t and 'Send on WhatsApp' in t and 'Nothing else on their site changes' in t)

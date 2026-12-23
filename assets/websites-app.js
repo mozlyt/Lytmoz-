@@ -226,6 +226,7 @@
     }
     out += '</div>';
     if (can && p.status === 'approved') out += '<div class="card stack" style="gap:8px"><strong>4. Publish</strong><p class="muted" style="margin:0;font-size:14px">The approved prototype goes live at lytmoz.com/site/?p=' + esc(p.slug) + ' and appears in the client\'s Websites &amp; apps. The draft label is removed.</p><div><button type="button" class="btn" data-wb-publish>Publish</button></div></div>';
+    if (window.LZDomain) out += window.LZDomain.slot(p); // step 5, the client's own domain (assets/site-domain.js)
     return out;
   }
   function question(q, v, locked) {

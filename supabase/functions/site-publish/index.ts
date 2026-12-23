@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
   const { data: t, error: tErr } = await asUser.rpc("pf_deploy_ticket", { pid: id, project_: typeof body.project === "string" ? body.project.slice(0, 80) : null });
   if (tErr || !t) return json(req, { error: tErr?.message || "You cannot publish this website" }, 403);
 
-  const files = t.kind === "site" ? siteFiles(String(t.html || "")) : offlineFiles(String(t.name || ""));
+  const files = t.kind === "site" ? siteFiles(String(t.html || ""), String(t.slug || "")) : offlineFiles(String(t.name || ""));
   const r = await deploy(fetch as any, key as string, account, String(t.project), files);
   const { data: saved, error: sErr } = await admin.rpc("pf_deploy_record", { deploy_id_: t.deploy_id, ok_: r.ok, host_: r.host || null, deployment_: r.deployment || null, error_: r.error || null });
   if (sErr) return json(req, { error: sErr.message }, 500);

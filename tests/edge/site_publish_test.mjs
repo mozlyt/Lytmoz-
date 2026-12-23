@@ -1,6 +1,6 @@
 // Tests for supabase/functions/site-publish/publish.ts with a pretend Cloudflare (no network).
 // Run: node --experimental-strip-types --no-warnings tests/edge/site_publish_test.mjs
-import { deploy, siteFiles, offlineFiles, hashOf, HEADERS } from "../../supabase/functions/site-publish/publish.ts";
+import { deploy, siteFiles, offlineFiles, hashOf, HEADERS, withForms, FORMS_SRC } from "../../supabase/functions/site-publish/publish.ts";
 
 let pass = 0, fail = 0;
 const ok = (name, cond, info = "") => { if (cond) pass++; else { fail++; console.log("FAIL", name, info); } };
@@ -92,6 +92,17 @@ ok("extension changes the hash", h1 !== h2);
 {
   const f = offlineFiles('Ama <script>');
   ok("offline page escapes the name and is not indexed", !/<script>/.test(f[0].body) && /noindex/.test(f[0].body) && /not available/.test(f[0].body));
+}
+
+// contact forms script
+{
+  const w = withForms("<html><body><p>x</p></body></html>", "ama-bakes");
+  ok("forms script goes before </body>", w.includes('<script src="' + FORMS_SRC + '" data-site="ama-bakes" defer></script></body>'));
+  ok("added once", withForms(w, "ama-bakes") === w);
+  ok("bad link name adds nothing", withForms("<body></body>", "Bad\"name") === "<body></body>");
+  ok("page without body still gets it", withForms("<h1>Hi</h1>", "ama-bakes").endsWith("defer></script>"));
+  const f = siteFiles("<body></body>", "ama-bakes");
+  ok("published files carry the forms script", f[0].body.includes(FORMS_SRC) && f[1].body.includes(FORMS_SRC));
 }
 
 console.log("site-publish edge tests:", pass, "passed,", fail, "failed");

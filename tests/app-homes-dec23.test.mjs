@@ -8,8 +8,8 @@ test("Shared home screen uses the Website Builder cream design", async () => {
   const js = await read("../assets/lz-home.js");
   for (const s of ["#F4EFE7", "#0E0D0C", "#E2A97F", "LYTMOZ", 'data-go="home"', "lzh-starts", "lzh-foot", "repeat(3,1fr)"]) assert.ok(js.includes(s), s);
   const admin = await read("../admin.html");
-  assert.ok(admin.includes('<script src="assets/lz-home.js?v=2"></script>'));
-  for (const v of ["crm-app.js?v=3", "projects-app.js?v=4", "stock-money-app.js?v=6", "employees-contracts-app.js?v=2"]) assert.ok(admin.includes("assets/" + v), v);
+  assert.ok(admin.includes('<script src="assets/lz-home.js?v=3"></script>'));
+  for (const v of ["crm-app.js?v=3", "projects-app.js?v=4", "stock-money-app.js?v=7", "employees-contracts-app.js?v=2"]) assert.ok(admin.includes("assets/" + v), v);
 });
 
 test("CRM opens on its home only in the CRM app, not in a staff workspace", async () => {
@@ -59,6 +59,47 @@ test("Second set: Invoicing, Approvals, Social Media and Time Off open on the cr
 
 test("Inner app screens use the light cream look inside the app's panel only", async () => {
   const js = await read("../assets/lz-home.js");
-  assert.match(js, /\.lz-light\{--bg:#F4EFE7;--panel:#FFFFFF/);
+  assert.match(js, /\.lz-light-inner\{--bg:#F4EFE7;--panel:#FFFFFF/);
   assert.match(js, /sec\.classList\.add\('lz-light'\); sec\.classList\.toggle\('lz-light-inner', !!show\)/);
+});
+
+test("Third set: Inventory, Point of Sale, Expenses, To-do, Helpdesk and Recruitment open on the cream home", async () => {
+  const admin = await read("../admin.html");
+  for (const v of ["stock-money-app.js?v=7", "recruitment-app.js?v=3", "helpdesk-app.js?v=3", "todo-app.js?v=3"]) assert.ok(admin.includes("assets/" + v), v);
+  const sm = await read("../assets/stock-money-app.js");
+  for (const s of ["Record stock in", "Give to a seller", "Inventory home", "Record a sale", "Customers who owe", "Point of Sale home", "Record an expense", "Waiting for approval", "Expenses home"]) assert.ok(sm.includes(s), s);
+  assert.match(sm, /if \(homeShown\(\)\) return S\.panel === 'inventory' \? invHome\(\) : S\.panel === 'pos' \? posHome\(\) : S\.panel === 'expenses' \? expHome\(\) : moneyHome\(\);/);
+  assert.match(sm, /starts: st \? \[/, "only people who manage stock get the stock-in buttons");
+  const rc = await read("../assets/recruitment-app.js");
+  for (const s of ["Add a candidate", "Open a job", "Recent candidates", "data-rc-home"]) assert.ok(rc.includes(s), s);
+  assert.match(rc, /action: man \? \{ label: 'Add candidate'/, "only managers can add candidates");
+  const hd = await read("../assets/helpdesk-app.js");
+  for (const s of ["Recent tickets", "Overdue", "Helpdesk home"]) assert.ok(hd.includes(s), s);
+  const td = await read("../assets/todo-app.js");
+  for (const s of ["My day", "Coming up", "Starred", "Due today", "To-do home"]) assert.ok(td.includes(s), s);
+});
+
+test("Every HQ app opens on the cream background; the top bar and menus stay dark", async () => {
+  const admin = await read("../admin.html");
+  assert.ok(admin.includes('<body>\n<script src="assets/hq-light.js?v=1"></script>'), "loads before anything is drawn");
+  const js = await read("../assets/hq-light.js");
+  assert.match(js, /body\.classList\.add\('hq-light'\)/);
+  assert.match(js, /':is\(\.hq-main>:not\(\.hq-bar\):not\(\.dd\),\.lz-dlg-wrap,\.lz-toasts,\.lz-pick-wrap\)'/, "only app screens, dialogs and messages change");
+  assert.match(js, /body\.hq-light\{background:#F4EFE7\}/);
+  assert.match(js, /'body\.hq-light \.hq-main>\.hq-bar,body\.hq-light \.hq-main>\.dd\{' \+ DARK_VARS/, "the top bar keeps its dark colours");
+  for (const id of ["lzh-style", "wbh-style", "ch-style", "cv-style", "cp-style"]) assert.ok(js.includes("'" + id + "': 1"), id + " is already drawn light");
+  assert.doesNotMatch(js, /\.rpc\(|fetch\(|localStorage/, "looks only: nothing is read or saved");
+});
+
+test("Light and dark colour helpers keep text readable", async () => {
+  const js = await read("../assets/hq-light.js");
+  const sandbox = { document: { body: { classList: { add() {} } }, head: { appendChild() {} }, createElement: () => ({ setAttribute() {}, hasAttribute() { return false; } }), querySelectorAll: () => [], documentElement: {} }, window: {} };
+  new Function("document", "window", "WeakSet", "MutationObserver", js)(sandbox.document, sandbox.window, WeakSet, undefined);
+  const { surface, ink } = sandbox.window.HQLight;
+  const lum = (c) => c.match(/\d+/g).slice(0, 3).map(Number).reduce((a, v) => a + v, 0) / 3;
+  assert.ok(lum(surface("#0E0D0C")) > 240, "the black page becomes cream");
+  assert.ok(lum(surface("#1E1B18")) > 215, "a dark card becomes light");
+  assert.equal(surface("#FFFFFF"), "#FFFFFF", "white stays white");
+  assert.ok(lum(ink("#F2EDE4")) < 90, "light text becomes dark");
+  assert.equal(ink("#1B1714"), "#1B1714", "dark text stays");
 });

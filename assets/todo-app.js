@@ -9,7 +9,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var REP = { none: 'Does not repeat', daily: 'Every day', weekdays: 'Every weekday', weekly: 'Every week', monthly: 'Every month' };
   var VIEWS = [['day', 'My day'], ['today', 'Today'], ['upcoming', 'Upcoming'], ['starred', 'Starred'], ['all', 'All'], ['done', 'Done']];
-  var T = { view: 'day', list: null, data: null, day: null, edit: null, more: false, err: null, busy: false };
+  var T = { view: 'day', list: null, data: null, day: null, edit: null, more: false, err: null, busy: false, home: true };
+  function isHome() { return T.home && !T.err && !!T.data && !!window.LZHome; }
 
   function rpc(fn, args) { return sb.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
   function friendly(err) { var m = (err && err.message) || 'Something went wrong. Try again.'; return /schema cache|Could not find the function/i.test(m) ? 'To-do needs its database update before it can be used.' : m; }
@@ -32,13 +33,14 @@
     if (T.view === 'day') jobs.push(rpc('td_day'));
     return Promise.all(jobs).then(function (r) { T.data = r[0]; T.day = r[1] || null; }, function (e) { T.err = friendly(e); });
   }
-  function paint() { var b = $('td-root'); if (b) b.innerHTML = render(); }
+  function paint() { var b = $('td-root'); if (window.LZHome) window.LZHome.head('td', !isHome()); if (b) b.innerHTML = render(); }
   function go() { var b = $('td-root'); if (!b) return; if (!b.innerHTML) b.innerHTML = '<p class="muted">Loading…</p>'; load().then(paint); }
-  function open(sub) { if (sub && /^\d+$/.test(sub)) { T.view = 'list'; T.list = +sub; } T.edit = null; var b = $('td-root'); if (b) b.innerHTML = ''; go(); }
+  function open(sub) { if (sub && /^\d+$/.test(sub)) { T.view = 'list'; T.list = +sub; T.home = false; } else { T.home = true; T.view = 'day'; T.list = null; } T.edit = null; var b = $('td-root'); if (b) b.innerHTML = ''; go(); }
 
   // ---------- rendering ----------
   function render() {
     if (T.err) return '<p class="msg err">' + esc(T.err) + '</p><button type="button" class="btn ghost" data-td-retry>Try again</button>';
+    if (isHome()) return home();
     var d = T.data, c = d.counts || {};
     var tabs = '<div class="tabs" role="tablist" style="flex-wrap:wrap">' + VIEWS.map(function (v) {
       var n = v[0] === 'day' || v[0] === 'today' ? c.today : c[v[0]];
@@ -46,7 +48,29 @@
     var lists = '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><small class="muted">Lists:</small>' + d.lists.map(function (l) {
       return '<button type="button" class="btn small ' + (T.view === 'list' && T.list === l.id ? '' : 'ghost') + '" data-td-list="' + l.id + '">' + esc(l.name) + (l.open ? ' · ' + l.open : '') + '</button>'; }).join('') +
       '<button type="button" class="btn small ghost" data-td-newlist>+ New list</button></div>';
-    return tabs + lists + '<p id="td-msg" class="msg" role="status" hidden></p>' + (T.view === 'day' ? dayView() : itemsView());
+    return (window.LZHome ? window.LZHome.backTo('To-do home', 'data-td-home') : '') + tabs + lists + '<p id="td-msg" class="msg" role="status" hidden></p>' + (T.view === 'day' ? dayView() : itemsView());
+  }
+  // ---------- home (cream design, 23 Dec 2026) ----------
+  function home() {
+    var H = window.LZHome, d = T.data, c = d.counts || {}, y = T.day || {}, today = d.today;
+    var sched = (y.appointments || []).map(function (a) { return { attrs: 'data-td-jump="ap" data-td-id="' + a.id + '"', title: hm(a.starts_at) + ' ' + a.title, pill: H.pill(a.status === 'confirmed' ? 'Confirmed' : 'Meeting', a.status === 'confirmed' ? 'green' : ''), sub: 'Appointment' }; })
+      .concat((y.site_jobs || []).map(function (j) { return { attrs: 'data-td-jump="fs" data-td-id="' + j.id + '"', title: hm(j.starts_at) + ' ' + j.title, pill: H.pill('Site job', 'amber'), sub: j.site_address || 'Site job' }; }));
+    var work = (y.work || []).length + (y.reviews || []).length;
+    return H.page({ title: 'To-do', action: { label: 'Add a to-do', attrs: 'data-td-view="today" data-td-focus' },
+      lead: 'Your day across HQ, and your own lists of things to do.',
+      starts: [{ attrs: 'data-td-view="day"', icon: 'sun', title: 'My day', help: 'To-dos, meetings, site jobs and work due today.', count: (c.today || 0) + sched.length + work },
+        { attrs: 'data-td-view="upcoming"', icon: 'clock', title: 'Coming up', help: 'To-dos due after today.', count: c.upcoming || 0 },
+        { attrs: 'data-td-view="starred"', icon: 'spark', title: 'Starred', help: 'The to-dos you marked as important.', count: c.starred || 0 }],
+      msgId: 'td-msg',
+      sections: [{ title: 'Due today', link: d.items.length ? { label: 'See all', attrs: 'data-td-view="today"' } : null,
+          html: d.items.length ? H.list(d.items.slice(0, 6).map(function (t) { var late = t.due_on && t.due_on < today; return { attrs: 'data-td-view="today"', title: t.title, pill: H.pill(late ? 'Overdue' : 'Today', late ? 'red' : 'amber'), sub: (t.list_name || 'Main list') + (t.starred ? ' · starred' : '') }; }))
+            : H.empty('sun', 'Nothing due today.', 'Tap \'Add a to-do\' to plan something.') }]
+        .concat(sched.length ? [{ title: 'Today\'s schedule', html: H.list(sched.slice(0, 4)) }] : [])
+        .concat([{ title: 'At a glance', html: H.stats([{ label: 'Due today', value: String(c.today || 0), attrs: 'data-td-view="today"' },
+          { label: 'Coming up', value: String(c.upcoming || 0), attrs: 'data-td-view="upcoming"' },
+          { label: 'Work for me today', value: String(work), tone: work ? 'warn' : '', attrs: 'data-td-view="day"' },
+          { label: 'All open', value: String(c.all || 0), attrs: 'data-td-view="all"' }]) }]),
+      foot: 'Your lists are private to you. Work from other apps shows here when it is due.' });
   }
   function addForm() {
     var d = T.data;
@@ -127,8 +151,9 @@
   document.addEventListener('click', function (e) {
     var t = e.target, x; if (!t.closest || !t.closest('#td-root')) return;
     if (t.closest('[data-td-retry]')) return go();
-    if ((x = t.closest('[data-td-view]'))) { T.view = x.dataset.tdView; T.list = null; T.edit = null; return go(); }
-    if ((x = t.closest('[data-td-list]'))) { T.view = 'list'; T.list = +x.dataset.tdList; T.edit = null; return go(); }
+    if ((x = t.closest('[data-td-view]'))) { T.view = x.dataset.tdView; T.list = null; T.edit = null; T.home = false; window.scrollTo(0, 0); var f = x.hasAttribute('data-td-focus'); return void load().then(function () { paint(); var n = f && document.querySelector('#td-add [name=title]'); if (n) n.focus(); }); }
+    if (t.closest('[data-td-home]')) { T.home = true; T.view = 'day'; T.list = null; T.edit = null; window.scrollTo(0, 0); return go(); }
+    if ((x = t.closest('[data-td-list]'))) { T.home = false; T.view = 'list'; T.list = +x.dataset.tdList; T.edit = null; return go(); }
     if (t.closest('[data-td-more]')) { T.more = !T.more; var keep = (document.querySelector('#td-add [name=title]') || {}).value || ''; paint(); var n = document.querySelector('#td-add [name=title]'); if (n) n.value = keep; return; }
     if ((x = t.closest('[data-td-edit]'))) { T.edit = +x.dataset.tdEdit; return paint(); }
     if (t.closest('[data-td-x]')) { T.edit = null; return paint(); }

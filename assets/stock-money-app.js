@@ -36,13 +36,16 @@
   }
   function open(panel, sub) {
     S.panel = panel; if (sub && /^[a-z]+$/.test(sub)) S.tab[panel] = sub;
-    if (panel === 'money') S.home.money = !sub; // Accounting opens on its home screen; a named tab opens that tab
+    S.home[panel] = !sub; // each app opens on its home screen; a named tab opens that tab
     var r = root(); if (r) r.innerHTML = '<p class="muted">Loading…</p>';
     load().then(paint);
   }
   function refresh() { if (LZ.frame && LZ.frame.refreshNeeds) LZ.frame.refreshNeeds(); return load().then(paint); }
-  function paint() { var r = root(); if (r) r.innerHTML = render(); if (S.panel === 'money' && window.LZHome) window.LZHome.head('money', !moneyHomeShown()); }
-  function moneyHomeShown() { return S.panel === 'money' && S.home.money && !S.error && !!S.data && !!S.data.can && !!S.data.can.money && !!window.LZHome; }
+  function paint() { var r = root(); if (r) r.innerHTML = render(); if (window.LZHome) window.LZHome.head(S.panel, !homeShown()); }
+  var HOME_CAN = { money: function (c) { return c.money; }, inventory: function (c) { return c.stock_view || c.stock; }, pos: function (c) { return c.sell && F().viewFor(c.sales) === 'overseer'; }, expenses: function (c) { return c.exp || c.money || c.sell; } };
+  function homeShown() { return !!S.home[S.panel] && !S.error && !!S.data && !!S.data.can && !!HOME_CAN[S.panel](S.data.can) && !!window.LZHome; }
+  function moneyHomeShown() { return S.panel === 'money' && homeShown(); }
+  function backHome(label) { return window.LZHome && S.data && S.data.can && HOME_CAN[S.panel](S.data.can) ? window.LZHome.backTo(label, 'data-sm-home') : ''; }
   function monthBar(attr) {
     return '<div class="row lzf-month" style="gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small ghost" ' + attr + '="-1" aria-label="Previous month">‹</button><strong>' + esc(monthName(S.month)) +
       '</strong><button type="button" class="btn small ghost" ' + attr + '="1" aria-label="Next month"' + (S.month >= today().slice(0, 7) ? ' disabled' : '') + '>›</button></div>';
@@ -69,7 +72,7 @@
     if (F().viewFor(can('stock')) === 'overseer') tabs = [['overview', 'Overview']].concat(tabs);
     pickTab(tabs);
     var t = S.tab.inventory, body = t === 'overview' ? invOverview() : t === 'moves' ? invMoves() : t === 'counts' ? invCounts() : invProducts();
-    return frame(tabs, 'data-sm-tab', invActions() + body, 'Inventory keeps products, stock bought, stock given to sellers, returns and counts. Stock with sellers still belongs to the business until it is sold. It does not post accounting entries; money is in Accounting (Money).');
+    return frame(tabs, 'data-sm-tab', backHome('Inventory home') + invActions() + body, 'Inventory keeps products, stock bought, stock given to sellers, returns and counts. Stock with sellers still belongs to the business until it is sold. It does not post accounting entries; money is in Accounting (Money).');
   }
   function invActions() {
     if (!can('stock')) return '';
@@ -126,7 +129,7 @@
     if (!mgr && v === 'overseer') tabs = tabs.filter(function (t) { return t[0] !== 'sellers'; });
     pickTab(tabs);
     var t = S.tab.pos, body = t === 'overview' ? posOverview() : t === 'mine' ? posMine() : t === 'debts' ? posDebts() : t === 'sellers' ? posSellers() : t === 'customers' ? posCustomers() : posSales();
-    return frame(tabs, 'data-sm-tab', (can('sell') ? bar([btn('data-sm-act="sale"', '+ Record a sale', true), btn('data-sm-act="customer"', 'Add customer')]) : '') + body,
+    return frame(tabs, 'data-sm-tab', backHome('Point of Sale home') + (can('sell') ? bar([btn('data-sm-act="sale"', '+ Record a sale', true), btn('data-sm-act="customer"', 'Add customer')]) : '') + body,
       'Point of Sale records sales by cash, MoMo or pay later, the customers who owe, what each seller holds and hands in, and their savings. Sellers only see their own sales. It does not move stock in (Inventory) or approve expenses (Expenses).');
   }
   function posOverview() {
@@ -210,7 +213,7 @@
     pickTab(tabs);
     var quick = (S.data.settings.daily_expenses || []).map(function (q, i) { return btn('data-sm-act="expense" data-quick="' + i + '"', q.label + ' · ' + cedi(q.amount)); });
     var t = S.tab.expenses, body = t === 'overview' ? expOverview() : t === 'waiting' ? expTable(pend, 'Nothing is waiting for approval.') : monthBar('data-sm-month') + expTable(S.data.expenses || [], 'No expenses recorded in ' + monthName(S.month) + '.');
-    return frame(tabs, 'data-sm-tab', bar([btn('data-sm-act="expense"', '+ Record an expense', true)].concat(quick)) + body,
+    return frame(tabs, 'data-sm-tab', backHome('Expenses home') + bar([btn('data-sm-act="expense"', '+ Record an expense', true)].concat(quick)) + body,
       'Expenses records business costs and sellers\' own costs. Anything over ' + cedi(S.data.settings.approve_over) + ', and every seller\'s expense, waits for approval by someone other than the person who recorded it. Only approved expenses count in the money figures.');
   }
   function expOverview() {
@@ -295,6 +298,62 @@
       foot: 'Read only. Figures come from sales, stock, expenses and client payments; nothing here changes them.'
     });
   }
+  // ---------- Inventory, Point of Sale and Expenses homes (cream design, 23 Dec 2026) ----------
+  function newest(rows) { return (rows || []).slice().sort(function (a, b) { return String(b.at || b.day || '').localeCompare(String(a.at || a.day || '')); }); }
+  function invHome() {
+    var H = window.LZHome, ps = (S.data.products || []).filter(function (p) { return p.active; }), st = can('stock');
+    var low = ps.filter(function (p) { return p.tracked && p.total <= p.low_stock; }), mv = newest(S.data.moves).slice(0, 6);
+    return H.page({ title: 'Inventory', action: st ? { label: 'Stock in', attrs: 'data-sm-act="stock-in"' } : null,
+      lead: 'Know what is in the store, what sellers hold and when to buy more.',
+      starts: st ? [{ attrs: 'data-sm-act="stock-in"', icon: 'plus', title: 'Record stock in', help: 'Stock you bought or made comes into the store.' },
+        { attrs: 'data-sm-act="stock-out"', icon: 'person', title: 'Give to a seller', help: 'Stock goes out with a seller and stays the business\'s until sold.' },
+        { attrs: 'data-sm-act="count"', icon: 'list', title: 'Count stock', help: 'Check what is really here against the records.' }]
+        : [{ attrs: 'data-sm-tab="products"', icon: 'list', title: 'Products', help: 'Every product and how many are left.', count: ps.length },
+          { attrs: 'data-sm-tab="moves"', icon: 'renew', title: 'Movements', help: 'Stock in, given out and returned.' }, { attrs: 'data-sm-tab="counts"', icon: 'doc', title: 'Counts', help: 'Every stock count and its difference.' }],
+      sections: [{ title: 'Latest stock movements', link: mv.length ? { label: 'See all', attrs: 'data-sm-tab="moves"' } : null,
+          html: mv.length ? H.list(mv.map(function (m) { var p = prod(m.product_id); return { attrs: 'data-sm-tab="moves"', title: p ? p.name : 'Product', pill: H.pill(moveLabel(m)), sub: F().when(m.at) + (m.by ? ' · ' + m.by : '') }; }))
+            : H.empty('list', 'No stock has moved yet.', st ? 'Record your first stock in to start.' : 'Stock movements show here.') },
+        { title: 'At a glance', html: H.stats([{ label: 'Products', value: String(ps.length), attrs: 'data-sm-tab="products"' },
+          { label: 'Units in the store', value: String(ps.reduce(function (a, p) { return a + Math.max(0, p.store); }, 0)), attrs: 'data-sm-tab="products"' },
+          { label: 'Low stock', value: String(low.length), tone: low.length ? 'warn' : '', attrs: 'data-sm-tab="products"' },
+          { label: 'Stock value (cost)', value: cedi(ps.reduce(function (a, p) { return a + Math.max(0, p.total) * Number(p.cost || 0); }, 0)) }]) }],
+      foot: 'Stock with sellers still belongs to the business until it is sold.' });
+  }
+  function posHome() {
+    var H = window.LZHome, sales = newest(S.data.sales), td = today(), debts = S.data.debts || [];
+    var tot = function (rows) { return rows.reduce(function (a, x) { return a + x.qty * x.price; }, 0); }, todays = sales.filter(function (x) { return x.day === td; });
+    return H.page({ title: 'Point of Sale', action: { label: 'Record a sale', attrs: 'data-sm-act="sale"' },
+      lead: 'Record sales by cash, MoMo or pay later, and follow who still owes.',
+      starts: [{ attrs: 'data-sm-act="sale"', icon: 'plus', title: 'Record a sale', help: 'Cash, MoMo or pay later, with the customer if they owe.' },
+        { attrs: 'data-sm-tab="debts"', icon: 'wallet', title: 'Customers who owe', help: 'Pay-later sales waiting to be paid.', count: debts.length },
+        { attrs: 'data-sm-tab="sales"', icon: 'list', title: 'Sales', help: 'Every sale this month, with who sold it.', count: sales.length }],
+      sections: [{ title: 'Recent sales', link: sales.length ? { label: 'See all', attrs: 'data-sm-tab="sales"' } : null,
+          html: sales.length ? H.list(sales.slice(0, 6).map(function (x) { return { attrs: 'data-sm-tab="sales"', title: x.product_name + ' × ' + x.qty, pill: H.pill(methodLabel(x.method), x.method === 'credit' ? 'amber' : ''), sub: day(x.day) + ' · ' + cedi(x.qty * x.price) + (x.seller_name ? ' · ' + x.seller_name : '') }; }))
+            : H.empty('wallet', 'No sales yet this month.', 'Tap \'Record a sale\' to add the first one.') },
+        { title: 'At a glance · ' + monthName(S.month), html: H.stats([{ label: 'Sales today', value: cedi(tot(todays)), attrs: 'data-sm-tab="sales"' },
+          { label: 'Sales this month', value: cedi(tot(sales)), attrs: 'data-sm-tab="sales"' },
+          { label: 'Customers owe', value: cedi(debts.reduce(function (a, d) { return a + Number(d.left || 0); }, 0)), tone: debts.length ? 'warn' : '', attrs: 'data-sm-tab="debts"' },
+          { label: 'Customers', value: String((S.data.customers || []).length), attrs: 'data-sm-tab="customers"' }]) }],
+      foot: 'Sellers see only their own sales. Stock comes in through Inventory.' });
+  }
+  function expHome() {
+    var H = window.LZHome, ex = newest(S.data.expenses), pend = ex.filter(function (e) { return e.status === 'pending'; });
+    var st = { approved: ['Approved', 'green'], pending: ['Waiting', 'amber'], rejected: ['Rejected', 'red'] };
+    return H.page({ title: 'Expenses', action: { label: 'Record an expense', attrs: 'data-sm-act="expense"' },
+      lead: 'Record what the business spends and approve costs before they count.',
+      starts: [{ attrs: 'data-sm-act="expense"', icon: 'plus', title: 'Record an expense', help: 'Transport, airtime, supplies or any other cost.' },
+        { attrs: 'data-sm-tab="waiting"', icon: 'clock', title: 'Waiting for approval', help: 'Costs someone else has to approve.', count: pend.length },
+        { attrs: 'data-sm-tab="all"', icon: 'list', title: 'This month\'s expenses', help: 'Every cost recorded in ' + monthName(S.month) + '.', count: ex.length }],
+      sections: [{ title: 'Recent expenses', link: ex.length ? { label: 'See all', attrs: 'data-sm-tab="all"' } : null,
+          html: ex.length ? H.list(ex.slice(0, 6).map(function (e) { var x = st[e.status] || [e.status, '']; return { attrs: 'data-sm-tab="all"', title: e.category + ' · ' + cedi(e.amount), pill: H.pill(x[0], x[1]), sub: day(e.day) + (e.note ? ' · ' + e.note : '') + (e.by ? ' · ' + e.by : '') }; }))
+            : H.empty('doc', 'No expenses this month.', 'Tap \'Record an expense\' to add one.') },
+        { title: 'At a glance · ' + monthName(S.month), html: H.stats([
+          { label: 'Approved this month', value: cedi(ex.filter(function (e) { return e.status === 'approved'; }).reduce(function (a, e) { return a + Number(e.amount); }, 0)), attrs: 'data-sm-tab="all"' },
+          { label: 'Waiting', value: String(pend.length), tone: pend.length ? 'warn' : '', attrs: 'data-sm-tab="waiting"' },
+          { label: 'Rejected', value: String(ex.filter(function (e) { return e.status === 'rejected'; }).length), attrs: 'data-sm-tab="all"' },
+          { label: 'Expenses recorded', value: String(ex.length), attrs: 'data-sm-tab="all"' }]) }],
+      foot: 'Only approved expenses count in the money figures. Nobody approves their own.' });
+  }
   function moneyLabels() {
     return { sale: 'Sale', sale_removed: 'Sale removed', debt_payment: 'Debt payment', debt_payment_cancelled: 'Payment cancelled', hand_in: 'Hand-in', saving: 'Saving', saving_paid_out: 'Savings paid out',
       expense_approved: 'Expense', expense_pending: 'Expense waiting', expense_rejected: 'Expense rejected', fund_open: 'Cash in hand set', fund_add: 'Money added for stock', fund_general: 'Money added', settings_changed: 'Settings changed',
@@ -312,6 +371,7 @@
     if (S.error) return '<p class="msg err">' + esc(S.error) + '</p><button class="btn ghost" data-sm-retry>Try again</button>';
     if (!S.data) return '<p class="muted">Loading…</p>';
     var c = S.data.can;
+    if (homeShown()) return S.panel === 'inventory' ? invHome() : S.panel === 'pos' ? posHome() : S.panel === 'expenses' ? expHome() : moneyHome();
     if (S.panel === 'inventory') return c.stock_view || c.stock ? invRender() : F().empty('Inventory needs the "See stock" or "Manage stock" permission.');
     if (S.panel === 'pos') return c.sell ? posRender() : F().empty('Point of Sale needs the "Sell" or "Manage sales" permission.');
     if (S.panel === 'expenses') return c.exp || c.money || c.sell ? expRender() : F().empty('Expenses needs the "Record expenses" or "Approve expenses" permission.');

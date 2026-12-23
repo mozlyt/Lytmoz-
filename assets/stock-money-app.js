@@ -12,7 +12,7 @@
     expenses: { root: 'exp-root', name: 'Expenses', icon: 'receipt' },
     money: { root: 'money-root', name: 'Money', icon: 'calc' }
   };
-  var S = { data: null, error: null, month: null, tab: {}, panel: null };
+  var S = { data: null, error: null, month: null, tab: {}, panel: null, home: {} };
   var UIS = { inventory: LZ.ui.for('Inventory', 'box'), pos: LZ.ui.for('Point of Sale', 'register'), expenses: LZ.ui.for('Expenses', 'receipt'), money: LZ.ui.for('Money', 'calc') };
   function UI() { return UIS[S.panel]; }
   function rpc(fn, args) { return sb.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
@@ -36,11 +36,13 @@
   }
   function open(panel, sub) {
     S.panel = panel; if (sub && /^[a-z]+$/.test(sub)) S.tab[panel] = sub;
+    if (panel === 'money') S.home.money = !sub; // Accounting opens on its home screen; a named tab opens that tab
     var r = root(); if (r) r.innerHTML = '<p class="muted">Loading…</p>';
     load().then(paint);
   }
   function refresh() { if (LZ.frame && LZ.frame.refreshNeeds) LZ.frame.refreshNeeds(); return load().then(paint); }
-  function paint() { var r = root(); if (r) r.innerHTML = render(); }
+  function paint() { var r = root(); if (r) r.innerHTML = render(); if (S.panel === 'money' && window.LZHome) window.LZHome.head('money', !moneyHomeShown()); }
+  function moneyHomeShown() { return S.panel === 'money' && S.home.money && !S.error && !!S.data && !!S.data.can && !!S.data.can.money && !!window.LZHome; }
   function monthBar(attr) {
     return '<div class="row lzf-month" style="gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small ghost" ' + attr + '="-1" aria-label="Previous month">‹</button><strong>' + esc(monthName(S.month)) +
       '</strong><button type="button" class="btn small ghost" ' + attr + '="1" aria-label="Next month"' + (S.month >= today().slice(0, 7) ? ' disabled' : '') + '>›</button></div>';
@@ -244,7 +246,7 @@
     var t = S.tab.money, m = S.data.money, owner = can('owner');
     var acts = owner ? bar([btn('data-sm-act="fund-open"', m && m.started ? 'Reset cash in hand' : 'Set cash in hand', !(m && m.started)), btn('data-sm-act="fund-add"', 'Add money'), btn('data-sm-act="settings"', 'Settings')]) : '';
     var body = t === 'profit' ? moneyProfit() : t === 'record' ? moneyRecord() : moneyOverview();
-    return frame(tabs, 'data-sm-tab', acts + body, 'The Money overview reads Point of Sale, Inventory, Expenses and client invoices and payments, and shows where the money is. Client payments count in the profit; cash in hand only counts shop money. It is read only: it does not post accounting entries or change any sale, stock or expense.');
+    return frame(tabs, 'data-sm-tab', (window.LZHome ? window.LZHome.backTo('Accounting home', 'data-sm-home') : '') + acts + body, 'The Money overview reads Point of Sale, Inventory, Expenses and client invoices and payments, and shows where the money is. Client payments count in the profit; cash in hand only counts shop money. It is read only: it does not post accounting entries or change any sale, stock or expense.');
   }
   function moneyOverview() {
     var fr = F(), m = S.data.money, p = m.parts;
@@ -267,10 +269,39 @@
     var k = fr.kpis([{ label: 'Shop sales', value: cedi(m.revenue) }, { label: 'Cost of goods sold', value: cedi(m.cost) }, { label: 'Client payments received', value: cedi(m.client_income || 0), hint: 'confirmed this month (GHS)' }, { label: 'Approved expenses', value: cedi(m.expenses) }, { label: 'Profit after expenses', value: cedi(m.profit), tone: m.profit < 0 ? 'bad' : 'good' }]);
     return monthBar('data-sm-month') + k + otherCur(m) + fr.section('How the profit is shared', split(m), { open: true, count: (m.split || []).length });
   }
-  function moneyRecord() {
-    var fr = F(), labels = { sale: 'Sale', sale_removed: 'Sale removed', debt_payment: 'Debt payment', debt_payment_cancelled: 'Payment cancelled', hand_in: 'Hand-in', saving: 'Saving', saving_paid_out: 'Savings paid out',
+  // ---------- Accounting home (cream design, 23 Dec 2026) ----------
+  function moneyHome() {
+    var H = window.LZHome, m = S.data.money || {}, owner = can('owner'), labels = moneyLabels();
+    var recent = (S.data.events || []).slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }).slice(0, 6);
+    return H.page({
+      title: 'Accounting', action: owner ? (m.started ? { label: 'Add money', attrs: 'data-sm-act="fund-add"' } : { label: 'Set cash in hand', attrs: 'data-sm-act="fund-open"' }) : null,
+      lead: 'See where the money is, what the business made and every money record.',
+      starts: [
+        { attrs: 'data-sm-tab="overview"', icon: 'wallet', title: 'Where the money is', help: 'Cash in hand, money for stock and what is still to collect.' },
+        { attrs: 'data-sm-tab="profit"', icon: 'chart', title: 'Profit this month', help: 'Sales, client payments, costs and expenses for ' + monthName(S.month) + '.' },
+        { attrs: 'data-sm-tab="record"', icon: 'list', title: 'Money record', help: 'Every sale, expense, hand-in and payment, with who did it.' }],
+      sections: [
+        { title: 'Recent money records', link: recent.length ? { label: 'See all', attrs: 'data-sm-tab="record"' } : null,
+          html: recent.length ? H.list(recent.map(function (e) {
+            var d = e.details || {};
+            return { attrs: 'data-sm-tab="record"', title: labels[e.kind] || e.kind, pill: H.pill(e.app || 'HQ', /rejected|removed|cancelled/.test(e.kind) ? 'red' : /pending/.test(e.kind) ? 'amber' : ''),
+              sub: F().when(e.at) + (d.amount != null && d.amount !== '' ? ' · ' + cedi(d.amount) : '') + (e.actor ? ' · ' + e.actor : '') };
+          })) : H.empty('list', 'Nothing recorded yet.', 'Sales, expenses and money added will show here as they happen.') },
+        { title: 'At a glance · ' + monthName(S.month), html: H.stats([
+          { label: 'Cash in hand', value: m.started ? cedi(m.cash_in_hand) : 'Not set yet', tone: m.started && m.cash_in_hand < 0 ? 'bad' : '', attrs: 'data-sm-tab="overview"' },
+          { label: 'Profit after expenses', value: cedi(m.profit), tone: m.profit < 0 ? 'bad' : m.profit > 0 ? 'good' : '', attrs: 'data-sm-tab="profit"' },
+          { label: 'Clients still owe', value: cedi(m.client_owed || 0), tone: m.client_owed > 0 ? 'warn' : '', attrs: 'data-sm-tab="overview"' },
+          { label: 'Still to collect', value: cedi(m.to_collect), attrs: 'data-sm-tab="overview"' }]) }],
+      foot: 'Read only. Figures come from sales, stock, expenses and client payments; nothing here changes them.'
+    });
+  }
+  function moneyLabels() {
+    return { sale: 'Sale', sale_removed: 'Sale removed', debt_payment: 'Debt payment', debt_payment_cancelled: 'Payment cancelled', hand_in: 'Hand-in', saving: 'Saving', saving_paid_out: 'Savings paid out',
       expense_approved: 'Expense', expense_pending: 'Expense waiting', expense_rejected: 'Expense rejected', fund_open: 'Cash in hand set', fund_add: 'Money added for stock', fund_general: 'Money added', settings_changed: 'Settings changed',
       stock_in: 'Stock in', stock_out: 'Stock given', stock_return: 'Stock returned', stock_count: 'Stock count', product_added: 'Product added', product_changed: 'Product changed' };
+  }
+  function moneyRecord() {
+    var fr = F(), labels = moneyLabels();
     return fr.table('money-events', [{ k: 'kind', label: 'What', html: function (e) { return '<b>' + esc(labels[e.kind] || e.kind) + '</b><span class="lzf-sub">' + esc(e.app + ' · ' + (e.actor || '')) + '</span>'; }, text: function (e) { return (labels[e.kind] || e.kind) + ' ' + e.app + ' ' + (e.actor || ''); } },
       { k: 'at', label: 'When', main: true, text: function (e) { return F().when(e.at); } }, { k: 'details', label: 'Details', text: function (e) { var d = e.details || {}; return ['amount', 'qty', 'method', 'reason', 'note', 'category'].filter(function (k) { return d[k] != null && d[k] !== ''; }).map(function (k) { return k + ': ' + d[k]; }).join(' · '); } }],
       S.data.events || [], { search: 'Search the record', empty: 'Nothing recorded yet.', share: 'money-record' });
@@ -284,6 +315,7 @@
     if (S.panel === 'inventory') return c.stock_view || c.stock ? invRender() : F().empty('Inventory needs the "See stock" or "Manage stock" permission.');
     if (S.panel === 'pos') return c.sell ? posRender() : F().empty('Point of Sale needs the "Sell" or "Manage sales" permission.');
     if (S.panel === 'expenses') return c.exp || c.money || c.sell ? expRender() : F().empty('Expenses needs the "Record expenses" or "Approve expenses" permission.');
+    if (c.money && moneyHomeShown()) return moneyHome();
     return c.money ? moneyRender() : F().empty('The Money overview is for the owner and people with the "See finances" permission.');
   }
   function num(v) { return v === '' || v == null ? null : Number(v); }
@@ -380,12 +412,13 @@
   }
 
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-sm-tab],[data-sm-act],[data-sm-month],[data-sm-retry]'); if (!b) return;
+    var b = e.target.closest && e.target.closest('[data-sm-tab],[data-sm-act],[data-sm-month],[data-sm-retry],[data-sm-home]'); if (!b) return;
     var panel = b.closest('[data-panel]'); if (!panel || !APPS[panel.dataset.panel]) return;
     S.panel = panel.dataset.panel;
-    if (b.dataset.smTab) { S.tab[S.panel] = b.dataset.smTab; paint(); return; }
+    if (b.dataset.smTab) { S.tab[S.panel] = b.dataset.smTab; S.home[S.panel] = false; paint(); window.scrollTo(0, 0); return; }
+    if (b.dataset.smHome !== undefined) { S.home[S.panel] = true; paint(); window.scrollTo(0, 0); return; }
     if (b.dataset.smMonth) { S.month = shiftMonth(S.month, Number(b.dataset.smMonth)); refresh(); return; }
-    if (b.dataset.smRetry !== undefined) { open(S.panel); return; }
+    if (b.dataset.smRetry !== undefined) { open(S.panel, S.panel === 'money' && !S.home.money ? S.tab.money : null); return; }
     var f = ACT[b.dataset.smAct]; if (f) { e.preventDefault(); f(b); }
   });
   // Lets another app (Barcode) open a Stock or POS dialog for one product, after this panel has loaded its data.

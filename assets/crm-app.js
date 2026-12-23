@@ -9,7 +9,7 @@
     ['qualified','Qualified'],['proposal_requested','Proposal requested'],
     ['proposal_sent','Proposal sent'],['won','Won'],['lost','Lost'],['nurture','Nurture']
   ];
-  var M = { rows: [], q: '', stage: 'all', due: 'all', open: null, notes: [], busy: false, err: null, user: null, loaded: false, target: 'leads', team: [] };
+  var M = { rows: [], q: '', stage: 'all', due: 'all', open: null, notes: [], busy: false, err: null, user: null, loaded: false, target: 'leads', team: [], view: 'home' };
   function rpc(name, args) { return sb.rpc(name, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
   function msg(t, kind) { var e = document.getElementById('crm-msg'); if (e) { LZ.setMsg(e, t, kind); e.hidden = !t; } }
   function friendly(e) {
@@ -82,19 +82,61 @@
       (l.next_action?'<p class="crm-next"><strong>Next:</strong> '+esc(l.next_action)+'</p>':'') +
       '<button class="btn small ghost" type="button" data-crm-open="'+l.lead_id+'">'+(open?'Hide details':'Manage lead')+'</button>'+panel+'</article>';
   }
+  // ---------- home (cream design, 23 Dec 2026): only on the CRM app itself, not inside a staff workspace ----------
+  function isHome() { return M.view === 'home' && M.target === 'leads' && !!window.LZHome; }
+  function tone(st) { return st === 'won' ? 'green' : st === 'lost' ? 'red' : st === 'new_prospect' ? 'amber' : /^(qualified|proposal_requested|proposal_sent)$/.test(st) ? 'blue' : ''; }
+  function home() {
+    var H = window.LZHome, c = counts(), now = new Date();
+    var dueToday = M.rows.filter(function (l) { return l.next_action_at && new Date(l.next_action_at).toDateString() === now.toDateString(); }).length;
+    var overdue = M.rows.filter(function (l) { return l.next_action_at && new Date(l.next_action_at) < now; }).length;
+    var recent = M.rows.slice().sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); }).slice(0, 6);
+    return H.page({
+      title: 'CRM', action: { label: 'Open pipeline', attrs: 'data-crm-view="all"' },
+      lead: 'Follow up every enquiry from lytmoz.com until it becomes a client.',
+      starts: [
+        { attrs: 'data-crm-view="due:today"', icon: 'clock', title: 'Follow up today', help: 'Leads whose next call or message is due today.', count: dueToday },
+        { attrs: 'data-crm-view="stage:new_prospect"', icon: 'inbox', title: 'New enquiries', help: 'People who just asked for a consultation.', count: c.new_prospect || 0 },
+        { attrs: 'data-crm-view="stage:proposal_requested"', icon: 'doc', title: 'Proposals to send', help: 'Clients waiting for the proposal they asked for.', count: c.proposal_requested || 0 }],
+      msgId: 'crm-msg',
+      sections: [
+        { title: 'Recent leads', link: M.rows.length ? { label: 'See all', attrs: 'data-crm-view="all"' } : null,
+          html: recent.length ? H.list(recent.map(function (l) {
+            return { attrs: 'data-crm-view="lead:' + l.lead_id + '"', title: l.name || 'Unnamed prospect', pill: H.pill(stageName(l.stage), tone(l.stage)),
+              sub: 'Added ' + day(l.created_at) + ' · ' + (l.assigned_name || 'Unassigned') + ' · ' + dueLabel(l.next_action_at) };
+          })) : H.empty('inbox', 'No leads yet.', 'Consultation requests from lytmoz.com will appear here.') },
+        { title: 'At a glance', html: H.stats([
+          { label: 'All leads', value: String(c.all), attrs: 'data-crm-view="all"' },
+          { label: 'Overdue follow-ups', value: String(overdue), tone: overdue ? 'warn' : '', attrs: 'data-crm-view="due:overdue"' },
+          { label: 'Qualified', value: String(c.qualified || 0), attrs: 'data-crm-view="stage:qualified"' },
+          { label: 'Won', value: String(c.won || 0), tone: c.won ? 'good' : '', attrs: 'data-crm-view="stage:won"' }]) }],
+      foot: 'New leads come from the consultation form on lytmoz.com. Every change is kept in the lead\'s history.'
+    });
+  }
   function render() {
     var b = root(); if (!b) return;
+    if (M.target === 'leads' && window.LZHome) window.LZHome.head('leads', !isHome() || !!M.err);
+    if (!M.err && isHome()) { b.innerHTML = home(); return; }
     if (M.err) { b.innerHTML = '<p id="crm-msg" class="msg err">'+esc(M.err)+'</p><button class="btn ghost" type="button" data-crm-retry>Try again</button>'; return; }
     var c = counts(), list = visible();
     var tabs = [['all','All leads'],['new_prospect','New'],['contacted','Contacted'],['engaged','Engaged'],['qualified','Qualified'],['proposal_requested','Proposal requested'],['proposal_sent','Proposal sent'],['won','Won'],['lost','Lost'],['nurture','Nurture']];
     b.innerHTML = '<style>.crm-wrap{display:grid;gap:12px}.crm-toolbar{display:flex;gap:8px;flex-wrap:wrap}.crm-toolbar input{flex:1;min-width:180px}.crm-list{display:grid;gap:10px}.crm-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:9px}.crm-card-top,.crm-person,.crm-meta,.crm-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.crm-card-top{justify-content:space-between}.crm-person{flex:1;min-width:180px}.crm-person small{display:block;color:var(--muted)}.crm-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:1px solid var(--line2);color:var(--copper2);font-weight:700}.crm-message{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft)}.crm-meta{font-size:12px;color:var(--muted)}.crm-meta a{color:var(--copper2)}.crm-next{margin:0;font-size:13px}.crm-detail{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:12px}.crm-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.crm-fields label,.crm-note label{display:grid;gap:5px;font-size:13px;font-weight:600}.crm-fields input,.crm-fields select,.crm-fields textarea,.crm-note textarea{width:100%;min-width:0}.crm-fields .wide{grid-column:1/-1}.crm-fields small{font-weight:400;color:var(--muted)}.crm-note{display:grid;gap:8px}.crm-history{display:grid;gap:8px}.crm-event{border-left:2px solid var(--line2);padding-left:10px}.crm-event p{margin:3px 0}.crm-event small{color:var(--muted)}.crm-empty{padding:18px;text-align:center;color:var(--muted)}@media(max-width:560px){.crm-fields{grid-template-columns:1fr}.crm-card{padding:12px}}</style>' +
-      '<div class="crm-wrap"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px"><div class="card"><small class="muted">Total leads</small><h3>'+c.all+'</h3></div><div class="card"><small class="muted">Qualified</small><h3>'+c.qualified+'</h3></div><div class="card"><small class="muted">Proposals</small><h3>'+(c.proposal_requested+c.proposal_sent)+'</h3></div><div class="card"><small class="muted">Won</small><h3>'+c.won+'</h3></div><div class="card"><small class="muted">Lost</small><h3>'+c.lost+'</h3></div></div>' +
+      '<div class="crm-wrap">' + (M.target === 'leads' && window.LZHome ? window.LZHome.backTo('CRM home', 'data-crm-home') : '') + '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px"><div class="card"><small class="muted">Total leads</small><h3>'+c.all+'</h3></div><div class="card"><small class="muted">Qualified</small><h3>'+c.qualified+'</h3></div><div class="card"><small class="muted">Proposals</small><h3>'+(c.proposal_requested+c.proposal_sent)+'</h3></div><div class="card"><small class="muted">Won</small><h3>'+c.won+'</h3></div><div class="card"><small class="muted">Lost</small><h3>'+c.lost+'</h3></div></div>' +
       '<div class="crm-toolbar"><input type="search" id="crm-search" value="'+esc(M.q)+'" placeholder="Search name, WhatsApp, website or enquiry"><select id="crm-due"><option value="all">All follow-ups</option><option value="overdue"'+(M.due==='overdue'?' selected':'')+'>Overdue</option><option value="today"'+(M.due==='today'?' selected':'')+'>Due today</option><option value="unscheduled"'+(M.due==='unscheduled'?' selected':'')+'>Unscheduled</option></select><button type="button" class="btn small ghost" data-crm-refresh>Refresh</button></div>' +
       '<div class="own-tabs" role="tablist" aria-label="Lead stages">'+tabs.map(function(t){return '<button class="own-tab" type="button" data-crm-stage="'+t[0]+'" aria-current="'+(M.stage===t[0]?'page':'false')+'">'+t[1]+' ('+(c[t[0]]||0)+')</button>';}).join('')+'</div>' +
       '<p id="crm-msg" class="msg" role="status" hidden></p><div class="crm-list">'+(list.length?list.map(card).join(''):'<div class="crm-empty">No leads match this view. Try another stage or search.</div>')+'</div></div>';
   }
   function refresh() { return load().then(function(){ M.open=null; M.notes=[]; render(); }); }
-  function open(target) { if(target) M.target=target; var b=root(); if(!b)return; if(!M.loaded)b.innerHTML='<p class="muted">Loading CRM…</p>'; return load().then(render); }
+  function open(target) { if(target) M.target=target; if(M.target==='leads'){M.view='home';M.open=null;M.notes=[];} var b=root(); if(!b)return; if(!M.loaded)b.innerHTML='<p class="muted">Loading CRM…</p>'; return load().then(render); }
+  // a start card, a recent lead or a figure on the home screen opens the pipeline already filtered to it
+  function view(v) {
+    M.view = 'list'; M.stage = 'all'; M.due = 'all'; M.q = ''; M.open = null; M.notes = [];
+    var p = String(v).split(':');
+    if (p[0] === 'stage') M.stage = p[1];
+    if (p[0] === 'due') M.due = p[1];
+    if (p[0] === 'lead') M.open = +p[1];
+    render(); window.scrollTo(0, 0);
+    if (M.open) { notes(M.open); var c = document.querySelector('[data-crm-card="' + M.open + '"]'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' }); }
+  }
   function notes(id) { return rpc('crm_lead_notes',{lead_id_:id}).then(function(n){M.notes=n||[];render();},function(e){msg(friendly(e),'err');}); }
   function update(id, form) {
     if(M.busy)return; M.busy=true;
@@ -108,8 +150,10 @@
     }).then(function(){M.busy=false;return refresh().then(function(){msg('Lead updated.','ok');});},function(e){M.busy=false;msg(friendly(e),'err');});
   }
   document.addEventListener('click',function(e){
-    var t=e.target.closest&&e.target.closest('[data-crm-open],[data-crm-close],[data-crm-stage],[data-crm-refresh],[data-crm-retry]');
+    var t=e.target.closest&&e.target.closest('[data-crm-open],[data-crm-close],[data-crm-stage],[data-crm-refresh],[data-crm-retry],[data-crm-view],[data-crm-home]');
     if(!t)return;
+    if(t.hasAttribute('data-crm-view'))return view(t.dataset.crmView);
+    if(t.hasAttribute('data-crm-home')){M.view='home';M.open=null;M.notes=[];render();window.scrollTo(0,0);return;}
     if(t.hasAttribute('data-crm-open')){var id=+t.dataset.crmOpen;M.open=M.open===id?null:id;M.notes=[];render();if(M.open)notes(id);}
     if(t.hasAttribute('data-crm-close')){M.open=null;M.notes=[];render();}
     if(t.hasAttribute('data-crm-stage')){M.stage=t.dataset.crmStage;M.open=null;render();}

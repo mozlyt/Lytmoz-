@@ -39,7 +39,7 @@ test('CRM SQL requires owner or explicit consultations permission', () => {
 });
 
 test('HQ mounts the CRM app in the existing Leads workspace', () => {
-  assert.ok(hq.includes('assets/crm-app.js?v=2'));
+  assert.ok(hq.includes('assets/crm-app.js?v=3'));
   assert.ok(hq.includes("if (window.LZCRM) LZCRM.open('leads');"));
   assert.ok(hq.includes('CRM · Leads &amp; pipeline'));
   assert.ok(hq.includes("LZCRM.open('crm-staff-root')"));

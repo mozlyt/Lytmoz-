@@ -5,7 +5,7 @@
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc;
   var $ = function (id) { return document.getElementById(id); };
-  var E = { el: null, data: null, selected: null, contractEdit: null, err: null, note: null, busy: false, wired: false };
+  var E = { el: null, data: null, selected: null, contractEdit: null, err: null, note: null, busy: false, wired: false, view: 'home' };
   var TYPES = { permanent: 'Permanent', fixed_term: 'Fixed term', part_time: 'Part time', temporary: 'Temporary', contractor: 'Contractor', intern: 'Intern' };
   var CTYPES = { permanent: 'Permanent', fixed_term: 'Fixed term', part_time: 'Part time', temporary: 'Temporary', consultancy: 'Consultancy', internship: 'Internship' };
   var STATUS = { draft: 'Draft', active: 'Active', expired: 'Expired', terminated: 'Terminated', superseded: 'Superseded' };
@@ -117,12 +117,46 @@
       (p.employee_number ? '<span class="pill">' + esc(p.employee_number) + '</span>' : '') + '</div></div>' +
       recordForm(p) + contractList(p) + history(p);
   }
+  // ---------- home (cream design, 23 Dec 2026) ----------
+  function isHome() { return E.view === 'home' && !!E.el && E.el.id === 'emp-root' && !!window.LZHome; }
+  function renewals() {
+    var today = new Date().toISOString().slice(0, 10), soon = new Date(); soon.setDate(soon.getDate() + 60);
+    var until = soon.toISOString().slice(0, 10);
+    return (E.data.contracts || []).filter(function (c) { return c.status === 'active' && c.ends_on && c.ends_on >= today && c.ends_on <= until; })
+      .sort(function (a, b) { return String(a.ends_on).localeCompare(String(b.ends_on)); });
+  }
+  function home() {
+    var H = window.LZHome, people = E.data.people || [], all = E.data.contracts || [], ren = renewals(), can = E.data.can_manage;
+    var recent = people.slice().sort(function (a, b) { return String(b.updated_at || '').localeCompare(String(a.updated_at || '')); }).slice(0, 6);
+    return H.page({
+      title: 'Employees', action: can && H.canGo('co:people') ? { label: 'Add staff', attrs: 'data-go="co:people"' } : null,
+      lead: 'Staff records, employment contracts and renewals in one place.',
+      starts: [
+        { attrs: 'data-emp-view="all"', icon: 'person', title: 'Staff directory', help: 'Open a staff record to see their details and contracts.', count: people.length },
+        { attrs: 'data-emp-view="renewals"', icon: 'renew', title: 'Contracts ending soon', help: 'Active contracts that end within the next 60 days.', count: ren.length },
+        { attrs: 'data-go="timeoff"', icon: 'sun', title: 'Time off', help: 'Leave requests, approvals and who is away.' }],
+      sections: [
+        { title: 'Staff records', link: people.length ? { label: 'See all', attrs: 'data-emp-view="all"' } : null,
+          html: recent.length ? H.list(recent.map(function (p) {
+            return { attrs: 'data-emp-view="person:' + esc(p.id) + '"', title: p.name || p.email || 'Staff member', pill: H.pill(p.staff_status === 'active' ? 'Active' : String(p.staff_status || 'Former').replace(/^./, function (c) { return c.toUpperCase(); }), p.staff_status === 'active' ? 'green' : ''),
+              sub: (p.job_title || 'Role not recorded') + ' · ' + (TYPES[p.employment_type] || 'Type not set') + (p.hire_date ? ' · Hired ' + day(p.hire_date) : '') };
+          })) : H.empty('person', 'No staff records yet.', can ? 'Add people in Organization, People & Staff; their HR record then shows here.' : 'Your own HR record will show here once it is set up.') },
+        { title: 'At a glance', html: H.stats([
+          { label: 'Employee records', value: String(people.length), attrs: 'data-emp-view="all"' },
+          { label: 'Active staff', value: String(people.filter(function (p) { return p.staff_status === 'active'; }).length) },
+          { label: 'Active contracts', value: String(all.filter(function (c) { return c.status === 'active'; }).length) },
+          { label: 'Renewals within 60 days', value: String(ren.length), tone: ren.length ? 'warn' : '', attrs: 'data-emp-view="renewals"' }]) }],
+      foot: 'Logins, positions and departments stay in Organization. Pay shows only to people allowed to see it.'
+    });
+  }
   function paint() {
     if (!E.el) return;
+    if (E.el.id === 'emp-root' && window.LZHome) window.LZHome.head('employees', !(isHome() && E.data && !E.err));
     if (E.err) { E.el.innerHTML = '<p class="msg err">' + esc(E.err) + '</p><button type="button" class="btn ghost" data-emp-retry>Try again</button>'; return; }
     if (!E.data) { E.el.innerHTML = '<p class="muted">Loading employee records…</p>'; return; }
+    if (isHome()) { E.el.innerHTML = home(); return; }
     var p = selected();
-    E.el.innerHTML = stats() + directory() + detail(p) +
+    E.el.innerHTML = (E.el.id === 'emp-root' && window.LZHome ? window.LZHome.backTo('Employees home', 'data-emp-home') : '') + stats() + directory() + detail(p) +
       (E.note && E.note !== 'new-contract' ? '<p class="msg ok" role="status">' + esc(E.note) + '</p>' : '');
   }
   function load() {
@@ -141,7 +175,18 @@
   function wire(el) {
     if (el.__empWired) return; el.__empWired = true;
     el.addEventListener('click', function (e) {
-      var x = e.target.closest('[data-emp-person]');
+      var x = e.target.closest('[data-emp-view]');
+      if (x) { // a start card, staff record or figure on the home screen opens the directory at that record
+        var v = x.dataset.empView, ren = v === 'renewals' ? renewals() : [];
+        E.view = 'list'; E.contractEdit = null; E.note = null;
+        if (v.indexOf('person:') === 0) E.selected = v.slice(7);
+        else if (ren.length) E.selected = ren[0].profile_id;
+        paint(); window.scrollTo(0, 0);
+        var sel = E.el.querySelector('tr.is-selected'); if (sel && sel.scrollIntoView && v !== 'all') sel.scrollIntoView({ block: 'center' });
+        return;
+      }
+      if (e.target.closest('[data-emp-home]')) { E.view = 'home'; E.contractEdit = null; E.note = null; paint(); window.scrollTo(0, 0); return; }
+      x = e.target.closest('[data-emp-person]');
       if (x) { E.selected = x.dataset.empPerson; E.contractEdit = null; E.note = null; return paint(); }
       if ((x = e.target.closest('[data-emp-close]'))) { E.selected = null; E.contractEdit = null; E.note = null; return paint(); }
       if ((x = e.target.closest('[data-emp-new-contract]'))) { E.contractEdit = null; E.note = 'new-contract'; return paint(); }
@@ -195,6 +240,6 @@
     if (!el) return;
     E.el = el; wire(el); load();
   }
-  function open() { var el = $('emp-root'); if (el) mount(el); }
+  function open() { var el = $('emp-root'); if (el) { E.view = 'home'; mount(el); } }
   window.LZEmployees = { mount: mount, open: open, refresh: load };
 })();

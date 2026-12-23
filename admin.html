@@ -250,7 +250,8 @@
 </section>
 
 <section data-panel="payments" class="stack" hidden>
-<section class="card stack"><div class="row between"><h2 style="font-size:18px">Payments to check</h2><span class="muted" style="font-size:13px">Confirm once the money is in your MoMo, bank or Paystack</span></div><div id="payments"></div></section>
+<div id="pay-home"></div>
+<section class="card stack" id="pay-list"><div class="row between"><h2 style="font-size:18px">Payments to check</h2><span class="muted" style="font-size:13px">Confirm once the money is in your MoMo, bank or Paystack</span></div><div id="payments"></div></section>
 <form id="payset-form" class="card stack">
 <h2 style="font-size:18px">Your payment details</h2>
 <p class="muted" style="margin:0;font-size:14px">Clients see these in Billing when they pay an invoice.</p>
@@ -428,14 +429,14 @@
 <script src="assets/api.js?v=6"></script>
 <script src="assets/lz-ui.js?v=2"></script>
 <script src="assets/lz-appframe.js?v=17"></script>
-<script src="assets/lz-home.js?v=1"></script>
+<script src="assets/lz-home.js?v=2"></script>
 <script src="assets/chat.js?v=4"></script>
 <script src="assets/studio.js?v=10"></script>
 <script src="assets/assistant.js?v=4"></script>
 <script src="assets/owner.js?v=6"></script>
 <script src="assets/owner-gov.js?v=2"></script>
 <script src="assets/owner-ctl.js?v=2"></script>
-<script src="assets/timeoff.js?v=3"></script>
+<script src="assets/timeoff.js?v=4"></script>
 <script src="assets/employees-contracts-app.js?v=2"></script>
 <script src="assets/attendance-shifts-app.js?v=1"></script>
 <script src="assets/learning-skills-app.js?v=1"></script>
@@ -444,7 +445,7 @@
 <script src="assets/fixed-assets-app.js?v=1"></script>
 <script src="assets/service-contracts-app.js?v=2"></script>
 <script src="assets/email-marketing-app.js?v=1"></script>
-<script src="assets/social-media-app.js?v=2"></script>
+<script src="assets/social-media-app.js?v=3"></script>
 <script src="assets/marketing-automation-app.js?v=1"></script>
 <script src="assets/events-app.js?v=2"></script>
 <script src="assets/surveys-feedback-app.js?v=2"></script>
@@ -487,7 +488,7 @@
 <script src="assets/connected-work.js?v=1"></script>
 <script src="assets/ecommerce-app.js?v=4"></script>
 <script src="assets/todo-app.js?v=2"></script>
-<script src="assets/approvals-app.js?v=3"></script>
+<script src="assets/approvals-app.js?v=4"></script>
 <script src="assets/websites-app.js?v=5"></script>
 <script src="assets/site-domain.js?v=1"></script>
 <script src="assets/hq-studio-app.js?v=1"></script>
@@ -816,13 +817,57 @@
   });
 
   // Payments: confirm what clients report, and set payment details
+  // Invoicing home (cream design, 23 Dec 2026): start cards and recent payments over the same payments list and details form
+  var payRows = null, payDue = [], payView = 'home';
+  function payPaint() {
+    var box = $('pay-home'), H = window.LZHome; if (!box || !H) return;
+    var home = payView === 'home' && payRows !== null;
+    H.head('payments', !home);
+    box.parentNode.querySelectorAll(':scope > section, :scope > form').forEach(function (x) { x.hidden = home; });
+    if (!home) { box.innerHTML = H.backTo('Invoicing home', 'data-pay-home'); return; }
+    var label = function (id) { var p = people[id]; return p ? (p.name || p.email) : 'Client'; };
+    var M = { momo: 'Mobile Money', bank: 'Bank transfer', online: 'Online', cash: 'Cash' };
+    var pend = payRows.filter(function (x) { return x.status === 'pending'; }), mon = new Date().toISOString().slice(0, 7);
+    var gotGhs = payRows.filter(function (x) { return x.status === 'confirmed' && x.currency === 'GHS' && String(x.created_at || '').slice(0, 7) === mon; }).reduce(function (a, x) { return a + x.amount_cents; }, 0);
+    var owe = {}; payDue.forEach(function (i) { owe[i.currency] = (owe[i.currency] || 0) + i.amount_cents - (i.paid_cents || 0); });
+    var oweText = Object.keys(owe).filter(function (k) { return owe[k] > 0; }).map(function (k) { return money(owe[k], k); }).join(' + ') || money(0, 'GHS');
+    var tones = { pending: 'amber', confirmed: 'green', rejected: '' }, words = { pending: 'To check', confirmed: 'Confirmed', rejected: 'Not received' };
+    box.innerHTML = H.page({
+      title: 'Invoicing', action: H.canGo('projects') ? { label: 'Send an invoice', attrs: 'data-go="projects"' } : null,
+      lead: 'Bill clients, confirm what they pay and see who still owes.',
+      starts: [
+        { attrs: 'data-pay-view="pay-list"', icon: 'inbox', title: 'Payments to check', help: 'Confirm once the money is in your MoMo, bank or Paystack.', count: pend.length },
+        { attrs: 'data-go="projects"', icon: 'doc', title: 'Send an invoice', help: 'Open the client\'s project and add the invoice there.' },
+        { attrs: 'data-go="billx:bal"', icon: 'wallet', title: 'Who still owes', help: 'Clients with invoices that are not fully paid.' }],
+      sections: [
+        { title: 'Recent payments', link: payRows.length ? { label: 'See all', attrs: 'data-pay-view="pay-list"' } : null,
+          html: payRows.length ? H.list(payRows.slice(0, 6).map(function (x) {
+            var inv = x.invoices || {};
+            return { attrs: 'data-pay-view="pay-list"', title: money(x.amount_cents, x.currency) + ' · ' + label(x.client_id), pill: H.pill(words[x.status] || x.status, tones[x.status] || ''),
+              sub: (M[x.method] || x.method) + ' · LZ-' + String(inv.id || 0).padStart(4, '0') + (inv.description ? ' ' + inv.description : '') + ' · ' + H.when(x.created_at) };
+          })) : H.empty('wallet', 'No payments yet.', 'Online payments confirm themselves. Transfers show here for you to confirm.') },
+        { title: 'At a glance', html: H.stats([
+          { label: 'Payments to check', value: String(pend.length), tone: pend.length ? 'warn' : '', attrs: 'data-pay-view="pay-list"' },
+          { label: 'Confirmed this month', value: money(gotGhs, 'GHS'), tone: gotGhs ? 'good' : '' },
+          { label: 'Clients still owe', value: oweText, tone: Object.keys(owe).some(function (k) { return owe[k] > 0; }) ? 'warn' : '', attrs: 'data-go="billx:bal"' },
+          { label: 'Invoices due', value: String(payDue.length), attrs: 'data-go="billx:bal"' }]) }],
+      foot: 'Clients see your payment details in Billing. Change them under Your payment details.'
+    }) + '<p style="margin:10px 2px 0"><button type="button" class="btn ghost small" data-pay-view="payset-form">Your payment details</button></p>';
+  }
+  document.addEventListener('click', function (e) {
+    var x = e.target.closest && e.target.closest('[data-pay-view],[data-pay-home]'); if (!x) return;
+    payView = x.hasAttribute('data-pay-home') ? 'home' : 'list'; payPaint(); window.scrollTo(0, 0);
+    var t = x.dataset.payView && $(x.dataset.payView); if (t && t.scrollIntoView && x.dataset.payView !== 'pay-list') t.scrollIntoView({ block: 'start' });
+  });
   function loadPayments() {
     var label = function (id) { var p = people[id]; return p ? (p.name || p.email) : '—'; };
     var M = { momo: 'Mobile Money', bank: 'Bank transfer', online: 'Online', cash: 'Cash' };
     Promise.all([
       sb.from('payments').select('*, invoices(id, description, amount_cents, paid_cents, currency)').order('id', { ascending: false }).limit(200).then(check),
-      sb.from('payment_settings').select('*').eq('id', 1).maybeSingle().then(check)
+      sb.from('payment_settings').select('*').eq('id', 1).maybeSingle().then(check),
+      sb.from('invoices').select('id, amount_cents, paid_cents, currency').eq('status', 'due').then(check).catch(function () { return []; })
     ]).then(function (r) {
+      payRows = r[0] || []; payDue = r[2] || []; payPaint();
       $('payments').innerHTML = r[0].length ? r[0].map(function (x) {
         var inv = x.invoices || {}, st = { pending: ['To check', ''], confirmed: ['Confirmed', 'green'], rejected: ['Not received', 'grey'] }[x.status];
         return '<div class="item">' + '<svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><div class="main"><strong>' + money(x.amount_cents, x.currency) + ' · ' + esc(label(x.client_id)) + '</strong><span>' + M[x.method] + (x.reference ? ' · Ref ' + esc(x.reference) : ' · no reference') + ' · LZ-' + String(inv.id || 0).padStart(4, '0') + ' ' + esc(inv.description || '') + (inv.id ? ' (' + money(inv.paid_cents || 0, inv.currency) + ' of ' + money(inv.amount_cents, inv.currency) + ' paid)' : '') + ' · ' + when(x.created_at) + '</span></div>' +
@@ -3175,6 +3220,7 @@
     if (tab === 'reports') renderReports(sub);
     if (tab === 'quality') renderQuality(sub);
     if (tab === 'billx') renderBilling(sub);
+    if (tab === 'payments') { payView = 'home'; payPaint(); }
     if (tab === 'help') renderHelp();
     if (tab === 'home') renderHome(sub);
     if (tab === 'owner' && window.LZOwner) LZOwner.open(sub);

@@ -61,7 +61,24 @@
       '.lzh-home-back{align-self:flex-start}' +
       '@media (min-width:760px){.lzh-top{padding:14px 26px}.lzh-mark{font-size:24px}.lzh-title{font-size:15px}.lzh-body{padding:22px 26px 8px}' +
       '.lzh-starts{grid-template-columns:repeat(3,1fr);gap:14px}.lzh-start{flex-direction:column;align-items:flex-start;gap:10px;padding:16px;position:relative}.lzh-start .lzh-count{position:absolute;top:14px;right:14px}' +
-      '.lzh-list{grid-template-columns:repeat(2,1fr)}.lzh-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}';
+      '.lzh-list{grid-template-columns:repeat(2,1fr)}.lzh-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}' +
+      // The app's inner screens (lists, forms, tables) in the same light cream look, by swapping HQ's colour variables
+      // inside the app's panel only; HQ's dark top bar and menu stay as they are (owner's ask, 23 Dec 2026).
+      '.lz-light{--bg:#F4EFE7;--panel:#FFFFFF;--line:#E3D9CC;--line2:#D8CCBC;--text:#1B1714;--muted:#6E655C;--soft:#3B332C;--copper:#A8673A;--copper2:#8E5530;--field:#FFFFFF;--field-h:#FBF8F3;--warn:#8A5411}' +
+      '.lz-light.lz-light-inner{background:#F4EFE7;color:#1B1714;border-radius:20px;padding:16px 14px 22px;margin-left:-4px;margin-right:-4px}' +
+      '.lz-light input,.lz-light select,.lz-light textarea{color-scheme:light}' +
+      '.lz-light .btn{background:#E2A97F;color:#2A170A}.lz-light .btn:hover{background:#D99A6C;color:#2A170A}' +
+      '.lz-light .btn.ghost{background:#fff;color:#1B1714;border:1px solid #D8CCBC}.lz-light .btn.ghost:hover{border-color:#C98A5E}' +
+      '.lz-light .pill{background:#F6E3D3;color:#7A4620}.lz-light .pill.green{background:#DFF1E6;color:#1F6B42}.lz-light .pill.blue{background:#E1EAF7;color:#2D5186}' +
+      '.lz-light .pill.grey{background:#ECE4D9;color:#5E5146}.lz-light .pill.amber{background:#FBEBD3;color:#8A5411}.lz-light .pill.red{background:#F8DFDC;color:#8F2F25}' +
+      '.lz-light .msg.err{color:#A3352A}.lz-light .msg.ok{color:#1F6B42}' +
+      '.lz-light .tabs button[aria-selected="true"]{background:#fff}.lz-light .item>.ic{background:#F6E3D3}' +
+      '.lz-light .own-tab[aria-current="page"],.lz-light .itabs button[aria-selected="true"]{background:#F6E3D3;border-color:#C98A5E;color:#1B1714}' +
+      '.lz-light .own-card,.lz-light .lzf-kpi,.lz-light .lzf-table tr{background:#fff}.lz-light .own-card.hot{border-color:#E2A97F}' +
+      '.lz-light .lzf-tabs .own-tab[aria-current="page"] .lzf-n{background:#fff;color:#7A4620}.lz-light .lzf-needs{border-color:#E2A97F;background:#FFF8F1}' +
+      '.lz-light .lzf-kpi.good b{color:#1F6B42}.lz-light .lzf-kpi.warn{border-color:#E2A97F}.lz-light .lzf-kpi.warn b{color:#8A5411}.lz-light .lzf-kpi.bad{border-color:#E8B4AC}.lz-light .lzf-kpi.bad b{color:#A3352A}' +
+      '.lz-light .lzf-task.late,.lz-light .lzf-table tr.late{border-color:#E8B4AC}.lz-light .data-table tbody tr:hover{background:rgba(168,103,58,.06)}' +
+      '.lz-light .lzh-home-back{margin-bottom:2px}';
     var s = document.createElement('style'); s.id = 'lzh-style'; s.textContent = css; document.head.appendChild(s);
   }
   // attrs: a ready-made attribute string the app already listens for, e.g. 'data-crm-stage="won"'
@@ -96,7 +113,13 @@
     return h + '</div><div class="lzh-foot">' + esc(o.foot) + '</div></div>';
   }
   // The panel's own heading repeats what the dark header says, so it hides while the home screen shows.
-  function head(panel, show) { var hd = document.querySelector('[data-panel="' + panel + '"] > .head'); if (hd) hd.hidden = !show; }
+  // It also gives the panel the light look: plain on the home screen (which draws its own frame), framed in cream on inner screens.
+  function head(panel, show) {
+    style();
+    var sec = document.querySelector('[data-panel="' + panel + '"]'); if (!sec) return;
+    sec.classList.add('lz-light'); sec.classList.toggle('lz-light-inner', !!show);
+    var hd = sec.querySelector(':scope > .head'); if (hd) hd.hidden = !show;
+  }
   function backTo(label, attrs) { return '<button type="button" class="btn ghost small lzh-home-back" ' + attrs + '>' + svg('back', 16) + ' ' + esc(label) + '</button>'; }
   // true when HQ has the screen to open, the same check HQ's own goTo makes; the screen itself still checks access
   function canGo(key) {

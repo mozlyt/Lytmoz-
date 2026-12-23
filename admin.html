@@ -225,7 +225,7 @@
 <section data-panel="fixedassets" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Fixed Assets</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Asset register, depreciation estimates and asset status history.</p></div></div><div id="fa-root" class="stack" style="gap:14px"><p class="muted">Loading fixed assets…</p></div></section>
 <section data-panel="design" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-brand"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Design Studio</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Posts, stories, flyers and shared templates, made on your phone.</p></div></div><div id="design-root" class="stack" style="gap:14px"><p class="muted">Loading Design Studio…</p></div></section>
 <section data-panel="creative" class="stack" hidden><div id="creative-root" class="stack" style="gap:14px"><p class="muted">Loading Creative House…</p></div></section>
-<section data-panel="hqstudio" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-blocks"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Studio</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">HQ and the connected businesses in one read-only view.</p></div></div><div id="hqstudio-root" class="stack" style="gap:14px"><p class="muted">Loading Studio…</p></div></section>
+<section data-panel="hqstudio" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-blocks"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Business overview</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Part of Reports &amp; Analytics: HQ and the connected businesses in one read-only view.</p></div></div><div id="hqstudio-root" class="stack" style="gap:14px"><p class="muted">Loading Studio…</p></div></section>
 <section data-panel="whatsapp" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">WhatsApp</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Chat with clients on WhatsApp and keep each conversation.</p></div></div><div id="whatsapp-root" class="stack" style="gap:14px"><p class="muted">Loading WhatsApp…</p></div></section>
 <section data-panel="backup" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-db"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Backup &amp; Recovery</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Company data backups, downloads and careful restores.</p></div></div><div id="bk-root" class="stack" style="gap:14px"><p class="muted">Loading Backup &amp; Recovery…</p></div></section>
 <section data-panel="forum" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Forum</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Staff discussion topics and replies.</p></div></div><div id="forum-root" class="stack" style="gap:14px"><p class="muted">Loading Forum…</p></div></section>
@@ -500,7 +500,7 @@
 <script src="assets/creative-words-core.js?v=1"></script>
 <script src="assets/creative-words.js?v=1"></script>
 <script src="assets/creative-ai.js?v=1"></script>
-<script src="assets/creative-app.js?v=6"></script>
+<script src="assets/creative-app.js?v=7"></script>
 <script src="assets/whatsapp-app.js?v=1"></script>
 <script src="assets/backup-app.js?v=1"></script>
 <script src="assets/forum-app.js?v=1"></script>
@@ -2303,7 +2303,7 @@
     ['notify', 'bell', 'Notifications & Integrations', 'Where alerts go, and Paystack and Mobile Money.'],
     ['ai', 'bolt', 'AI & Integrations', 'Connect Gemini, Claude, OpenAI, GitHub, Supabase and Cloudflare, and set AI limits.'],
     ['flow', 'flow', 'Project stages', 'The stages clients see as their project moves forward.'],
-    ['security', 'key', 'Security summary', 'Who can see money, client data and invitations.']
+    ['tab:security', 'shield', 'Security & Access Control', 'Who holds which permissions, admins, sessions and access ending soon.']
   ];
   var ORG_KEYS = { omenu: 1, ostruct: 1, opos: 1, ojoin: 1, owork: 1, ows: 1, ocomm: 1, orecords: 1 };
   var SITE_SCREENS = { menu: 1, web: 1, home: 1, consult: 1, pricing: 1, privacy: 1, org: 1, services: 1, billing: 1 };
@@ -2857,12 +2857,13 @@
   };
   // The 79 applications of Lytmoz Admin HQ, grouped into the areas a professional company uses (23 Dec 2026).
   // App numbers and screens are unchanged, so every permission and 'Who can use it' rule keeps working.
-  // [number, name, icon, [existing screens it covers], subtitle, note?]; no screens yet = Planned (owner menu only).
+  // [number, name, icon, [existing screens it covers], subtitle, note?, inside?]; no screens yet = Planned (owner menu only).
+  // inside = the app it now sits in (23 Dec 2026): it keeps its number, permissions and screens, but the menu shows it under that app, so no job has two homes.
   var DEPTS = [
     { id: 'exec', icon: 'crown', label: 'Executive Office', apps: [
-      [1, 'Owner / Founder', 'crown', ['owner', 'co:owner'], 'Executive governance'], [2, 'Board of Directors', 'gavel', ['co:gs-board', 'co:board'], 'Strategic oversight'], [3, 'CEO & Executive Management', 'case', ['co:gs-executives', 'co:ceo', 'co:exec'], 'Leadership & execution'], [38, 'Equity', 'pie', ['equity'], 'Ownership records'], [39, 'ESG', 'leaf', ['esg'], 'Sustainability'], [48, 'Reports & Analytics', 'chart', ['dash', 'reports:rev', 'reports:req', 'reports:cli', 'activity'], 'Figures & insights']] },
+      [1, 'Owner / Founder', 'crown', ['owner', 'co:owner', 'co:gov'], 'Executive governance'], [2, 'Board of Directors', 'gavel', ['co:gs-board', 'co:board'], 'Strategic oversight'], [3, 'CEO & Executive Management', 'case', ['co:gs-executives', 'co:ceo', 'co:exec'], 'Leadership & execution'], [38, 'Equity', 'pie', ['equity'], 'Ownership records'], [39, 'ESG', 'leaf', ['esg'], 'Sustainability'], [48, 'Reports & Analytics', 'chart', ['dash', 'reports:rev', 'reports:req', 'reports:cli'], 'Figures & insights']] },
     { id: 'admin', icon: 'case', label: 'Administration', apps: [
-      [4, 'Organization & People', 'team', ['co:departments', 'co:gov', 'co:teams', 'co:people', 'co:positions', 'co:authority', 'owner:governance'], 'Structure, positions & roles'], [17, 'Approvals', 'check-circle', ['av'], 'Requests & decisions'], [43, 'Documents', 'doc', ['documents'], 'Files & records'], [37, 'Sign', 'signature', ['sign'], 'Digital signatures'], [72, 'Workflow Automation', 'flow', ['workflow'], 'Rules & routing'], [51, 'Organization Settings', 'flow', ['set:ostruct', 'set:opos', 'set:ojoin', 'set:owork', 'set:ows', 'set:ocomm', 'set:orecords'], 'Policies & rules'], [53, 'General Settings', 'gear', ['settings', 'set:org', 'set:services', 'set:consult', 'set:billing', 'set:pricing', 'set:privacy'], 'Preferences & public setup']] },
+      [4, 'Organization & People', 'team', ['co:departments', 'co:teams', 'co:people', 'co:positions', 'co:authority'], 'Structure, positions & roles'], [17, 'Approvals', 'check-circle', ['av'], 'Requests & decisions'], [43, 'Documents', 'doc', ['documents'], 'Files & records'], [37, 'Sign', 'signature', ['sign'], 'Digital signatures'], [72, 'Workflow Automation', 'flow', ['workflow'], 'Rules & routing'], [51, 'Organization Settings', 'flow', ['set:ojoin', 'set:owork', 'set:ows', 'set:ocomm'], 'Policies & rules', null, 53], [53, 'General Settings', 'gear', ['settings', 'set:org', 'set:services', 'set:consult', 'set:billing', 'set:pricing', 'set:privacy'], 'Preferences & public setup']] },
     { id: 'hr', icon: 'members', label: 'Human Resources', apps: [
       [54, 'Employees & Contracts', 'case', ['employees'], 'Staff records & terms'], [5, 'Recruitment', 'user-plus', ['recruitment'], 'Hiring pipeline'], [55, 'Attendance & Shifts', 'clock', ['attendance'], 'Shifts & check-ins'], [6, 'Time Off', 'sun', ['timeoff'], 'Leave & requests'], [8, 'Payroll', 'cash', ['payroll'], 'Salaries & pay'], [7, 'Appraisals', 'star', ['appraisals'], 'Performance reviews'], [56, 'Learning & Skills', 'cap', ['learning'], 'Training & certificates']] },
     { id: 'fin', icon: 'calc', label: 'Finance & Accounting', apps: [
@@ -2878,9 +2879,9 @@
     { id: 'comm', icon: 'chat', label: 'Communication', apps: [
       [40, 'Discuss & Channels', 'megaphone', ['staffchat', 'co:orgroom', 'co:deptrooms', 'co:teamrooms', 'co:reports'], 'Team messages & rooms'], [42, 'Live Chat', 'live', ['chat', 'email'], 'Client chat & email'], [41, 'WhatsApp', 'phone', ['whatsapp'], 'Customer messaging'], [69, 'Email & Inbox', 'inbox', [], 'Company email'], [46, 'Calendar', 'calendar', ['cal'], 'Shared schedule'], [70, 'Meetings & Video', 'live', ['meetings'], 'Meetings, minutes & video'], [71, 'Notifications Center', 'bell', ['notifications'], 'Alerts in one place'], [25, 'Forum', 'chat', ['forum'], 'Community discussion'], [44, 'Knowledge', 'book', ['kb', 'help'], 'Guides & how-tos']] },
     { id: 'sys', icon: 'shield', label: 'System & Security', apps: [
-      [74, 'Security & Access Control', 'shield', ['security'], 'Access & sessions'], [75, 'Audit & Compliance', 'activity', ['audit'], 'Logs & checks'], [76, 'Backup & Recovery', 'db', ['backup'], 'Backups & restore'], [77, 'System Monitoring', 'monitor', ['monitor'], 'Uptime & health'], [73, 'Integration Registry & Oversight', 'link', ['cx'], 'Connected businesses'], [52, 'Studio', 'blocks', ['hqstudio'], 'Reads connected systems'], [78, 'Data Import & Export', 'up', ['dataio'], 'Move data in & out'], [49, 'Data Cleaning', 'broom', ['datacleaning'], 'Duplicates & quality'], [50, 'Data & storage', 'db', ['datastorage'], 'Data & storage']] }
+      [74, 'Security & Access Control', 'shield', ['security', 'owner:governance'], 'Access, admins & sessions'], [75, 'Audit & Compliance', 'activity', ['audit', 'activity', 'set:orecords'], 'Every log in one place'], [76, 'Backup & Recovery', 'db', ['backup'], 'Backups & restore'], [77, 'System Monitoring', 'monitor', ['monitor'], 'Uptime & health'], [73, 'Integration Registry & Oversight', 'link', ['cx'], 'Connected businesses'], [52, 'Business overview', 'blocks', ['hqstudio'], 'HQ and connected businesses', null, 48], [78, 'Data Import & Export', 'up', ['dataio'], 'Move data in & out'], [49, 'Data Cleaning', 'broom', ['datacleaning'], 'Duplicates & quality'], [50, 'Data & storage', 'db', ['datastorage'], 'Data & storage', null, 76]] }
   ];
-  var APP_AREA = {}, APP_LABEL = {}; DEPTS.forEach(function (d) { d.apps.forEach(function (a) { APP_AREA[a[0]] = d.label; APP_LABEL[a[0]] = a[1]; }); });
+  var APP_AREA = {}, APP_LABEL = {}, INSIDE = {}; DEPTS.forEach(function (d) { d.apps.forEach(function (a) { APP_AREA[a[0]] = d.label; APP_LABEL[a[0]] = a[1]; if (a[6]) (INSIDE[a[6]] = INSIDE[a[6]] || []).push(a); }); });
   window.LZAppArea = APP_AREA; window.LZAppLabel = APP_LABEL;
   var PUB = { cal: ['calendar', 'Calendar'], home: ['overview', 'HQ Home'], sl: ['trend', 'Sales orders'], cx: ['link', 'Connected businesses'], ec: ['cart', 'eCommerce'], wb: ['web', 'Website Builder'], ap: ['cal-check', 'Appointments'], fs: ['wrench', 'Site jobs'], hd: ['support', 'Helpdesk'], td: ['checklist', 'To-do'], av: ['check-circle', 'Approvals'], pt: ['projects', 'Projects board'], ts: ['clock', 'Timesheets'], pl: ['gantt', 'Planning'], dash: ['chart', 'Business overview'], projects: ['projects', 'Clients & projects'], svc: ['services', 'Service requests'], requests: ['edit', 'Change requests'], sites: ['sites', 'Websites & apps'], files: ['files', 'Client files'],
     reports: ['chart', 'Reports'], payments: ['billing', 'Payments'], chat: ['chat', 'Client messages'], 'billx:bal': ['wallet', 'Outstanding balances'], 'billx:adj': ['edit', 'Refunds & adjustments'], 'quality:rev': ['shield', 'Delivery reviews'], 'quality:fb': ['chat', 'Client feedback'], 'quality:perf': ['projects', 'Project performance'], messages: ['support', 'Support'], email: ['inbox', 'Email'], leads: ['inbox', 'Consultations'], members: ['members', 'Client members'], orgs: ['biz', 'Businesses'],
@@ -2949,7 +2950,9 @@
   function screenName(k) { // the label each existing screen already has
     if (k === 'co:owner') return 'Owner duties';
     if (k === 'co:board') return 'Board seats';
-    if (k === 'owner:governance') return 'Admins, app access & security';
+    if (k === 'owner:governance') return 'Admins & app access';
+    if (k === 'activity') return 'HQ activity log';
+    if (k === 'co:gov') return 'All governance sections';
     var n = null; NAV.side.forEach(function (g) { if (g.key === k) n = n || g.label; (g.items || []).forEach(function (i) { if (i[0] === k) n = n || i[2]; }); });
     return n || (PUB[k] && PUB[k][1]) || k;
   }
@@ -2971,12 +2974,13 @@
       var on = open.indexOf(d.id) >= 0, keys = [];
       d.apps.forEach(function (a) { keys = keys.concat(a[3]); });
       if (d.id === 'exec') keys = keys.concat(GS_MENU.map(function (g) { return 'co:gs-' + g[0]; }));
-      var apps = d.apps.map(function (a) {
-        var num = ('0' + a[0]).slice(-2);
+      var apps = d.apps.filter(function (a) { return !a[6]; }).map(function (a) {
+        var num = ('0' + a[0]).slice(-2), inner = INSIDE[a[0]] || [];
+        if (inner.length) a = a.slice(0, 3).concat([a[3].concat([].concat.apply([], inner.map(function (m) { return m[3]; })))], a.slice(4));
         if (!a[3].length) return '<button type="button" class="dm-a planned" data-dm-planned="' + a[0] + '" aria-expanded="false">' + ICN(a[2]) + '<span>' + esc(a[1]) + '</span><small>Planned</small></button>' +
           '<p class="dm-note" id="dm-note-' + a[0] + '" hidden>App ' + num + ' is in the approved plan and not built yet.' + (a[5] ? ' ' + esc(a[5]) : '') + '</p>';
         return row(a[3][0], a[1], a[2], 'dm-a', a[3].join(' ')) +
-          (a[3].length > 1 ? '<div class="dm-subs">' + a[3].slice(1).map(function (k) { return row(k, screenName(k), screenIcon(k), 'dm-s'); }).join('') + '</div>' : '') +
+          (a[3].length > 1 ? '<div class="dm-subs">' + a[3].slice(1).map(function (k) { var m = inner.filter(function (x) { return x[3][0] === k; })[0]; return row(k, m ? m[1] : screenName(k), m ? m[2] : screenIcon(k), 'dm-s'); }).join('') + '</div>' : '') +
           (d.id === 'exec' && a[0] === 3 ? GS_MENU.map(function (g) { return '<button type="button" class="dm-sec" data-go="co:gs-' + g[0] + '">' + ICN(g[2]) + '<span>' + esc(g[1]) + '</span></button>'; }).join('') : '');
       }).join('');
       return '<button type="button" class="dm-d" title="' + esc(d.label) + '" data-dm-dept="' + d.id + '" aria-expanded="' + on + '" aria-controls="dm-' + d.id + '" data-app-keys="' + esc(keys.join(' ')) + '">' + ICN(d.icon) + '<span>' + esc(d.label) + '</span><b class="side-app-n dm-n" hidden></b>' + ICN('chev', 'dm-chev') + '</button>' +
@@ -3103,7 +3107,7 @@
     var pOpen = hhPulseOpen();
     body.innerHTML = '<section class="hh-pulse-sec"><button type="button" class="hh-pulse-toggle" data-hh-pulse-toggle aria-expanded="' + pOpen + '" aria-controls="hh-pulses"><span>Executive pulse</span>' + ICN('chev', 'hh-pulse-tchev') + '</button>' +
       '<div class="hh-pulses" id="hh-pulses"' + (pOpen ? '' : ' hidden') + '>' + pulse + '</div></section>' +
-      '<p class="muted hl-key">All 79 apps, grouped by area like a professional company. The 5 leadership levels sit in Executive Office. Dimmed apps are planned: approved, not built yet.</p>' + homeApps(cnt);
+      '<p class="muted hl-key">All apps, grouped by area like a professional company, each job in one place. The 5 leadership levels sit in Executive Office. Dimmed apps are planned: approved, not built yet.</p>' + homeApps(cnt);
     if (window.LZSuccession) LZSuccession.home(body); // the named successor sees their emergency-access card
   }
   var hhOpenQ = null;
@@ -3125,7 +3129,7 @@
   // HQ Home app launcher: big icon tiles for all 79 apps, grouped by area.
   function homeApps(cnt) {
     return DEPTS.map(function (d) {
-      return '<section class="hl-dept"><h2 class="hh-h">' + esc(d.label) + '</h2><div class="hl-grid">' + d.apps.map(function (a) {
+      return '<section class="hl-dept"><h2 class="hh-h">' + esc(d.label) + '</h2><div class="hl-grid">' + d.apps.filter(function (a) { return !a[6]; }).map(function (a) {
         var keys = a[3], n = keys.reduce(function (t, k) { return t + (cnt[k] || 0); }, 0);
         var tile = '<span class="hl-ic">' + ICN(a[2]) + (n ? '<b class="side-app-n">' + (n > 99 ? '99+' : n) + '</b>' : '') + '</span><span class="hl-t"><span class="hl-name">' + esc(a[1]) + '</span><small class="hl-desc">' + esc(a[4] || '') + '</small></span>';
         return (keys.length ? '<button type="button" class="hl-app" data-go="' + esc(keys[0]) + '">' + tile + '</button>'

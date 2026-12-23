@@ -137,6 +137,8 @@
       document.querySelectorAll('#creative-root [data-ch-cover]').forEach(function (el) { var u = url(el.dataset.chCover); if (u) { el.style.backgroundImage = 'url("' + u.replace(/"/g, '%22') + '")'; el.textContent = ''; } });
     });
   }
+  // Only tools that work today are shown (23 Dec 2026): "soon" and "paid" tools stay in the list below, switched off and hidden.
+  function usable(t) { return t[3] !== 'soon' && t[3] !== 'paid'; }
   function tile(t) {
     var badge = t[3] === 'paid' ? '<span class="b p">PAID AI</span>' : t[3] === 'soon' ? '<span class="b">Soon</span>' : '';
     return '<button type="button" class="ch-t" data-ch-tool="' + t[0] + '"' + (t[3] === 'soon' ? ' data-soon' : '') + '>' + badge + '<span class="e" aria-hidden="true">' + t[2] + '</span>' + esc(t[1]) + '</button>';
@@ -153,14 +155,14 @@
     return '<div class="ch-top"><h3>Creative House</h3></div>' + tabsRow() +
       '<input type="search" placeholder="Search tools and projects" data-ch-search value="' + esc(S.q) + '" style="margin-top:10px" aria-label="Search tools and projects">' + chips +
       (S.q ? searchResults() : doors + GROUPS.map(function (g) {
-        return '<div class="ch-sec"><b>' + esc(g[0]) + '</b><small>' + esc(g[1]) + '</small></div><div class="ch-grid">' + g[2].map(tile).join('') + '</div>';
+        return '<div class="ch-sec"><b>' + esc(g[0]) + '</b><small>' + esc(g[1]) + '</small></div><div class="ch-grid">' + g[2].filter(usable).map(tile).join('') + '</div>';
       }).join('') + (recent ? '<div class="ch-sec"><b>Recent</b><small><button type="button" class="ch-chip" data-ch-view="projects">See all</button></small></div>' + recent : ''));
   }
   function searchResults() {
     var q = S.q.toLowerCase(), tools = [];
     GROUPS.forEach(function (g) { g[2].forEach(function (t) { if (t[1].toLowerCase().indexOf(q) >= 0) tools.push(t); }); });
     var proj = (S.list.projects || []).filter(function (p) { return !p.binned_at && p.title.toLowerCase().indexOf(q) >= 0; });
-    return (tools.length ? '<div class="ch-sec"><b>Tools</b></div><div class="ch-grid">' + tools.map(tile).join('') + '</div>' : '') +
+    return (tools.length ? '<div class="ch-sec"><b>Tools</b></div><div class="ch-grid">' + tools.filter(usable).map(tile).join('') + '</div>' : '') +
       (proj.length ? '<div class="ch-sec"><b>Projects</b></div><div class="ch-list">' + proj.slice(0, 20).map(item).join('') + '</div>' : '') +
       (!tools.length && !proj.length ? '<p class="ch-muted">Nothing matches "' + esc(S.q) + '".</p>' : '');
   }
@@ -188,7 +190,7 @@
   }
   function menu() {
     return '<div class="ch-top"><h3>All tools</h3></div>' + tabsRow() + '<div class="ch-menu" style="margin-top:10px">' + GROUPS.map(function (g) {
-      return '<div class="grp"><h5>' + esc(g[0]) + (g[1] ? ' · ' + esc(g[1]) : '') + '</h5>' + g[2].map(function (t) {
+      return '<div class="grp"><h5>' + esc(g[0]) + (g[1] ? ' · ' + esc(g[1]) : '') + '</h5>' + g[2].filter(usable).map(function (t) {
         var note = t[3] === 'paid' ? 'Needs a paid AI service. Off until the owner says yes.' : t[3] === 'soon' ? 'Coming in a later round.' : t[3].indexOf('go:') === 0 ? 'Opens in HQ' : '';
         return '<div class="r" role="button" tabindex="0" data-ch-tool="' + t[0] + '"><span aria-hidden="true">' + t[2] + '</span><span>' + esc(t[1]) + (note ? '<br><small class="ch-muted">' + esc(note) + '</small>' : '') + '</span></div>';
       }).join('') + '</div>';

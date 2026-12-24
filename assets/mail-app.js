@@ -1,11 +1,13 @@
 // App 69 — Email & Inbox. The company mailbox inside HQ (23 Dec 2026).
-// Reading: Resend receives mail for the HQ domain; opening the Inbox asks the mail function to copy new mail in.
+// Reading: HQ's own inbox. Cloudflare Email Routing hands mail for the HQ domain to the hq-mail worker, which posts it
+// to the mail-in function, so it is stored as it arrives. (Older way, still supported: copied in from Resend Receiving.)
 // Sending: the mail function sends through Resend as a company address. The database decides who may read or send.
 // Received HTML is shown in a locked box (no scripts, no outside images), so an email cannot reach HQ or track who opened it.
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('Email & Inbox', 'inbox'), $ = function (id) { return document.getElementById(id); };
-  var S = { ctx: null, error: null, view: 'home', rows: null, cur: null, draft: null, syncing: false, synced: 0, note: '', alias: null, edit: null, staff: null };
+  var S = { ctx: null, error: null, view: 'home', rows: null, cur: null, draft: null, syncing: false, synced: 0, note: '', alias: null, edit: null, staff: null, newKey: null };
+  var WORKER_CODE = '/cloudflare/hq-mail-worker.js';
   var LIST_COLS = 'id, direction, mailbox, from_addr, from_name, to_addrs, cc_addrs, subject, body_text, is_read, archived, status, error, attachments, created_at, sent_at, in_reply_to, alias_id';
 
   function root() { return $('mail-root'); }
@@ -25,6 +27,9 @@
   function isHome() { return S.view === 'home'; }
   // Reads mail: everyone's inbox (read) or the inbox of the addresses they were given (member).
   function rd(c) { c = c || S.ctx; return !!(c && (c.can.read || c.can.member)); }
+  // HQ's own inbox is on: mail is stored as it arrives, so there is nothing to copy in.
+  function own(c) { c = c || S.ctx; return !!(c && c.route === 'cloudflare'); }
+  function receives(c) { c = c || S.ctx; return own(c) || !!(c && c.ready && c.receiving); }
   function aliases() { return (S.ctx && S.ctx.aliases) || []; }
   function aliasOf(id) { return aliases().filter(function (a) { return a.id === id; })[0] || null; }
   function defAlias() { return aliases().filter(function (a) { return a.is_default; })[0] || aliases()[0] || null; }
@@ -43,7 +48,8 @@
     return q.then(function (r) { if (r.error) throw r.error; S.rows = r.data || []; }).catch(function (e) { S.error = friendly(e); });
   }
   function sync(force) {
-    if (!S.ctx || !rd() || !S.ctx.ready || S.syncing) return Promise.resolve();
+    if (S.ctx && rd() && own() && force && !S.syncing) { S.syncing = true; paint(); return load().then(function () { S.syncing = false; S.note = ''; paint(); }); }
+    if (!S.ctx || !rd() || !S.ctx.ready || own() || S.syncing) return Promise.resolve();
     if (!force && Date.now() - S.synced < 60000) return Promise.resolve();
     S.syncing = true; S.synced = Date.now(); paint();
     return callFn({ action: 'sync' }).then(function (d) { S.note = d.added ? d.added + ' new email' + (d.added === 1 ? '' : 's') + '.' : ''; }, function (e) { S.note = e.message; })
@@ -63,12 +69,30 @@
   }
 
   function setup() {
-    var c = S.ctx; if (c.ready && c.receiving) return '';
-    var owner = c.can.owner, steps = [];
-    if (!c.ready) steps.push(owner ? 'In Resend (resend.com, free): API Keys → Create API key with <b>Full access</b>. Then paste it in Settings → AI &amp; Integrations → Resend, and press Test.' : 'The owner connects Resend in Settings → AI &amp; Integrations.');
-    if (c.receiving !== true) steps.push(owner ? 'To receive mail: in Resend, Domains → ' + esc(c.domain || 'your domain') + ' → turn on Receiving, then add the MX record it shows at your domain provider. After that, mail to any address @' + esc(c.domain || 'your domain') + ' comes into this Inbox.' : 'Receiving mail is not switched on yet. The owner turns it on in Resend.');
-    return '<div class="card stack" style="gap:8px;border-color:#E2A97F"><strong>' + (c.ready ? 'One step left to receive mail' : 'Connect email first') + '</strong>' + steps.map(function (s, i) { return '<p style="margin:0;font-size:14px">' + (i + 1) + '. ' + s + '</p>'; }).join('') +
-      '<p class="muted" style="margin:0;font-size:12.5px">Free Resend plan: 100 emails a day and 3,000 a month, sending and receiving together.</p></div>';
+    var c = S.ctx, owner = c.can.owner, steps = [], dom = esc(c.domain || 'your domain');
+    if (c.ready && receives(c) && !S.newKey) return '';
+    if (!c.ready) steps.push(owner ? 'To send email: in Resend (resend.com, free), API Keys → Create API key with <b>Full access</b>. Then paste it in Settings → AI &amp; Integrations → Resend, and press Test.' : 'The owner connects Resend in Settings → AI &amp; Integrations, so HQ can send email.');
+    if (!receives(c)) {
+      if (!owner) steps.push('Receiving mail is not switched on yet. The owner sets up HQ\u2019s own inbox.');
+      else {
+        steps.push('To receive mail in HQ\u2019s own inbox, make the HQ inbox key: ' + keyBox(c));
+        steps.push('In Cloudflare, Workers &amp; Pages → Create → Hello World. Name it <b>hq-mail</b>, Deploy, then Edit code and paste <a href="' + WORKER_CODE + '" target="_blank" rel="noopener">the hq-mail worker code</a>. Deploy again. In its Settings → Variables and Secrets, add a <b>Secret</b> named <b>HQ_MAIL_KEY</b> with the key.');
+        steps.push('In Cloudflare, ' + dom + ' → Email → Email Routing → turn it on and accept its DNS records. This replaces the domain\u2019s current mail (MX) records. Then Routing rules → Catch-all address → Send to a Worker → <b>hq-mail</b>. Mail to any address @' + dom + ' then lands here as soon as it is sent.');
+      }
+    }
+    if (!steps.length) return S.newKey ? '<div class="card stack" style="gap:8px;border-color:#E2A97F">' + keyBox(c) + '</div>' : '';
+    return '<div class="card stack" style="gap:8px;border-color:#E2A97F"><strong>' + (!c.ready && !receives(c) ? 'Set up company email' : !c.ready ? 'One step left to send mail' : 'Steps left to receive mail') + '</strong>' +
+      steps.map(function (t, i) { return '<div style="margin:0;font-size:14px">' + (i + 1) + '. ' + t + '</div>'; }).join('') +
+      '<p class="muted" style="margin:0;font-size:12.5px">Sending uses Resend\u2019s free plan: 100 emails a day and 3,000 a month. Receiving in HQ\u2019s own inbox is free and does not count.</p></div>';
+  }
+  // The HQ inbox key: shown once when made, then only its last 4 characters.
+  function keyBox(c) {
+    var k = c.inbound_key || {};
+    if (S.newKey) return '<div class="stack" style="gap:6px;margin-top:6px"><input id="mail-key" readonly value="' + esc(S.newKey) + '" aria-label="HQ inbox key" style="font-family:monospace;font-size:13px" onfocus="this.select()">' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-mail-key-copy>Copy key</button><button type="button" class="btn small ghost" data-mail-key-done>I\u2019ve saved it</button></div>' +
+      '<small class="muted">Paste it into the hq-mail worker as the secret HQ_MAIL_KEY. HQ shows it only now; if you lose it, make a new one.</small></div>';
+    return k.set ? '<span>made ' + esc(when(k.at)) + ', ends in <b>' + esc(k.last4 || '') + '</b>. <button type="button" class="btn small ghost" data-mail-key-new>Make a new key</button></span>'
+      : '<button type="button" class="btn small" data-mail-key-new>Make the HQ inbox key</button>';
   }
 
   function home() {
@@ -84,14 +108,15 @@
       lead: 'Read and answer the company\u2019s email, and send email from HQ.',
       starts: starts, msgId: 'mail-msg',
       sections: [{ title: rd(c) ? 'Recent mail' : 'Recently sent', link: rows.length ? { label: 'See all', attrs: 'data-mail-view="' + (rd(c) ? 'inbox' : 'sent') + '"' } : null,
-          html: (c.ready && c.receiving ? '' : setup()) + (rows.length ? Hm.list(rows.map(function (m) { return { attrs: 'data-mail-open="' + m.id + '"', title: (m.subject || '(no subject)'), pill: m.direction === 'in' ? (m.is_read ? '' : Hm.pill('New', 'amber')) : Hm.pill(m.status === 'failed' ? 'Failed' : 'Sent', m.status === 'failed' ? 'red' : 'green'), sub: who(m) + ' · ' + when(m.created_at) }; }))
+          html: setup() + (rows.length ? Hm.list(rows.map(function (m) { return { attrs: 'data-mail-open="' + m.id + '"', title: (m.subject || '(no subject)'), pill: m.direction === 'in' ? (m.is_read ? '' : Hm.pill('New', 'amber')) : Hm.pill(m.status === 'failed' ? 'Failed' : 'Sent', m.status === 'failed' ? 'red' : 'green'), sub: who(m) + ' · ' + when(m.created_at) }; }))
             : Hm.empty('inbox', rd(c) ? 'No mail yet.' : 'Nothing sent yet.', rd(c) ? (S.syncing ? 'Checking for new mail…' : 'New mail shows here when you open the Inbox.') : '')) },
         addrSec,
         { title: 'At a glance', html: Hm.stats([{ label: 'Unread', value: String(n.unread || 0), tone: n.unread ? 'warn' : '', attrs: 'data-mail-view="inbox"' },
           { label: 'In the inbox', value: String(n.inbox || 0), attrs: 'data-mail-view="inbox"' },
           { label: 'Sent today', value: (c.sent_today || 0) + ' of ' + (c.day_limit || 100), attrs: 'data-mail-view="sent"' },
           { label: 'Not sent (7 days)', value: String(n.failed || 0), tone: n.failed ? 'bad' : '', attrs: 'data-mail-view="sent"' }]) }].filter(Boolean),
-      foot: c.last_sync ? 'Last checked ' + when(c.last_sync) + '. Replies come back to this Inbox.' : 'Email runs on Resend\u2019s free plan.' });
+      foot: own(c) ? 'Mail to @' + (c.domain || 'your domain') + ' arrives here as soon as it is sent' + (c.last_in ? ' (last one ' + when(c.last_in) + ')' : '') + '. Replies come back to this Inbox.'
+        : c.last_sync ? 'Last checked ' + when(c.last_sync) + '. Replies come back to this Inbox.' : 'Email runs on Resend\u2019s free plan.' });
   }
 
   function tabs() {
@@ -101,7 +126,7 @@
       aliases().map(function (a) { return chip(a.id, a.address.split('@')[0] + '@', S.view === 'sent' ? 0 : a.unread); }).join('') + (c.can.read ? chip('other', 'Other addresses', S.view === 'sent' ? 0 : c.other_unread) : '') + '</div>' : '';
     return '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">' + (rd(c) ? b('inbox', 'Inbox', (c.counts || {}).unread) + b('archived', 'Archived') : '') + b('sent', 'Sent') +
       (c.can.send && c.ready ? '<button type="button" class="btn small" data-mail-write>Write</button>' : '') +
-      (rd(c) && c.ready && S.view !== 'sent' ? '<button type="button" class="btn small ghost" data-mail-sync' + (S.syncing ? ' disabled' : '') + '>' + (S.syncing ? 'Checking…' : 'Check for mail') + '</button>' : '') + '</div>' + chips +
+      (rd(c) && (c.ready || own(c)) && S.view !== 'sent' ? '<button type="button" class="btn small ghost" data-mail-sync' + (S.syncing ? ' disabled' : '') + '>' + (S.syncing ? 'Checking…' : 'Check for mail') + '</button>' : '') + '</div>' + chips +
       (S.note ? '<p class="msg" role="status" style="margin:0">' + esc(S.note) + '</p>' : '');
   }
 
@@ -128,7 +153,9 @@
       (m.status === 'failed' ? '<p class="msg err" style="margin:0">Not sent: ' + esc(m.error || 'Resend did not take it.') + '</p>' : '') +
       (m.body_html ? '<iframe id="mail-frame" title="Email" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" style="width:100%;min-height:360px;border:1px solid var(--line);border-radius:10px;background:#fff"></iframe><p class="muted" style="margin:0;font-size:12px">Pictures from outside sites are not loaded, so the sender cannot see that you opened it.</p>'
         : '<div style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px">' + esc(m.body_text || '') + '</div>') +
-      (files.length ? '<div class="stack" style="gap:6px"><strong>Files</strong>' + files.map(function (a) { return '<button type="button" class="btn small ghost" style="align-self:flex-start" data-mail-file="' + esc(a.id) + '">📎 ' + esc(a.filename) + ' · ' + Math.max(1, Math.round((a.size || 0) / 1024)) + ' KB</button>'; }).join('') + '<p class="muted" style="margin:0;font-size:12px">Files open from Resend and are kept there for 30 days.</p></div>' : '') +
+      (files.length ? '<div class="stack" style="gap:6px"><strong>Files</strong>' + files.map(function (a) { var kb = Math.max(1, Math.round((a.size || 0) / 1024)) + ' KB';
+        return a.skipped ? '<p class="muted" style="margin:0;font-size:13px">📎 ' + esc(a.filename) + ' · ' + kb + ' · ' + esc(a.skipped) + '</p>' : '<button type="button" class="btn small ghost" style="align-self:flex-start" data-mail-file="' + esc(a.id) + '">📎 ' + esc(a.filename) + ' · ' + kb + '</button>'; }).join('') +
+        '<p class="muted" style="margin:0;font-size:12px">' + (files.some(function (a) { return a.path; }) ? 'Files are kept in HQ and open in a new tab.' : 'Files open from Resend and are kept there for 30 days.') + '</p></div>' : '') +
       '<div class="row" style="gap:8px;flex-wrap:wrap">' + (m.direction === 'in' && c.can.send && c.ready ? '<button type="button" class="btn small" data-mail-reply>Reply</button>' : '') +
       (m.direction === 'in' && rd(c) ? '<button type="button" class="btn small ghost" data-mail-archive="' + (m.archived ? '0' : '1') + '">' + (m.archived ? 'Move to inbox' : 'Archive') + '</button><button type="button" class="btn small ghost" data-mail-unread>Mark unread</button>' : '') +
       (m.direction === 'out' && m.status === 'failed' && c.can.send && c.ready ? '<button type="button" class="btn small" data-mail-retry>Send again</button>' : '') + '</div><p class="msg" id="mail-read-msg" role="status" hidden></p></article>';
@@ -159,6 +186,7 @@
       (c.can.manage ? '<button type="button" class="btn small" data-mail-alias-new>Add an address</button>' : '') + '</div>' +
       '<p class="muted" style="margin:0;font-size:13.5px">Mail to any address @' + esc(c.domain || 'your domain') + ' already reaches HQ, so an address costs nothing. Add one to give it its own name, its own inbox and the staff who answer it.</p>' +
       (S.note ? '<p class="msg" role="status" style="margin:0">' + esc(S.note) + '</p>' : '') +
+      (c.can.owner && own(c) ? '<div class="card stack" style="gap:6px"><strong>HQ inbox key</strong><div style="font-size:13.5px">The hq-mail worker in Cloudflare uses this key to hand mail to HQ. Key ' + keyBox(c) + '</div></div>' : '') +
       '<div class="stack" style="gap:8px">' + list.map(function (a) {
         var ppl = a.members || [];
         return '<div class="card stack" style="gap:6px"><div class="row" style="justify-content:space-between;gap:8px;align-items:center"><strong style="overflow-wrap:anywhere">' + esc(a.address) + '</strong>' + (a.is_default ? '<span class="pill green">Default</span>' : '') + '</div>' +
@@ -209,11 +237,14 @@
   function quote(m) { return '\n\nOn ' + new Date(m.created_at).toLocaleString() + ', ' + (m.from_name || m.from_addr) + ' wrote:\n' + String(m.body_text || '').split('\n').slice(0, 200).map(function (l) { return '> ' + l; }).join('\n'); }
 
   document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-mail-view],[data-mail-write],[data-mail-open],[data-mail-home],[data-mail-back],[data-mail-sync],[data-mail-reply],[data-mail-archive],[data-mail-unread],[data-mail-file],[data-mail-retry],[data-mail-retry-load],[data-mail-alias],[data-mail-alias-new],[data-mail-alias-edit],[data-mail-alias-remove]');
+    var b = e.target.closest('[data-mail-view],[data-mail-write],[data-mail-open],[data-mail-home],[data-mail-back],[data-mail-sync],[data-mail-reply],[data-mail-archive],[data-mail-unread],[data-mail-file],[data-mail-retry],[data-mail-retry-load],[data-mail-alias],[data-mail-alias-new],[data-mail-alias-edit],[data-mail-alias-remove],[data-mail-key-new],[data-mail-key-copy],[data-mail-key-done]');
     if (!b || !root() || !root().contains(b) && !b.closest('[data-panel="mail"]')) return;
     if (b.dataset.mailView) { S.view = b.dataset.mailView; S.cur = null; S.note = ''; S.edit = null; if (S.view === 'aliases') { load().then(paint); return; } list().then(paint); if (S.view === 'inbox') sync(false); return; }
     if (b.dataset.mailAlias) { var k = b.dataset.mailAlias; S.alias = k === 'all' ? null : k === 'other' ? 'other' : +k; if (!/^(inbox|archived|sent)$/.test(S.view)) S.view = rd() ? 'inbox' : 'sent'; S.cur = null; S.note = ''; list().then(paint); return; }
     if (b.hasAttribute('data-mail-alias-new')) { editAlias({}); return; }
+    if (b.hasAttribute('data-mail-key-new')) { makeKey(); return; }
+    if (b.hasAttribute('data-mail-key-copy')) { var ki = $('mail-key'); if (ki) { ki.select(); (navigator.clipboard ? navigator.clipboard.writeText(S.newKey) : Promise.reject()).then(function () { b.textContent = 'Copied'; }, function () { document.execCommand && document.execCommand('copy'); b.textContent = 'Copied'; }); } return; }
+    if (b.hasAttribute('data-mail-key-done')) { S.newKey = null; load().then(paint); return; }
     if (b.dataset.mailAliasEdit) { editAlias(aliasOf(+b.dataset.mailAliasEdit)); return; }
     if (b.dataset.mailAliasRemove) { var ra = aliasOf(+b.dataset.mailAliasRemove); if (!ra) return;
       UI.confirm({ title: 'Remove ' + ra.address + '?', points: ['Mail already received stays in HQ, under Other addresses.', 'New mail to it still arrives there, because the domain accepts every address.', 'You can add it again later.'], action: 'Remove', run: function () {
@@ -244,6 +275,16 @@
         .catch(function (er) { btn.disabled = false; LZ.setMsg(msg, er.message, 'err'); throw er; });
     }, done: 'Email sent.' });
   });
+
+  function makeKey() {
+    var k = (S.ctx && S.ctx.inbound_key) || {};
+    UI.confirm({ title: k.set ? 'Make a new HQ inbox key?' : 'Make the HQ inbox key?',
+      points: k.set ? ['The old key stops working at once, so mail waits or bounces until the worker has the new one.', 'Paste the new key into the hq-mail worker in Cloudflare straight after.', 'HQ shows the key only once.']
+        : ['The hq-mail worker in Cloudflare uses it to hand mail to HQ.', 'HQ shows the key only once, so copy it straight away.'],
+      action: k.set ? 'Make a new key' : 'Make the key', run: function () {
+        return rpc('mail_inbound_key_new').then(function (key) { S.newKey = key; return load(); }).then(paint);
+      }, done: 'Key made. Copy it now.' });
+  }
 
   function saveAlias(f) {
     var msg = f.querySelector('.msg'), btn = f.querySelector('button[type=submit]'), a = S.edit || {};

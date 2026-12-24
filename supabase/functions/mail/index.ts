@@ -1,4 +1,6 @@
-// mail: Email & Inbox (app 69). Sends company email and copies received email in from Resend.
+// mail: Email & Inbox (app 69). Sends company email through Resend, and opens files of received email.
+// Received email arrives one of two ways: HQ's own inbox (Cloudflare Email Routing -> mail-in function, live,
+// files in the private hq-mail bucket), or the older way, copied in from Resend Receiving when the Inbox opens.
 // The person's own rights are checked by database functions that run as them; the Resend key is read from
 // Supabase Vault through integration_secret(), which only the service role may call, and never leaves the server.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -31,6 +33,26 @@ Deno.serve(async (req) => {
   const admin = createClient(URL_, SERVICE, { auth: { persistSession: false } });
   const { data: ctx, error: cErr } = await asUser.rpc("mail_context");
   if (cErr || !ctx) return json(req, { error: cErr?.message || "You cannot use Email & Inbox" }, 403);
+  const own = ctx.route === "cloudflare";
+  // Opening files of mail that came through HQ's own inbox needs no Resend key.
+  if (action === "attachment" && (ctx.can?.read || ctx.can?.member)) {
+    const id = Number(body.id), att = typeof body.attachment === "string" ? body.attachment.slice(0, 100) : "";
+    if (Number.isInteger(id) && att) {
+      const { data: m } = await asUser.from("hq_mail").select("provider_id, direction, attachments").eq("id", id).maybeSingle();
+      if (m && m.direction === "in" && String(m.provider_id || "").startsWith("cf:")) {
+        const a = (Array.isArray(m.attachments) ? m.attachments : []).find((x: any) => String(x?.id) === att);
+        if (!a || typeof a.path !== "string" || !a.path.startsWith("in/")) return json(req, { error: a?.skipped || "That file was not kept." }, 404);
+        const { data: link, error: lErr } = await admin.storage.from("hq-mail").createSignedUrl(a.path, 300, { download: String(a.filename || "file") });
+        if (lErr || !link?.signedUrl) return json(req, { error: "Could not open the file. Try again." }, 502);
+        return json(req, { url: link.signedUrl, filename: a.filename || "file" });
+      }
+    }
+  }
+  // With HQ's own inbox, mail arrives by itself: nothing to copy in from Resend.
+  if (action === "sync" && own) {
+    if (!ctx.can?.read && !ctx.can?.member) return json(req, { error: "You cannot read the inbox" }, 403);
+    return json(req, { ok: true, added: 0, more: false, receiving: true, live: true });
+  }
   const { data: key } = await admin.rpc("integration_secret", { provider_: "resend" });
   if (!key) return json(req, { error: "Email is not connected yet. The owner adds the Resend key in Settings, AI & Integrations." }, 400);
 

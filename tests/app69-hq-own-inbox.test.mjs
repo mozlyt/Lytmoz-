@@ -80,3 +80,11 @@ test('mail-in stores a received email with its files', { skip: !hasTs && 'needs 
   assert.equal(stored[1].id, it.id);
   assert.notEqual(stored[2].id, it.id);
 });
+
+test('listing mail never reads the alias members table as the signed-in person', () => {
+  const fix = read('supabase/migrations/20261224080000_app69_inbox_read_fix.sql');
+  const policy = fix.slice(fix.indexOf('create policy hq_mail_read'));
+  assert.ok(policy.includes('public.mail_alias_member(alias_id)'));
+  assert.ok(!policy.includes('from public.hq_mail_alias_members'));
+  assert.match(fix, /function public\.mail_alias_member\(alias_id_ bigint\)\s*returns boolean language sql stable security definer/);
+});

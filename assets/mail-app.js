@@ -6,7 +6,7 @@
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('Email & Inbox', 'inbox'), $ = function (id) { return document.getElementById(id); };
-  var S = { ctx: null, error: null, view: 'home', rows: null, cur: null, draft: null, syncing: false, synced: 0, note: '', alias: null, edit: null, staff: null, newKey: null, logins: null, link: null };
+  var S = { ctx: null, error: null, view: 'home', rows: null, cur: null, draft: null, syncing: false, synced: 0, note: '', alias: null, edit: null, staff: null, newKey: null, logins: null, link: null, push: null, pushBusy: false, pushMsg: '', pushKind: '' };
   var WORKER_CODE = '/cloudflare/hq-mail-worker.js';
   var LIST_COLS = 'id, direction, mailbox, from_addr, from_name, to_addrs, cc_addrs, subject, body_text, is_read, archived, status, error, attachments, created_at, sent_at, in_reply_to, alias_id';
 
@@ -59,6 +59,7 @@
     S.view = sub && /^(inbox|sent|archived|write|aliases)$/.test(sub) ? sub : 'home'; S.alias = null; S.edit = null; S.cur = null; S.draft = S.view === 'write' ? {} : null;
     var e = root(); if (e && !S.ctx) e.innerHTML = '<p class="muted">Loading Email &amp; Inbox…</p>';
     load().then(paint).then(function () { return sync(false); });
+    pushState().then(function () { if (isHome() && S.ctx) paint(); });
   }
   function paint() { var e = root(); if (window.LZHome) window.LZHome.head('mail', !isHome()); if (e) e.innerHTML = render(); var fr = $('mail-frame'); if (fr && S.cur && S.cur.body_html) fr.srcdoc = locked(S.cur.body_html); }
 
@@ -95,6 +96,25 @@
       : '<button type="button" class="btn small" data-mail-key-new>Make the HQ inbox key</button>';
   }
 
+  // "Turn on phone alerts": shown at the top of the home screen until this phone has alerts on, so new mail reaches the person
+  // even when HQ is closed. The switch itself is the Notifications Center's (push-alerts.js); "Not now" hides it for 7 days.
+  var LATER = 'lz-mail-push-later';
+  function pushLater() { try { return Number(localStorage.getItem(LATER) || 0) > Date.now(); } catch (x) { return false; } }
+  function pushState() { if (!LZ.pushAlerts) return Promise.resolve(); return LZ.pushAlerts.state().then(function (st) { S.push = st; }, function () {}); }
+  function pushCard() {
+    var st = S.push, msg = S.pushMsg ? '<p class="msg ' + (S.pushKind === 'ok' ? 'ok' : S.pushKind === 'err' ? 'err' : '') + '" role="status" style="margin:0">' + esc(S.pushMsg) + '</p>' : '';
+    if (st === 'on') return msg ? '<section class="card stack" style="gap:8px;margin:0 0 14px">' + msg + '</section>' : '';
+    if (!st || pushLater()) return '';
+    var body, btns = '', dis = S.pushBusy ? ' disabled' : '';
+    if (st === 'off') { body = 'Get an alert on this phone when new email arrives, even when HQ is closed. Your phone will ask you to allow it.';
+      btns = '<button type="button" class="btn small" data-mail-push-on' + dis + '>' + (S.pushBusy ? 'Turning on…' : 'Turn on phone alerts') + '</button>'; }
+    else if (st === 'blocked') { body = 'Alerts are blocked for lytmoz.com on this phone. In Chrome, tap the icon to the left of the address, open Permissions, set Notifications to Allow, then tap Check again.';
+      btns = '<button type="button" class="btn small" data-mail-push-check' + dis + '>Check again</button>'; }
+    else body = 'This browser cannot show alerts. On an Android phone, open HQ in Chrome to get an alert when new email arrives.';
+    return '<section class="card stack" style="gap:8px;margin:0 0 14px"><strong>Phone alerts</strong><p style="margin:0;font-size:14px;line-height:1.55">' + body + '</p>' + msg +
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' + btns + '<button type="button" class="btn small ghost" data-mail-push-later' + dis + '>Not now</button></div></section>';
+  }
+
   function home() {
     var Hm = window.LZHome, c = S.ctx, n = c.counts || {}, rows = (S.rows || []).slice(0, 6);
     var starts = [];
@@ -105,7 +125,7 @@
     var mine = aliases(), addrSec = mine.length ? { title: c.can.manage ? 'Company addresses' : 'Your addresses', link: c.can.manage ? { label: 'Manage', attrs: 'data-mail-view="aliases"' } : null,
       html: Hm.list(mine.map(function (a) { return { attrs: 'data-mail-alias="' + a.id + '"', title: a.address, pill: a.unread ? Hm.pill(a.unread + ' new', 'amber') : (a.is_default ? Hm.pill('Default', 'green') : ''), sub: 'Sends as ' + a.name }; })) } : null;
     return Hm.page({ title: 'Email & Inbox', action: c.can.send && c.ready ? { label: 'Write', attrs: 'data-mail-write' } : null,
-      lead: 'Read and answer the company\u2019s email, and send email from HQ.',
+      lead: 'Read and answer the company\u2019s email, and send email from HQ.', top: pushCard(),
       starts: starts, msgId: 'mail-msg',
       sections: [{ title: rd(c) ? 'Recent mail' : 'Recently sent', link: rows.length ? { label: 'See all', attrs: 'data-mail-view="' + (rd(c) ? 'inbox' : 'sent') + '"' } : null,
           html: setup() + (rows.length ? Hm.list(rows.map(function (m) { return { attrs: 'data-mail-open="' + m.id + '"', title: (m.subject || '(no subject)'), pill: m.direction === 'in' ? (m.is_read ? '' : Hm.pill('New', 'amber')) : Hm.pill(m.status === 'failed' ? 'Failed' : 'Sent', m.status === 'failed' ? 'red' : 'green'), sub: who(m) + ' · ' + when(m.created_at) }; }))
@@ -258,10 +278,15 @@
   function quote(m) { return '\n\nOn ' + new Date(m.created_at).toLocaleString() + ', ' + (m.from_name || m.from_addr) + ' wrote:\n' + String(m.body_text || '').split('\n').slice(0, 200).map(function (l) { return '> ' + l; }).join('\n'); }
 
   document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-mail-view],[data-mail-write],[data-mail-open],[data-mail-home],[data-mail-back],[data-mail-sync],[data-mail-reply],[data-mail-archive],[data-mail-unread],[data-mail-file],[data-mail-retry],[data-mail-retry-load],[data-mail-alias],[data-mail-alias-new],[data-mail-alias-edit],[data-mail-alias-remove],[data-mail-key-new],[data-mail-key-copy],[data-mail-key-done],[data-mail-signin],[data-mail-left],[data-mail-link-copy],[data-mail-link-done]');
+    var b = e.target.closest('[data-mail-view],[data-mail-write],[data-mail-open],[data-mail-home],[data-mail-back],[data-mail-sync],[data-mail-reply],[data-mail-archive],[data-mail-unread],[data-mail-file],[data-mail-retry],[data-mail-retry-load],[data-mail-alias],[data-mail-alias-new],[data-mail-alias-edit],[data-mail-alias-remove],[data-mail-key-new],[data-mail-key-copy],[data-mail-key-done],[data-mail-signin],[data-mail-left],[data-mail-link-copy],[data-mail-link-done],[data-mail-push-on],[data-mail-push-check],[data-mail-push-later]');
     if (!b || !root() || !root().contains(b) && !b.closest('[data-panel="mail"]')) return;
     if (b.dataset.mailView) { S.view = b.dataset.mailView; S.cur = null; S.note = ''; S.edit = null; if (S.view === 'aliases') { S.link = null; load().then(loadLogins).then(paint); return; } list().then(paint); if (S.view === 'inbox') sync(false); return; }
     if (b.dataset.mailAlias) { var k = b.dataset.mailAlias; S.alias = k === 'all' ? null : k === 'other' ? 'other' : +k; if (!/^(inbox|archived|sent)$/.test(S.view)) S.view = rd() ? 'inbox' : 'sent'; S.cur = null; S.note = ''; list().then(paint); return; }
+    if (b.hasAttribute('data-mail-push-on')) { if (!LZ.pushAlerts || S.pushBusy) return; S.pushBusy = true; S.pushMsg = ''; paint();
+      LZ.pushAlerts.turnOn().then(function (r) { S.pushBusy = false; S.push = r.state; S.pushMsg = r.state === 'on' ? 'Phone alerts are on. New email and messages now reach this phone.' : r.msg; S.pushKind = r.state === 'on' ? 'ok' : 'err'; paint(); });
+      return; }
+    if (b.hasAttribute('data-mail-push-check')) { S.pushMsg = ''; pushState().then(paint); return; }
+    if (b.hasAttribute('data-mail-push-later')) { try { localStorage.setItem(LATER, String(Date.now() + 7 * 864e5)); } catch (x) {} S.pushMsg = ''; paint(); return; }
     if (b.hasAttribute('data-mail-alias-new')) { editAlias({}); return; }
     if (b.hasAttribute('data-mail-key-new')) { makeKey(); return; }
     if (b.dataset.mailSignin) { var sp = loginOf(b.dataset.mailSignin); if (!sp) return;

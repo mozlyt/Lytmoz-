@@ -42,7 +42,7 @@ test("The phone switch subscribes through the checked functions only", async () 
   assert.match(js, /userVisibleOnly: true/);
   assert.doesNotMatch(js, /from\('hq_push_subscriptions'\)\.(insert|update|upsert|delete)/);
   const html = await read("../admin.html");
-  assert.match(html, /<script src="assets\/push-alerts\.js\?v=1"><\/script>/);
+  assert.match(html, /<script src="assets\/push-alerts\.js\?v=2"><\/script>/);
 });
 
 test("My Workspace Meetings and Documents open the real apps", async () => {

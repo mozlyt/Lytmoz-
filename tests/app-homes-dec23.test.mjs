@@ -8,7 +8,7 @@ test("Shared home screen uses the Website Builder cream design", async () => {
   const js = await read("../assets/lz-home.js");
   for (const s of ["#F4EFE7", "#0E0D0C", "#E2A97F", "LYTMOZ", 'data-go="home"', "lzh-starts", "lzh-foot", "repeat(3,1fr)"]) assert.ok(js.includes(s), s);
   const admin = await read("../admin.html");
-  assert.ok(admin.includes('<script src="assets/lz-home.js?v=3"></script>'));
+  assert.ok(admin.includes('<script src="assets/lz-home.js?v=4"></script>'));
   for (const v of ["crm-app.js?v=3", "projects-app.js?v=4", "stock-money-app.js?v=7", "employees-contracts-app.js?v=2"]) assert.ok(admin.includes("assets/" + v), v);
 });
 

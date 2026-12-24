@@ -95,12 +95,12 @@
       return s.attrs ? '<button type="button" class="lzh-stat" ' + s.attrs + '>' + inner + '</button>' : '<div class="lzh-stat">' + inner + '</div>';
     }).join('') + '</div>';
   }
-  // o = { title, action: { label, attrs } | null, lead, starts: [{ attrs, icon, title, help, count }], note, msgId, sections: [{ title, link: { label, attrs }, html }], foot }
+  // o = { title, action: { label, attrs } | null, lead, top: HTML the caller built and escaped (shown above the starts), starts: [{ attrs, icon, title, help, count }], note, msgId, sections: [{ title, link: { label, attrs }, html }], foot }
   function page(o) {
     style();
     var h = '<div class="lzh"><div class="lzh-top"><button type="button" class="lzh-back" data-go="home" aria-label="Back to HQ">' + svg('back', 22) + '</button>' +
       '<span class="lzh-mark">LYTMOZ</span><span class="lzh-title">' + esc(o.title) + '</span>' + (o.action ? '<button type="button" class="lzh-new" ' + o.action.attrs + '>' + esc(o.action.label) + '</button>' : '') + '</div>' +
-      '<div class="lzh-body"><p class="lzh-lead">' + esc(o.lead) + '</p>';
+      '<div class="lzh-body"><p class="lzh-lead">' + esc(o.lead) + '</p>' + (o.top || '');
     if (o.starts && o.starts.length) h += '<div class="lzh-starts">' + o.starts.map(function (c) {
       return '<button type="button" class="lzh-start" ' + c.attrs + '><span class="ic2">' + svg(c.icon, 26) + '</span><span class="tx"><b>' + esc(c.title) + '</b><small>' + esc(c.help) + '</small></span>' +
         (c.count != null ? '<span class="lzh-count' + (Number(c.count) ? '' : ' zero') + '" aria-label="' + esc(c.count) + '">' + esc(c.count) + '</span>' : '') + '</button>';

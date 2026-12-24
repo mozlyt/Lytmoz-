@@ -10,7 +10,7 @@ test('app 69 is built and wired into HQ', () => {
   assert.ok(admin.includes("[69, 'Email & Inbox', 'inbox', ['mail'], 'Company email & inbox']"));
   assert.ok(admin.includes('<section data-panel="mail"') && admin.includes('id="mail-root"'));
   assert.ok(admin.includes("if (tab === 'mail' && window.LZMail) LZMail.open(sub);"));
-  assert.ok(admin.includes('data-tab="mail"') && admin.includes('assets/mail-app.js?v=3'));
+  assert.ok(admin.includes('data-tab="mail"') && admin.includes('assets/mail-app.js?v=4'));
   assert.ok(admin.includes("hasPerm('email.inbox') || hasPerm('email.send')"));
 });
 

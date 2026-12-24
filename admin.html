@@ -451,7 +451,7 @@
 <script src="assets/marketing-automation-app.js?v=1"></script>
 <script src="assets/events-app.js?v=2"></script>
 <script src="assets/surveys-feedback-app.js?v=2"></script>
-<script src="assets/mail-app.js?v=3"></script>
+<script src="assets/mail-app.js?v=4"></script>
 <script src="assets/loyalty-gift-cards-app.js?v=1"></script>
 <script src="assets/crm-app.js?v=3"></script>
 <script src="assets/product-lifecycle-app.js?v=1"></script>
@@ -518,6 +518,7 @@
 <script src="assets/equity-app.js?v=1"></script>
 <script>
 (function () {
+  var WORK_DOMAIN = 'lytmoz.com', WORK_RE = /@lytmoz\.com$/i; // staff work addresses (HQ's own inbox)
   var sb = LZ.sb, check = LZ.check, esc = LZ.esc, money = LZ.money, when = LZ.when;
   // Lytmoz dialogs and notifications (assets/lz-ui.js), one handle per area so each pop-up names where it comes from
   var UIhq = LZ.ui.for('Lytmoz HQ', 'home'), UIbill = LZ.ui.for('Billing', 'billing'), UIorg = LZ.ui.for('Organization', 'org'),
@@ -1354,10 +1355,10 @@
   function inviteLink(i) { return location.origin + '/join.html?t=' + i.token; }
   function inviteText(i) {
     var d = co.depts.filter(function (x) { return x.id === i.department_id; })[0];
-    return 'Hello ' + i.name + ', you have been invited to join Lytmoz as ' + (d ? (i.kind === 'lead' ? 'a team lead' : i.kind === 'mentor' ? 'a mentor' : 'a member') + ' of the ' + d.name + ' department' + (i.title ? ' (' + i.title + ')' : '') : posTitle(i.position_id) || i.title || 'a member of the leadership') + '.\n\nAccept your invitation and set up your account here:\n' + inviteLink(i) + '\n\nThis link is for you only and expires on ' + dayFmt(i.expires_at) + '.';
+    return 'Hello ' + i.name + ', you have been invited to join Lytmoz as ' + (d ? (i.kind === 'lead' ? 'a team lead' : i.kind === 'mentor' ? 'a mentor' : 'a member') + ' of the ' + d.name + ' department' + (i.title ? ' (' + i.title + ')' : '') : posTitle(i.position_id) || i.title || 'a member of the leadership') + '.' + (i.work_local ? '\n\nYour Lytmoz email will be ' + i.work_local + '@' + WORK_DOMAIN + '. You will sign in to HQ with it, and mail sent to it arrives in your Lytmoz inbox.' : '') + '\n\nAccept your invitation and set up your account here:\n' + inviteLink(i) + '\n\nThis link is for you only and expires on ' + dayFmt(i.expires_at) + '.';
   }
   function inviteShare(i) {
-    return '<div class="card stack" style="border-color:var(--copper);gap:12px"><strong>Invitation ready for ' + esc(i.name) + '</strong><p class="muted" style="margin:0;font-size:14px">Send this link to them. It works once, only for ' + esc(i.email) + ', until ' + dayFmt(i.expires_at) + '.</p>' +
+    return '<div class="card stack" style="border-color:var(--copper);gap:12px"><strong>Invitation ready for ' + esc(i.name) + '</strong><p class="muted" style="margin:0;font-size:14px">Send this link to them. It works once, only for ' + esc(i.email) + ', until ' + dayFmt(i.expires_at) + '.' + (i.work_local ? ' They will sign in to HQ with ' + esc(i.work_local + '@' + WORK_DOMAIN) + '.' : '') + '</p>' +
       '<input readonly value="' + esc(inviteLink(i)) + '" onclick="this.select()" aria-label="Invitation link">' +
       '<div class="row" style="gap:10px"><button type="button" class="btn small" data-inv-copy="' + i.id + '">Copy link</button><a class="btn small ghost" href="mailto:' + encodeURIComponent(i.email) + '?subject=' + encodeURIComponent('Your invitation to join Lytmoz') + '&body=' + encodeURIComponent(inviteText(i)) + '">Send by email</a><a class="btn small ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(inviteText(i)) + '">Send on WhatsApp</a></div></div>';
   }
@@ -1494,7 +1495,8 @@
     if (!co.depts.length) return '<div class="card"><p class="muted" style="margin:0">Create a department first, then invite people into it.</p></div>';
     var sec = function (n, t) { return '<h3 class="inv-sec"><span>' + n + '</span>' + t + '</h3>'; };
     return '<form id="co-invite-form" class="card stack" style="gap:14px"><div><h2 style="font-size:18px">Invite a member</h2><p class="muted" style="margin:4px 0 0;font-size:14px">People join Lytmoz by invitation only, as organization members, not clients. The position you choose sets their level, department, workspace and permissions; you can adjust this person\'s placement without changing the position for everyone.</p></div>' +
-      sec(1, 'Personal information') + '<div class="row" style="gap:12px"><label style="flex:1 1 200px">Full name<input name="name" required maxlength="120"></label><label style="flex:1 1 220px">Email address<input type="email" name="email" required maxlength="200"></label><label style="flex:1 1 160px"><span>Phone <span class="muted" style="font-weight:400">· optional</span></span><input type="tel" name="phone" maxlength="40" placeholder="024 000 0000"></label></div>' +
+      sec(1, 'Personal information') + '<div class="row" style="gap:12px"><label style="flex:1 1 200px">Full name<input name="name" id="inv-name" required maxlength="120"></label><label style="flex:1 1 220px"><span>Personal email <span class="muted" style="font-weight:400">· the invitation goes here</span></span><input type="email" name="email" required maxlength="200"></label><label style="flex:1 1 160px"><span>Phone <span class="muted" style="font-weight:400">· optional</span></span><input type="tel" name="phone" maxlength="40" placeholder="024 000 0000"></label></div>' +
+      '<label><span>Work email <span class="muted" style="font-weight:400">· their HQ sign-in and inbox</span></span><span class="row" style="gap:6px;align-items:center"><input name="work" id="inv-work" maxlength="64" pattern="[A-Za-z0-9]([A-Za-z0-9._\\-]{0,62}[A-Za-z0-9])?" placeholder="kofi" autocapitalize="none" spellcheck="false" style="flex:1;min-width:0"><span class="muted" style="flex:none">@' + WORK_DOMAIN + '</span></span><span class="muted" style="font-weight:400;font-size:12.5px">They sign in to HQ with this address, and its mail lands in their inbox. Leave it empty to let them sign in with their personal email.</span></label>' +
       sec(2, 'Organizational placement') + '<label>Position<select name="position" id="inv-pos" required>' + seatOptions() + '</select></label><p class="msg" id="inv-warn" role="status" style="margin:0" hidden></p>' +
       '<p class="muted" id="inv-lead-note" style="margin:0;font-size:13.5px" hidden>Board and executive positions sit above the departments, so there is no department or team to choose.</p>' +
       '<div class="row" id="inv-dept-row" style="gap:12px"><label style="flex:2 1 200px">Department<select name="department" id="inv-dept">' + deptOpts(null, 'No department yet') + '</select></label><label style="flex:2 1 180px">Team<select name="team" id="inv-team">' + teamOpts(null) + '</select></label>' +
@@ -1596,7 +1598,7 @@
       f.querySelector('button[type=submit]').disabled = true;
       sb.from('staff_invites').insert({ name: f.name.value.trim(), email: f.email.value.trim().toLowerCase(), phone: f.phone.value.trim() || null, department_id: lead ? null : (+f.department.value || null), team_id: lead ? null : (+f.team.value || null),
         kind: f.kind.value === 'lead' ? 'lead' : resp.indexOf('Mentors new members') >= 0 ? 'mentor' : 'member', title: f.title.value.trim() || posTitle(+f.position.value) || null,
-        reports_to: f.reports.value || (auto ? auto.id : null), mentor: f.mentor.value || null, responsibilities: resp, invited_by: co.me.id, position_id: +f.position.value || null }).select().single().then(check)
+        reports_to: f.reports.value || (auto ? auto.id : null), mentor: f.mentor.value || null, responsibilities: resp, invited_by: co.me.id, position_id: +f.position.value || null, work_local: (f.work.value || '').trim().toLowerCase().split('@')[0] || null }).select().single().then(check)
         .then(function (row) { co.shareInvite = row.id; co.ptab = 'inv'; co.itab = 'pending'; return loadCompany(); })
         .catch(function (err) { coErr(f, /staff_invites_one/.test(err.message) ? new Error('That person already has an open invitation. Use Send again under Invitations.') : err); });
     }
@@ -1878,6 +1880,14 @@
       '<div><span class="k">Permissions</span>' + (Object.keys(perms).length ? '<ul class="pf-list">' + Object.keys(perms).map(function (k) { return '<li>' + esc(permLabel(k)) + '</li>'; }).join('') + '</ul>' : '<p class="muted" style="margin:4px 0 0;font-size:13.5px">Only their own work and department.</p>') + '</div>' +
       '<p class="muted" style="margin:0;font-size:12.5px">Set automatically from the ' + esc(p.title) + ' position in the Position Catalogue.</p>';
   }
+  // Invite form: suggest the work email from the first name until the owner types their own.
+  document.addEventListener('input', function (e) {
+    var t = e.target; if (!t) return;
+    if (t.id === 'inv-work') { t.dataset.own = t.value ? '1' : ''; return; }
+    if (t.id !== 'inv-name') return;
+    var w = $('inv-work'); if (!w || w.dataset.own) return;
+    w.value = (t.value.trim().split(/\s+/)[0] || '').normalize('NFKD').replace(/[^A-Za-z0-9]/g, '').toLowerCase().slice(0, 64);
+  });
   document.addEventListener('change', function (e) {
     var t = e.target; if (!t) return;
     if (t.id === 'inv-pos' || t.id === 'inv-dept' || t.id === 'inv-rep') return seatSync();
@@ -4087,7 +4097,11 @@
       return orgRole(p).then(function (role) {
         if (!role) { sb.auth.signOut(); throw new Error('This login is for the Lytmoz team. Clients use the client portal.'); }
         if (role === 'suspended') { sb.auth.signOut(); throw new Error('Your access to Lytmoz is paused. Please speak to the owner.'); }
-        return (window.LZOwner ? LZOwner.gate() : Promise.resolve()).then(function () { showApp(p, role); });
+        return (window.LZOwner ? LZOwner.gate() : Promise.resolve()).then(function () {
+          showApp(p, role);
+          // Staff who sign in with their work address land in their inbox.
+          if (role !== 'owner' && WORK_RE.test(p.email || '')) setTimeout(function () { goTo('mail'); }, 400);
+        });
       });
     });
   }
@@ -4104,6 +4118,8 @@
   $('forgot').addEventListener('click', function () {
     var email = $('login-form').email.value.trim();
     if (!email) return LZ.setMsg($('login-msg'), 'Type your email above, then tap “Forgot password?” again.', 'err');
+    // A work address's mail can only be read after signing in, so its reset comes from the owner, not by email.
+    if (WORK_RE.test(email)) return LZ.setMsg($('login-msg'), 'For ' + email.toLowerCase() + ', the owner sends you a new sign-in link from HQ. Ask them on WhatsApp or by phone.', 'ok');
     sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }).then(check)
       .then(function () { showCode(email, 'If that email has an HQ account, a code is on its way. Check your inbox and spam.'); })
       .catch(function (err) { LZ.setMsg($('login-msg'), err.message, 'err'); });

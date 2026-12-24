@@ -6,18 +6,18 @@
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('Email & Inbox', 'inbox'), $ = function (id) { return document.getElementById(id); };
-  var S = { ctx: null, error: null, view: 'home', rows: null, cur: null, draft: null, syncing: false, synced: 0, note: '', alias: null, edit: null, staff: null, newKey: null };
+  var S = { ctx: null, error: null, view: 'home', rows: null, cur: null, draft: null, syncing: false, synced: 0, note: '', alias: null, edit: null, staff: null, newKey: null, logins: null, link: null };
   var WORKER_CODE = '/cloudflare/hq-mail-worker.js';
   var LIST_COLS = 'id, direction, mailbox, from_addr, from_name, to_addrs, cc_addrs, subject, body_text, is_read, archived, status, error, attachments, created_at, sent_at, in_reply_to, alias_id';
 
   function root() { return $('mail-root'); }
   function rpc(n, a) { return sb.rpc(n, a || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
   function friendly(e) { var m = e && e.message || 'Something went wrong.'; if (/schema cache|PGRST202|Could not find the function|hq_mail/i.test(m)) return 'Email & Inbox needs its database update before it can be used.'; if (/42501|permission/i.test(m)) return 'Your account does not have permission to do that.'; return m; }
-  function callFn(body) {
+  function callFn(body, fn) {
     return sb.auth.getSession().then(function (s) {
       var h = { 'Content-Type': 'application/json', apikey: LZ.cfg.supabaseKey };
       if (s.data.session) h.Authorization = 'Bearer ' + s.data.session.access_token;
-      return fetch(LZ.cfg.supabaseUrl + '/functions/v1/mail', { method: 'POST', headers: h, body: JSON.stringify(body) })
+      return fetch(LZ.cfg.supabaseUrl + '/functions/v1/' + (fn || 'mail'), { method: 'POST', headers: h, body: JSON.stringify(body) })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong'); return d; }); });
     });
   }
@@ -186,6 +186,7 @@
       (c.can.manage ? '<button type="button" class="btn small" data-mail-alias-new>Add an address</button>' : '') + '</div>' +
       '<p class="muted" style="margin:0;font-size:13.5px">Mail to any address @' + esc(c.domain || 'your domain') + ' already reaches HQ, so an address costs nothing. Add one to give it its own name, its own inbox and the staff who answer it.</p>' +
       (S.note ? '<p class="msg" role="status" style="margin:0">' + esc(S.note) + '</p>' : '') +
+      (c.can.owner ? logins() : '') +
       (c.can.owner && own(c) ? '<div class="card stack" style="gap:6px"><strong>HQ inbox key</strong><div style="font-size:13.5px">The hq-mail worker in Cloudflare uses this key to hand mail to HQ. Key ' + keyBox(c) + '</div></div>' : '') +
       '<div class="stack" style="gap:8px">' + list.map(function (a) {
         var ppl = a.members || [];
@@ -195,6 +196,26 @@
           (c.can.manage ? '<button type="button" class="btn small ghost" data-mail-alias-edit="' + a.id + '">Edit</button>' : '') + '</div></div>';
       }).join('') + '</div>';
   }
+  // Staff who sign in with their work address: a new sign-in link when they forget their password, and ending the
+  // address when they leave. Owner only; the staff-access function checks the owner again.
+  function waLink(phone, text) { var d = String(phone || '').replace(/\D/g, ''); if (/^0\d{9}$/.test(d)) d = '233' + d.slice(1); return 'https://wa.me/' + (d.length >= 9 ? d : '') + '?text=' + encodeURIComponent(text); }
+  function logins() {
+    var l = S.logins;
+    if (l === null) return '<div class="card"><p class="muted" style="margin:0">Loading work sign-ins…</p></div>';
+    var k = S.link, linkBox = k ? '<div class="card stack" style="gap:8px;border-color:var(--copper)"><strong>New sign-in link for ' + esc(k.name) + '</strong>' +
+      '<input readonly id="mail-signin-link" value="' + esc(k.link) + '" onfocus="this.select()" aria-label="Sign-in link">' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-mail-link-copy>Copy link</button><a class="btn small ghost" target="_blank" rel="noopener" href="' + esc(waLink(k.phone, 'Hello ' + k.name + ', here is your new Lytmoz HQ sign-in link. Open it and choose a new password, then sign in with ' + k.email + ':\n' + k.link)) + '">Send on WhatsApp</a><button type="button" class="btn small ghost" data-mail-link-done>Done</button></div>' +
+      '<small class="muted">It works once and only for ' + esc(k.email) + '. Send it only to ' + esc(k.name) + '.</small></div>' : '';
+    return '<div class="card stack" style="gap:8px"><strong>Work sign-ins</strong><p class="muted" style="margin:0;font-size:13.5px">Staff who sign in to HQ with their work address. Their address is also their inbox.</p>' +
+      (l.length ? l.map(function (p) {
+        return '<div class="stack" style="gap:6px;border-top:1px solid var(--line);padding-top:8px"><div class="row" style="justify-content:space-between;gap:8px;align-items:center"><strong style="overflow-wrap:anywhere">' + esc(p.name) + '</strong>' + (p.status === 'active' ? '<span class="pill green">Can sign in</span>' : '<span class="pill amber">Paused</span>') + '</div>' +
+          '<small class="muted" style="overflow-wrap:anywhere">' + esc(p.address) + (p.personal_email ? ' · invited at ' + esc(p.personal_email) : '') + '</small>' +
+          '<div class="row" style="gap:8px;flex-wrap:wrap">' + (p.status === 'active' ? '<button type="button" class="btn small ghost" data-mail-signin="' + esc(p.id) + '">New sign-in link</button>' : '') + '<button type="button" class="btn small ghost" data-mail-left="' + esc(p.id) + '">They left</button></div></div>';
+      }).join('') : '<p class="muted" style="margin:0;font-size:13.5px">Nobody signs in with a work address yet. Give one when you invite someone in People &amp; Roles.</p>') + '</div>' + linkBox;
+  }
+  function loadLogins() { if (!S.ctx || !S.ctx.can.owner) return Promise.resolve(); return rpc('mail_work_logins').then(function (l) { S.logins = l || []; }, function () { S.logins = []; }); }
+  function loginOf(id) { return (S.logins || []).filter(function (p) { return p.id === id; })[0] || null; }
+
   function aliasForm() {
     var a = S.edit || {}, c = S.ctx, chosen = (a.members || []).map(function (p) { return p.id; });
     var staff = S.staff;
@@ -237,12 +258,20 @@
   function quote(m) { return '\n\nOn ' + new Date(m.created_at).toLocaleString() + ', ' + (m.from_name || m.from_addr) + ' wrote:\n' + String(m.body_text || '').split('\n').slice(0, 200).map(function (l) { return '> ' + l; }).join('\n'); }
 
   document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-mail-view],[data-mail-write],[data-mail-open],[data-mail-home],[data-mail-back],[data-mail-sync],[data-mail-reply],[data-mail-archive],[data-mail-unread],[data-mail-file],[data-mail-retry],[data-mail-retry-load],[data-mail-alias],[data-mail-alias-new],[data-mail-alias-edit],[data-mail-alias-remove],[data-mail-key-new],[data-mail-key-copy],[data-mail-key-done]');
+    var b = e.target.closest('[data-mail-view],[data-mail-write],[data-mail-open],[data-mail-home],[data-mail-back],[data-mail-sync],[data-mail-reply],[data-mail-archive],[data-mail-unread],[data-mail-file],[data-mail-retry],[data-mail-retry-load],[data-mail-alias],[data-mail-alias-new],[data-mail-alias-edit],[data-mail-alias-remove],[data-mail-key-new],[data-mail-key-copy],[data-mail-key-done],[data-mail-signin],[data-mail-left],[data-mail-link-copy],[data-mail-link-done]');
     if (!b || !root() || !root().contains(b) && !b.closest('[data-panel="mail"]')) return;
-    if (b.dataset.mailView) { S.view = b.dataset.mailView; S.cur = null; S.note = ''; S.edit = null; if (S.view === 'aliases') { load().then(paint); return; } list().then(paint); if (S.view === 'inbox') sync(false); return; }
+    if (b.dataset.mailView) { S.view = b.dataset.mailView; S.cur = null; S.note = ''; S.edit = null; if (S.view === 'aliases') { S.link = null; load().then(loadLogins).then(paint); return; } list().then(paint); if (S.view === 'inbox') sync(false); return; }
     if (b.dataset.mailAlias) { var k = b.dataset.mailAlias; S.alias = k === 'all' ? null : k === 'other' ? 'other' : +k; if (!/^(inbox|archived|sent)$/.test(S.view)) S.view = rd() ? 'inbox' : 'sent'; S.cur = null; S.note = ''; list().then(paint); return; }
     if (b.hasAttribute('data-mail-alias-new')) { editAlias({}); return; }
     if (b.hasAttribute('data-mail-key-new')) { makeKey(); return; }
+    if (b.dataset.mailSignin) { var sp = loginOf(b.dataset.mailSignin); if (!sp) return;
+      UI.confirm({ title: 'Make a new sign-in link for ' + sp.name + '?', points: ['Use this when they forgot their password. The link lets them choose a new one.', 'It works once, only for ' + sp.address + '. Send it only to them, on WhatsApp or by phone.', 'Their old password stops working once they choose a new one.'], action: 'Make the link', run: function () {
+        return callFn({ action: 'signin_link', person: sp.id }, 'staff-access').then(function (d) { S.link = d; paint(); }); }, done: 'Link ready. Send it to them.' }); return; }
+    if (b.dataset.mailLeft) { var lp = loginOf(b.dataset.mailLeft); if (!lp) return;
+      UI.confirm({ title: 'End ' + lp.address + '?', danger: true, points: [lp.name + ' can no longer sign in to HQ, from now on.', 'Their mail and history stay in HQ. New mail to ' + lp.address + ' comes to you.', 'You can give the address to the next person when you invite them.', 'To bring ' + lp.name + ' back, invite them again.'], action: 'End the address', run: function () {
+        return callFn({ action: 'end', person: lp.id }, 'staff-access').then(function () { S.link = null; S.note = lp.address + ' ended. ' + lp.name + ' can no longer sign in.'; return load(); }).then(loadLogins).then(paint); }, done: 'Address ended.' }); return; }
+    if (b.hasAttribute('data-mail-link-copy')) { var li = $('mail-signin-link'); if (li) { li.select(); (navigator.clipboard ? navigator.clipboard.writeText(S.link.link) : Promise.reject()).then(function () { b.textContent = 'Copied'; }, function () { document.execCommand && document.execCommand('copy'); b.textContent = 'Copied'; }); } return; }
+    if (b.hasAttribute('data-mail-link-done')) { S.link = null; paint(); return; }
     if (b.hasAttribute('data-mail-key-copy')) { var ki = $('mail-key'); if (ki) { ki.select(); (navigator.clipboard ? navigator.clipboard.writeText(S.newKey) : Promise.reject()).then(function () { b.textContent = 'Copied'; }, function () { document.execCommand && document.execCommand('copy'); b.textContent = 'Copied'; }); } return; }
     if (b.hasAttribute('data-mail-key-done')) { S.newKey = null; load().then(paint); return; }
     if (b.dataset.mailAliasEdit) { editAlias(aliasOf(+b.dataset.mailAliasEdit)); return; }

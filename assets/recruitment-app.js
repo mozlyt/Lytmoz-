@@ -8,6 +8,9 @@
 // Hiring links (24 Dec 2026): the invitation names the work address; interviewers score the position's own requirements;
 // the position's starter pack becomes checklist steps that tick themselves (work address, training, rules accepted);
 // HR hands equipment over, optionally recording the asset from Fixed Assets; the new person accepts the company rules.
+// Offer letters (24 Dec 2026): at the Offer stage HR makes the offer (pay, start date, probation, leave, last day to
+// answer); HQ writes the letter and gives a private link to send by WhatsApp or email. The hire accepts on offer.html by
+// typing their name, which marks them hired; HR can also record a paper acceptance. The staff invitation comes after.
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('Recruitment', 'user-plus'), F = function () { return LZ.frame; };
@@ -56,13 +59,28 @@
   function cand(id) { return (S.data.candidates || []).find(function (c) { return String(c.id) === String(id); }); }
   function job(id) { return (S.data.jobs || []).find(function (j) { return String(j.id) === String(id); }); }
   function stagePill(s) { var t = s === 'hired' ? 'green' : s === 'offer' || s === 'interview' ? 'amber' : s === 'rejected' || s === 'withdrawn' ? 'grey' : 'grey'; return '<span class="pill ' + t + '">' + esc(SL[s] || s) + '</span>'; }
+  var FREQ = { monthly: 'per month', weekly: 'per week', daily: 'per day', hourly: 'per hour' };
+  function day(d) { return d ? new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; }
+  function money(o) { return o.currency + ' ' + Number(o.pay).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (FREQ[o.frequency] || ''); }
+  function offerLine(o) {
+    if (!o) return '';
+    var st = { sent: 'Offer sent, answer by ' + day(o.expires_on), accepted: (o.recorded ? 'Offer accepted on paper ' : 'Offer accepted ') + day(String(o.responded_at || '').slice(0, 10)), declined: 'Offer declined', withdrawn: 'Offer withdrawn', expired: 'Offer ended on ' + day(o.expires_on) }[o.status] || o.status;
+    return st + ' · ' + money(o) + ' · starts ' + day(o.start_on);
+  }
+  function offerLink(c) { return c && c.offer && c.offer.token ? location.origin + '/offer.html?t=' + c.offer.token : ''; }
+  function waNumber(ph) { var d = String(ph || '').replace(/[^0-9]/g, ''); if (/^0\d{9}$/.test(d)) d = '233' + d.slice(1); return d.length >= 10 ? d : ''; }
+  function addDays(n) { var t = new Date(); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); }
   function cActs(c) {
     var d = S.data, b = [btn('data-rc-act="view" data-id="' + c.id + '"', 'Details')], open_ = ['hired', 'rejected', 'withdrawn'].indexOf(c.stage) < 0;
     (c.interviews || []).forEach(function (i) { if (i.mine && !i.scored_by_me && i.status === 'scheduled' && new Date(i.starts_at) < new Date()) b.push(btn('data-rc-act="score" data-id="' + i.id + '" data-name="' + esc(c.name) + '"', 'Score', true)); });
     if (d.can_manage && open_ && !c.purged) {
       var next = { applied: 'screening', screening: 'interview', interview: 'offer', offer: 'hired' }[c.stage];
       if (c.stage !== 'offer') b.push(btn('data-rc-act="interview" data-id="' + c.id + '"', 'Interview'));
-      if (next && next !== 'interview') b.push(btn('data-rc-act="stage" data-to="' + next + '" data-id="' + c.id + '"', next === 'hired' ? 'Mark hired' : 'Move to ' + SL[next], true));
+      if (c.stage === 'offer') {
+        var o = c.offer;
+        if (o && o.status === 'sent') b.push(btn('data-rc-act="offershare" data-id="' + c.id + '"', 'Send offer link', true), btn('data-rc-act="offerpaper" data-id="' + c.id + '"', 'Accepted on paper'), btn('data-rc-act="offerwithdraw" data-id="' + c.id + '"', 'Withdraw offer'));
+        else b.push(btn('data-rc-act="offer" data-id="' + c.id + '"', o ? 'Make a new offer' : 'Make offer letter', true));
+      } else if (next && next !== 'interview') b.push(btn('data-rc-act="stage" data-to="' + next + '" data-id="' + c.id + '"', 'Move to ' + SL[next], true));
       if (c.stage === 'applied') b.push(btn('data-rc-act="stage" data-to="screening" data-id="' + c.id + '"', 'Screening'));
       b.push(btn('data-rc-act="close" data-id="' + c.id + '"', 'Not hired'), btn('data-rc-act="edit" data-id="' + c.id + '"', 'Edit'));
     }
@@ -76,6 +94,7 @@
       { label: 'Offers out', value: cs.filter(function (c) { return c.stage === 'offer'; }).length }]);
     var needs = [];
     cs.forEach(function (c) { (c.interviews || []).forEach(function (i) { if (i.mine && !i.scored_by_me && i.status === 'scheduled' && new Date(i.ends_at) < new Date()) needs.push({ title: 'Score the interview: ' + c.name, meta: c.job, since: i.ends_at, actions: btn('data-rc-act="score" data-id="' + i.id + '" data-name="' + esc(c.name) + '"', 'Score', true) }); }); });
+    if (d.can_manage) cs.filter(function (c) { return c.stage === 'offer' && (!c.offer || c.offer.status !== 'sent'); }).forEach(function (c) { needs.push({ title: (c.offer && c.offer.status === 'declined' ? 'Offer declined: ' : 'Make the offer letter: ') + c.name, meta: c.offer && c.offer.reason ? c.offer.reason : c.job, since: c.updated_at, actions: btn('data-rc-act="offer" data-id="' + c.id + '"', c.offer ? 'Make a new offer' : 'Make offer letter') }); });
     if (canInvite()) cs.filter(function (c) { return c.stage === 'hired' && !c.invited; }).forEach(function (c) { needs.push({ title: 'Send the staff invitation: ' + c.name, meta: 'Hired for ' + c.job, since: c.updated_at, actions: btn('data-rc-act="invite" data-id="' + c.id + '"', 'Send invitation', true) }); });
     var pipe = '<div class="lzf-kpis">' + STAGES.slice(0, 5).map(function (s) { var n = cs.filter(function (c) { return c.stage === s[0]; }).length; return '<div class="lzf-kpi"><span>' + esc(s[1]) + '</span><b>' + n + '</b></div>'; }).join('') + '</div>';
     var feed = (d.events || []).slice(0, 10).map(function (e) { return { when: e.at, ref: e.candidate || 'Jobs', what: e.event.replace(/_/g, ' '), note: e.actor || '' }; });
@@ -83,7 +102,7 @@
   }
   function candidatesTab() {
     var fr = F(), rows = (S.data.candidates || []).map(function (c) { return Object.assign({ stage_key: c.stage, job_key: String(c.job_id) }, c); });
-    return fr.table('rc-cands', [{ k: 'name', label: 'Candidate', html: function (c) { return '<b>' + esc(c.name) + '</b><span class="lzf-sub">' + esc(c.job + (c.avg ? ' · score ' + c.avg + '/5' : '')) + '</span>'; }, text: function (c) { return c.name + ' ' + c.job; } },
+    return fr.table('rc-cands', [{ k: 'name', label: 'Candidate', html: function (c) { return '<b>' + esc(c.name) + '</b><span class="lzf-sub">' + esc(c.job + (c.avg ? ' · score ' + c.avg + '/5' : '')) + '</span>' + (c.offer ? '<span class="lzf-sub" style="display:block">' + esc(offerLine(c.offer)) + '</span>' : ''); }, text: function (c) { return c.name + ' ' + c.job; } },
       { k: 'stage', label: 'Stage', main: true, html: function (c) { return stagePill(c.stage); }, text: function (c) { return SL[c.stage]; } },
       { k: 'source', label: 'From', text: function (c) { return (SRC.find(function (s) { return s[0] === c.source; }) || ['', c.source])[1]; } },
       { k: 'phone', label: 'Contact', text: function (c) { return [c.phone, c.email].filter(Boolean).join(' · '); } },
@@ -174,7 +193,7 @@
         { name: 'cv', label: 'CV link (https, optional)', maxlength: 1000, value: c ? c.cv_link : '' }, { name: 'notes', label: 'Notes', type: 'textarea', maxlength: 2000, value: c ? c.notes : '' }]),
         action: 'Save', run: function (v) { return rpc('rc_candidate_save', { cand_id_: c ? c.id : null, job_id_: c ? c.job_id : Number(v.job), name_: v.name, email_: v.email, phone_: v.phone, source_: v.source, cv_link_: v.cv, notes_: v.notes }); }, done: 'Candidate saved.', after: refresh }); },
     view: function (b) { var c = cand(b.dataset.id); if (!c) return; var fr = F();
-      UI.tell({ title: c.name + ' · ' + (SL[c.stage] || c.stage), points: [c.job, [c.phone, c.email].filter(Boolean).join(' · ') || 'No contact details', c.cv_link ? 'CV: ' + c.cv_link : 'No CV link'].concat(c.notes ? [c.notes] : [])
+      UI.tell({ title: c.name + ' · ' + (SL[c.stage] || c.stage), points: [c.job, [c.phone, c.email].filter(Boolean).join(' · ') || 'No contact details', c.cv_link ? 'CV: ' + c.cv_link : 'No CV link'].concat(c.offer ? [offerLine(c.offer) + (c.offer.status === 'declined' && c.offer.reason ? ' (' + c.offer.reason + ')' : '')] : []).concat(c.notes ? [c.notes] : [])
         .concat((c.interviews || []).map(function (i) { return 'Interview ' + fr.when(i.starts_at) + ' (' + i.status + ')' + (i.meeting_url ? ' · ' + i.meeting_url : '') + ' · ' + (i.panel || []).map(function (p) { return p.name + (p.scored ? ' ✓' : ''); }).join(', ') +
           ((i.scores || []).length ? ' · ' + i.scores.map(function (s) { return s.by + ': ' + REC[s.recommendation] + (s.skills ? ' (' + [s.skills, s.experience, s.attitude, s.communication].join('/') + ')' : '') + ((s.req_scores || []).length ? ' · ' + s.req_scores.map(function (q) { return q.label + ' ' + q.score + '/5'; }).join(', ') : '') + (s.comment ? ' – ' + s.comment : ''); }).join('; ') : ''); })) }); },
     interview: function (b) { var c = cand(b.dataset.id); return UI.ask({ title: 'Interview ' + (c ? c.name : ''), body: 'Each interviewer gets a private Calendar entry and is told.', fields: [
@@ -201,6 +220,41 @@
           return to === 'hired' && v.start && S.ob ? rpc('rc_onboard_start', { cand_: Number(b.dataset.id), profile_: null, start_on_: v.start }) : r; }); }, done: 'Updated.', after: refresh }); },
     close: function (b) { return UI.ask({ title: 'Close this application?', fields: [{ name: 'how', label: 'Outcome', type: 'select', options: [['rejected', 'Not hired'], ['withdrawn', 'Candidate withdrew']], value: 'rejected' }, { name: 'note', label: 'Why (kept with the record)', type: 'textarea', required: true, min: 3, maxlength: 500 }],
         action: 'Close', run: function (v) { return rpc('rc_stage', { cand_: Number(b.dataset.id), stage_: v.how, note_: v.note }); }, done: 'Application closed. Personal details are removed after 12 months.', after: refresh }); },
+    offer: function (b) { var c = cand(b.dataset.id); if (!c) return;
+      var months = [0, 1, 2, 3, 4, 5, 6].map(function (n) { return [String(n), n === 0 ? 'No probation' : n + (n === 1 ? ' month' : ' months')]; });
+      return UI.ask({ title: 'Offer letter for ' + c.name, body: 'HQ writes the letter from the job (' + c.job + ') and these terms, signed by you. You then send the private link by WhatsApp or email.',
+        points: ['They accept by typing their name on the letter, which marks them hired.', 'Their staff invitation comes after they accept.'],
+        fields: [{ name: 'pay', label: 'Pay', type: 'number', required: true, min: 1, inputmode: 'decimal', placeholder: '2500' },
+          { name: 'cur', label: 'Currency', type: 'select', options: [['GHS', 'GHS (cedis)'], ['USD', 'USD'], ['NGN', 'NGN']], value: 'GHS' },
+          { name: 'freq', label: 'Paid', type: 'select', options: [['monthly', 'Per month'], ['weekly', 'Per week'], ['daily', 'Per day'], ['hourly', 'Per hour']], value: 'monthly' },
+          { name: 'start', label: 'Start date', type: 'date', required: true, value: addDays(14) },
+          { name: 'prob', label: 'Probation', type: 'select', options: months, value: '3' },
+          { name: 'leave', label: 'Annual leave (working days, at least 15)', type: 'number', value: 15 },
+          { name: 'until', label: 'Last day to accept', type: 'date', required: true, value: addDays(7) }],
+        action: 'Make the offer', run: function (v) { return rpc('rc_offer_make', { cand_: c.id, pay_: Number(v.pay), currency_: v.cur, frequency_: v.freq, start_on_: v.start, probation_: Number(v.prob), leave_days_: Number(v.leave || 15), expires_on_: v.until }); },
+        done: 'Offer letter ready.', after: function () { return refresh().then(function () { var n = cand(c.id); if (n && n.offer && n.offer.status === 'sent') return ACT.offershare({ dataset: { id: String(c.id) } }); }); } }); },
+    offershare: function (b) { var c = cand(b.dataset.id), link = offerLink(c); if (!link) return;
+      var first = String(c.name).trim().split(/\s+/)[0], text = 'Hello ' + first + ', here is your offer letter from Lytmoz for the ' + c.job + ' position. Please read it and answer by ' + day(c.offer.expires_on) + ': ' + link;
+      var ways = [];
+      if (waNumber(c.phone)) ways.push(['wa', 'WhatsApp to ' + c.phone]);
+      if (c.email) ways.push(['mail', 'Email to ' + c.email]);
+      ways.push(['copy', 'Copy the link']);
+      return UI.ask({ title: 'Send the offer to ' + c.name, body: 'This link opens their letter. Only send it to them.', points: [offerLine(c.offer)],
+        fields: [{ name: 'how', label: 'Send by', type: 'select', options: ways, value: ways[0][0] }], action: 'Open',
+        run: function (v) {
+          if (v.how === 'wa') window.open('https://wa.me/' + waNumber(c.phone) + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+          else if (v.how === 'mail') location.href = 'mailto:' + encodeURIComponent(c.email) + '?subject=' + encodeURIComponent('Your offer from Lytmoz') + '&body=' + encodeURIComponent(text);
+          else if (navigator.clipboard) return navigator.clipboard.writeText(link).catch(function () {});
+          return Promise.resolve();
+        }, done: 'Done.' }); },
+    offerpaper: function (b) { var c = cand(b.dataset.id); if (!c || !c.offer) return;
+      return UI.ask({ title: 'Did ' + c.name + ' accept on paper?', body: 'Use this only when they signed a printed copy of the letter. Keep the signed copy in Documents.',
+        fields: [{ name: 'name', label: 'The name they signed with', required: true, min: 2, maxlength: 120, value: c.name }], action: 'Record acceptance',
+        run: function (v) { return rpc('rc_offer_record', { offer_: c.offer.id, name_: v.name }); }, done: 'Acceptance recorded. They are now hired.', after: refresh }); },
+    offerwithdraw: function (b) { var c = cand(b.dataset.id); if (!c || !c.offer) return;
+      return UI.ask({ title: 'Withdraw the offer to ' + c.name + '?', body: 'Their link stops working. You can make a new offer afterwards.', danger: true,
+        fields: [{ name: 'why', label: 'Why (kept with the record)', type: 'textarea', required: true, min: 3, maxlength: 500 }], action: 'Withdraw offer',
+        run: function (v) { return rpc('rc_offer_withdraw', { offer_: c.offer.id, why_: v.why }); }, done: 'Offer withdrawn.', after: refresh }); },
     invite: function (b) { var c = cand(b.dataset.id); return UI.ask({ title: 'Send the staff invitation to ' + (c ? c.name : '') + '?',
         points: ['The invitation goes to ' + (c && c.email ? c.email : 'their own email') + ' or their WhatsApp.', 'Their work address becomes their only HQ sign-in, and signing in opens its inbox.', 'They get the position\'s duties, rights and starter pack when they join.'],
         fields: [{ name: 'work', label: 'Work address (before @' + dom() + ')', required: true, min: 2, maxlength: 40, value: localFor(c && c.name), placeholder: 'kofi' }], action: 'Create invitation',

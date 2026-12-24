@@ -61,7 +61,9 @@ create or replace function pg_temp.hire(title text, pos bigint, nm text, em text
 declare j bigint; c bigint; begin
  j := public.rc_job_save(null,title,null,pos,'permanent','Amasaman','',1,'open',null);
  c := public.rc_candidate_save(null,j,nm,em,'0240000009','referral','','');
- perform public.rc_stage(c,'offer','GH₵2,500 a month'); perform public.rc_stage(c,'hired','Accepted');
+ perform public.rc_stage(c,'offer','GH₵2,500 a month');
+ -- Since the offer letters migration, the hire is marked hired by accepting the offer.
+ perform public.offer_respond(public.rc_offer_make(c,2500,'GHS','monthly',current_date+7,3,15,current_date+7)->>'token', true, nm);
  return c; end $$;
 grant execute on function pg_temp.hire(text,bigint,text,text) to authenticated;
 insert into v values ('ther',(select id::text from public.positions where title='HL Therapist')),('rec',(select id::text from public.positions where title='HL Receptionist')),

@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/icon-180.png?v=3">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=33">
+<link rel="stylesheet" href="assets/app.css?v=34">
 <style>.bub{max-width:82%;padding:12px 15px;border-radius:16px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word}.bub.me{align-self:flex-end;background:#2A2017;border:1px solid #4A3626}.bub.them{align-self:flex-start;background:#1E1B18;border:1px solid var(--line2)}.bub small{display:block;color:var(--muted);font-size:11px;margin-top:6px}</style>
 <link rel="manifest" href="/app.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
@@ -236,6 +236,10 @@
 </section>
 </section>
 
+<section data-v="community" class="stack" hidden>
+<div class="head"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><div><h1 class="serif h">Community</h1><p class="muted sub">Questions and ideas from Lytmoz clients and partners.</p></div></div>
+<div id="fm-portal" class="stack" style="gap:12px"></div>
+</section>
 <section data-v="more" class="stack" hidden>
 <div class="head"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><div><h1 class="serif h">More</h1><p class="muted sub" id="more-who"></p></div></div>
 <p class="eyebrow" style="margin:6px 0 0">Main menu</p>
@@ -243,6 +247,7 @@
 <button type="button" class="menu-i" data-go="overview"><svg class="ic" aria-hidden="true"><use href="#i-overview"/></svg><span><strong>Overview</strong><small>Your summary</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
 <button type="button" class="menu-i" data-go="projects"><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><span><strong>My projects</strong><small>Progress and updates</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
 <button type="button" class="menu-i" data-go="billing"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><span><strong>Billing</strong><small>Plan and invoices</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+<button type="button" class="menu-i" data-go="community"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span><strong>Community</strong><small>Ask other clients and Lytmoz</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
 <button type="button" class="menu-i" data-go="support"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg><span><strong>Messages</strong><small>Talk to Lytmoz</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
 </div>
 <p class="eyebrow" style="margin:10px 0 0">Account</p>
@@ -329,6 +334,8 @@
 <script src="assets/api.js?v=6"></script>
 <script src="assets/lz-ui.js?v=2"></script>
 <script src="assets/sign-pad.js?v=1"></script>
+<script src="assets/blog-format.js?v=1"></script>
+<script src="assets/forum-portal.js?v=1"></script>
 <script src="assets/chat.js?v=4"></script>
 <script>
 (function () {
@@ -615,7 +622,7 @@
   function show(view) {
     if (!document.querySelector('[data-v="' + view + '"]')) view = 'overview';
     document.querySelectorAll('[data-v]').forEach(function (s) { s.hidden = s.dataset.v !== view; });
-    var navView = ['profile', 'settings', 'contact', 'privacy', 'help'].indexOf(view) >= 0 ? 'more' : view;
+    var navView = ['profile', 'settings', 'contact', 'privacy', 'help', 'community'].indexOf(view) >= 0 ? 'more' : view;
     document.querySelectorAll('.nav-i').forEach(function (b) { if (b.dataset.view === navView) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     try { history.replaceState(null, '', '#' + view); } catch (e) {}
     if (view === 'support') { $('thread').scrollTop = $('thread').scrollHeight; setSeen('support'); badge('support', 0); }

@@ -66,7 +66,8 @@
     }).then(function (res) {
       if (res && res.ok === false) throw new Error(res.error);
       P.state = 'on'; P.busy = false; say('Alerts are on. Tap Send a test alert to check.', 'ok');
-    }).catch(function (err) { P.busy = false; say(err && err.message ? err.message : '', 'err'); });
+    }).catch(function (err) { P.busy = false; say(err && err.message ? err.message : '', 'err'); })
+      .then(function () { return { state: P.state, msg: P.msg, kind: P.kind }; });
   }
   function turnOff() {
     P.busy = true; say('');
@@ -84,6 +85,16 @@
       say('Test alert sent. It should appear on this phone within a few seconds.', 'ok');
     }).catch(function (err) { P.busy = false; say(err.message, 'err'); });
   }
+
+  // For other HQ screens (Email & Inbox shows a "Turn on phone alerts" card): the state of this phone, and the same switch.
+  // state() only looks; it never asks the phone for permission.
+  function state() {
+    if (!can) return Promise.resolve('unsupported');
+    if (Notification.permission === 'denied') return Promise.resolve('blocked');
+    return navigator.serviceWorker.getRegistration('/').then(function (r) { return r ? r.pushManager.getSubscription() : null; })
+      .then(function (sub) { return sub ? 'on' : 'off'; }, function () { return 'off'; });
+  }
+  LZ.pushAlerts = { state: state, turnOn: turnOn };
 
   // Paint whenever the Notifications Center opens.
   function watch() { var s = section(); if (!s) return; new MutationObserver(function () { if (!s.hidden) refresh(); }).observe(s, { attributes: true, attributeFilter: ['hidden'] }); if (!s.hidden) refresh(); }

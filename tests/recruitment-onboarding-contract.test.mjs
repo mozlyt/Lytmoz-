@@ -37,7 +37,8 @@ test('the company email step records an address and never creates a mailbox', ()
 });
 
 test('every onboarding function the screen calls exists and is open to signed-in staff only', () => {
-  const called = [...new Set((js.match(/rpc\('(rc_onboard_[a-z_]+)'/g) || []).map((m) => m.slice(5, -1)))];
+  // rc_onboard_handover came with the hiring links (24 Dec 2026) and is checked in tests/hiring-links.test.mjs.
+  const called = [...new Set((js.match(/rpc\('(rc_onboard_[a-z_]+)'/g) || []).map((m) => m.slice(5, -1)))].filter((f) => f !== 'rc_onboard_handover');
   assert.deepEqual(called.sort(), ['rc_onboard_close', 'rc_onboard_context', 'rc_onboard_item_add', 'rc_onboard_save', 'rc_onboard_start', 'rc_onboard_tick']);
   const grant = sql.slice(sql.lastIndexOf('grant execute on function'));
   for (const fn of called) {

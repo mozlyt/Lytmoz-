@@ -1979,12 +1979,29 @@
       '<div class="row" style="gap:12px"><label style="flex:1 1 200px">Department<select name="dept"><option value="">Any department</option>' + co.depts.map(function (d) { return '<option value="' + d.id + '"' + (d.id === p.department_id ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('') + '</select></label>' +
       '<label style="flex:1 1 200px">Reports to<select name="boss"><option value="">' + (p.level <= 2 ? 'The Owner' : 'Their department head') + '</option>' + others.map(function (x) { return '<option value="' + x.id + '"' + (x.id === p.reports_to_position_id ? ' selected' : '') + '>' + esc(x.title) + '</option>'; }).join('') + '</select></label></div>' +
       '<div class="row" style="gap:12px;align-items:stretch"><label style="flex:1 1 260px">Duties · one per line<textarea name="duties" rows="6" maxlength="2000">' + esc(posLines(p.responsibilities).join('\n')) + '</textarea></label><label style="flex:1 1 260px">Expected deliverables · one per line<textarea name="deliv" rows="6" maxlength="2000">' + esc(posLines(p.deliverables).join('\n')) + '</textarea></label></div>' +
+      catPackFields(p, ck) +
       '<fieldset class="cat-fs"><legend>Workspace: what this position sees</legend><div class="cat-grid">' + Object.keys(BLOCKS).map(function (b) { return ck('b', b, (p.blocks || []).indexOf(b) >= 0 || b === 'duties', ICN(BLOCKS[b][0]) + BLOCKS[b][1], BLOCKS[b][2]); }).join('') + '</div><p class="muted" style="margin:6px 0 0;font-size:13px">Ticking a section also gives the access it needs to show its data.</p></fieldset>' +
       '<fieldset class="cat-fs"><legend>Permissions: what this position may see and do</legend><div class="cat-grid">' + (st.perms || []).map(function (k) { return ck('perm', k.key, perms.indexOf(k.key) >= 0, esc(k.description), '<code>' + esc(k.key) + '</code>'); }).join('') + '</div></fieldset>' +
       '<div class="row"><button class="btn" type="submit">Save position</button>' + (!AUTO_POS[p.code] && !isCEO(p) ? '<button type="button" class="linkish" data-pos-del="' + p.id + '" style="color:var(--muted)">Remove position</button>' : '') + '<p class="msg" role="status" style="margin:0"></p></div></form>' +
       '<div class="stack cat-hold"><h3 style="margin:0;font-size:14px">Held by</h3>' + (AUTO_POS[p.code] ? '<p class="muted" style="margin:0;font-size:13.5px">' + AUTO_POS[p.code] + '</p>' : '') +
       (hs.length ? hs.map(function (h) { var pp = coP(h.profile_id) || { name: 'Former staff member' }; return '<div class="item" style="padding:6px 0">' + avatar(h.profile_id) + '<div class="main"><strong>' + esc(pp.name) + (h.is_acting ? ' <span class="pill grey">Acting</span>' : '') + '</strong><span>' + (h.auto ? esc(h.auto) : 'Since ' + esc(dayFmt(h.starts_on))) + '</span></div>' + (h.id ? asgBtns(h) : '') + '</div>' + asgAsk(h); }).join('') : '<p class="muted" style="margin:0">Nobody yet.</p>') +
       (!AUTO_POS[p.code] ? (opts ? '<form class="row" data-pos-assign="' + p.id + '" style="gap:10px;align-items:flex-end"><label style="flex:2 1 200px">Give this position to<select name="who">' + opts + '</select></label><label class="tog" style="flex:none"><input type="checkbox" name="acting"><span>Acting</span></label><label style="flex:1 1 150px"><span>Acting until <span class="muted" style="font-weight:400">· only if acting</span></span><input type="date" name="until"></label><button class="btn small" type="submit">' + ICN('members') + 'Assign</button><p class="msg" role="status" style="margin:0;flex-basis:100%"></p></form>' : '<p class="muted" style="margin:0;font-size:13.5px">Invite people under <button type="button" class="linkish" data-go="co:people">Members & Staff</button> to give them this position.</p>') : '') + '</div>';
+  }
+  // Hiring links (24 Dec 2026): what a person needs to be hired (interviewers score each line) and the starter pack
+  // a new holder gets on joining: training, company rules to read and accept, shared inboxes and equipment.
+  function catPackFields(p, ck) {
+    var c = st.pack || {}, has = function (arr, id) { return (arr || []).indexOf(id) >= 0; };
+    var grp = function (title, list, name, on, label, sub, empty) {
+      return '<div class="stack" style="gap:2px"><strong style="font-size:13.5px">' + title + '</strong>' + (list && list.length ? '<div class="cat-grid">' + list.map(function (x) { return ck(name, x.id, has(on, x.id), esc(label(x)), sub ? esc(sub(x)) : ''); }).join('') + '</div>' : '<p class="muted" style="margin:0;font-size:13px">' + empty + '</p>') + '</div>';
+    };
+    return '<label>What a person needs for this position · one per line<textarea name="reqs" rows="4" maxlength="2000" placeholder="Deep tissue technique&#10;Talks clients through aftercare">' + esc(posLines(p.requirements).join('\n')) + '</textarea><small class="muted" style="font-weight:400">Interviewers score each line from 1 to 5 in Recruitment.</small></label>' +
+      '<fieldset class="cat-fs"><legend>Starter pack: what a new person in this position gets</legend><div class="stack" style="gap:12px">' +
+      (st.pack ? grp('Training', c.courses, 'pk_c', p.pack_courses, function (x) { return x.title; }, null, 'No training programmes yet. Add them in Learning & Skills.') +
+        grp('Company rules to read and accept', c.rules, 'pk_r', p.pack_rules, function (x) { return x.title; }, function (x) { return x.folder; }, 'No documents yet. Upload rules or a handbook in Documents, in a folder all staff can open.') +
+        grp('Shared inboxes', c.addresses, 'pk_a', p.pack_addresses, function (x) { return x.address; }, function (x) { return x.name || ''; }, 'No shared addresses yet. Add support@ or others in Email & Inbox.')
+        : '<p class="muted" style="margin:0;font-size:13px">Only the owner sets the training, rules and inboxes.</p>') +
+      '<label>Equipment to hand over · one per line<textarea name="kit" rows="3" maxlength="1000" placeholder="Laptop&#10;Uniform">' + esc(posLines(p.pack_equipment).join('\n')) + '</textarea></label>' +
+      '<p class="muted" style="margin:0;font-size:13px">Given when someone takes this position, by invitation or by being assigned. Each item becomes a step on their onboarding checklist in Recruitment, and most tick themselves.</p></div></fieldset>';
   }
   function renderCatalogue() {
     var overrides = (st.grants || []).filter(function (g) { return g.profile_id; }), staffP = co.people.filter(function (p) { return p.level !== 'owner'; });
@@ -2006,8 +2023,11 @@
     blocks.forEach(function (b) { var need = BLOCKS[b][3]; if (need && want.indexOf(need) < 0) want.push(need); });
     var have = catPerms(p), add = want.filter(function (k) { return have.indexOf(k) < 0; }), del = have.filter(function (k) { return want.indexOf(k) < 0; });
     f.querySelector('button[type=submit]').disabled = true;
-    sb.from('positions').update({ title: f.title.value.trim(), level: +f.level.value, summary: f.summary.value.trim() || null, department_id: f.dept.value ? +f.dept.value : null, reports_to_position_id: f.boss.value ? +f.boss.value : null,
-      responsibilities: posLines(f.duties.value).join('\n') || null, deliverables: posLines(f.deliv.value).join('\n') || null, blocks: blocks }).eq('id', id).then(check)
+    var picks = function (n) { return [].slice.call(f.querySelectorAll('input[name="' + n + '"]:checked')).map(function (i) { return +i.value; }); };
+    sb.from('positions').update(Object.assign({ title: f.title.value.trim(), level: +f.level.value, summary: f.summary.value.trim() || null, department_id: f.dept.value ? +f.dept.value : null, reports_to_position_id: f.boss.value ? +f.boss.value : null,
+      responsibilities: posLines(f.duties.value).join('\n') || null, deliverables: posLines(f.deliv.value).join('\n') || null, blocks: blocks,
+      requirements: posLines(f.reqs.value).join('\n').slice(0, 2000) || null, pack_equipment: posLines(f.kit.value).join('\n').slice(0, 1000) || null }, st.pack ? {
+      pack_courses: picks('pk_c'), pack_rules: picks('pk_r'), pack_addresses: picks('pk_a') } : {})).eq('id', id).then(check)
       .then(function () { return add.length ? sb.from('permission_grants').insert(add.map(function (k) { return { permission: k, position_id: id, reason: 'Set in the Position Catalogue' }; })).then(check) : null; })
       .then(function () { return del.length ? sb.from('permission_grants').delete().eq('position_id', id).eq('deny', false).in('permission', del).then(check) : null; })
       .then(loadStruct).then(function () { var m = document.querySelector('[data-cat-edit="' + id + '"] .msg'); if (m) LZ.setMsg(m, 'Saved. People in this position see the change the next time they open HQ.', 'ok'); })
@@ -3781,8 +3801,9 @@
   function loadStruct() {
     if (st.busy) return st.busy;
     st.busy = Promise.all([sb.from('positions').select('*').order('level').order('id').then(check), sb.from('position_assignments').select('*').order('id').then(check), sb.from('teams').select('*').order('name').then(check), sb.from('team_members').select('*').then(check),
-      sb.from('org_permissions').select('*').order('key').then(check, function () { return []; }), sb.from('permission_grants').select('*').order('id').then(check, function () { return []; })])
-      .then(function (r) { st.pos = r[0]; st.asg = r[1]; st.teams = r[2]; st.tm = r[3]; st.perms = r[4] || []; st.grants = r[5] || []; co.perms = st.perms; co.pos = st.pos; st.loaded = true; st.busy = false; renderCompany(); })
+      sb.from('org_permissions').select('*').order('key').then(check, function () { return []; }), sb.from('permission_grants').select('*').order('id').then(check, function () { return []; }),
+      sb.rpc('pos_pack_choices').then(function (x) { return x.error ? null : x.data; }, function () { return null; })])
+      .then(function (r) { st.pos = r[0]; st.asg = r[1]; st.teams = r[2]; st.tm = r[3]; st.perms = r[4] || []; st.grants = r[5] || []; st.pack = r[6]; co.perms = st.perms; co.pos = st.pos; st.loaded = true; st.busy = false; renderCompany(); })
       .catch(function (err) { st.busy = false; $('co-view').innerHTML = '<p class="msg err">' + esc(err.message) + '</p>'; });
     return st.busy;
   }

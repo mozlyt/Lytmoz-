@@ -5,6 +5,9 @@
 // HQ, contract active) and HR ticks the rest, including the company email with its address. Candidates not hired lose
 // their personal details after 12 months. Interviewers see only the candidates they interview; a new hire sees their own
 // checklist under "My first days".
+// Hiring links (24 Dec 2026): the invitation names the work address; interviewers score the position's own requirements;
+// the position's starter pack becomes checklist steps that tick themselves (work address, training, rules accepted);
+// HR hands equipment over, optionally recording the asset from Fixed Assets; the new person accepts the company rules.
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('Recruitment', 'user-plus'), F = function () { return LZ.frame; };
@@ -20,6 +23,9 @@
     return Promise.all([rpc('rc_context'), rpc('rc_onboard_context').catch(function () { return null; })])
       .then(function (r) { S.data = r[0]; S.ob = r[1]; S.error = null; }, function (e) { S.error = friendly(e); });
   }
+  function dom() { return (S.ob && S.ob.mail_domain) || 'lytmoz.com'; }
+  function localFor(name) { return String(name || '').trim().split(/\s+/)[0].toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '').slice(0, 30); }
+  function candOfInterview(id) { return (S.data.candidates || []).find(function (c) { return (c.interviews || []).some(function (i) { return String(i.id) === String(id); }); }); }
   function canInvite() { return !!(S.data && S.data.owner) || !!(S.ob && S.ob.can_invite); }
   function open(sub) { if (sub && /^[a-z]+$/.test(sub)) S.tab = sub; S.home = !sub; var r = root(); if (r) r.innerHTML = '<p class="muted">Loading hiring…</p>'; load().then(paint); }
   function refresh() { if (LZ.frame && LZ.frame.refreshNeeds) LZ.frame.refreshNeeds(); return load().then(paint); }
@@ -95,7 +101,7 @@
   function tick(done) { return '<span class="pill ' + (done ? 'green' : 'grey') + '" aria-label="' + (done ? 'Done' : 'Not done') + '">' + (done ? '✓' : '○') + '</span>'; }
   function obRow(done, label, extra, act) {
     return '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line,#e6e6e6)">' + tick(done) +
-      '<span style="flex:1 1 180px">' + esc(label) + (extra ? '<span class="lzf-sub">' + esc(extra) + '</span>' : '') + '</span>' + (act || '') + '</div>';
+      '<span style="flex:1 1 180px;min-width:0;overflow-wrap:anywhere">' + esc(label) + (extra ? '<span class="lzf-sub" style="display:block">' + esc(extra) + '</span>' : '') + '</span>' + (act || '') + '</div>';
   }
   function obCard(o) {
     var fr = F(), m = S.ob.can_manage && o.status === 'open', inv = o.invite === 'accepted' || o.invite === 'not_needed' || o.invite === 'pending' || o.invite === 'sent';
@@ -106,8 +112,14 @@
     rows.push(obRow(o.contract === 'active', 'Employment contract active', o.contract === 'draft' ? 'Drafted in Employees & Contracts, not active yet.' : o.contract === 'active' ? 'Active in Employees & Contracts.' : 'Add it in Employees & Contracts once they have joined.',
       m && o.contract !== 'active' && o.joined ? btn('data-go="employees"', 'Open Employees & Contracts') : ''));
     (o.items || []).forEach(function (it) {
-      var extra = it.done ? [it.key === 'email' && it.value ? it.value : '', it.by ? 'by ' + it.by : '', it.done_at ? fr.when(it.done_at) : ''].filter(Boolean).join(' · ') : '';
-      rows.push(obRow(it.done, it.label, extra, m ? btn('data-rc-act="obtick" data-id="' + it.id + '" data-key="' + esc(it.key) + '" data-done="' + (it.done ? '1' : '') + '"', it.done ? 'Undo' : (it.key === 'email' ? 'Enter address' : 'Done'), !it.done) : ''));
+      var kit = it.ref_kind === 'equipment' || it.key === 'equipment', rule = it.ref_kind === 'rule';
+      var extra = it.done ? [it.value && (it.key === 'email' || kit || it.ref_kind === 'address') && it.label.indexOf(it.value) < 0 ? it.value : '', it.by ? 'by ' + it.by : (it.auto ? 'ticked itself' : ''), it.done_at ? fr.when(it.done_at) : ''].filter(Boolean).join(' · ')
+        : it.key === 'email' ? 'Ticks itself once they sign in with their work address.' : it.ref_kind === 'course' ? 'Ticks itself when they finish it in Learning & Skills.' : rule ? (o.mine ? 'Read it in Documents, then accept it here.' : 'Ticks itself when ' + o.name + ' accepts it.') : '';
+      var act = '';
+      if (rule && o.mine && !it.done && o.status === 'open') act = btn('data-go="documents"', 'Open Documents') + btn('data-rc-act="ruleok" data-id="' + it.ref_id + '" data-label="' + esc(it.label.replace(/^Read and accept: /, '')) + '"', 'I have read it', true);
+      else if (m && !rule) act = kit && !it.done ? btn('data-rc-act="handover" data-id="' + it.id + '" data-label="' + esc(it.label.replace(/^Hand over: /, '')) + '"', 'Hand over', true)
+        : btn('data-rc-act="obtick" data-id="' + it.id + '" data-key="' + esc(it.key) + '" data-done="' + (it.done ? '1' : '') + '"', it.done ? 'Undo' : (it.key === 'email' ? 'Enter address' : 'Done'), !it.done);
+      rows.push(obRow(it.done, it.label, extra, act));
     });
     var head = '<p class="muted" style="margin:0 0 6px">' + esc([o.job_title, o.start_on ? 'Starts ' + fr.when(o.start_on) : 'No start date yet', o.company_email ? 'Company email: ' + o.company_email : ''].filter(Boolean).join(' · ')) + '</p>' +
       (o.note ? '<p style="margin:0 0 6px;font-size:14px">' + esc(o.note) + '</p>' : '') +
@@ -121,7 +133,7 @@
     var fr = F(), ob = S.ob || {}, list = ob.onboarding || [];
     if (!list.length) return fr.empty(ob.can_manage ? 'No onboarding yet. A checklist starts when you mark a candidate hired, or with "+ Onboard someone on staff".' : 'Nothing here yet.');
     var open_ = list.filter(function (o) { return o.status === 'open'; }), closed = list.filter(function (o) { return o.status !== 'open'; });
-    return (ob.can_manage ? '<p class="muted" style="margin:0;font-size:13px">Invitation, joining and contract tick themselves. Tick the company email once the mailbox exists, and enter its address.</p>' : '') +
+    return (ob.can_manage ? '<p class="muted" style="margin:0;font-size:13px">Invitation, joining, contract, work address, training and company rules tick themselves. The position\'s starter pack (set in the Position Catalogue) adds its own steps. You tick the rest, and hand equipment over.</p>' : '') +
       open_.map(obCard).join('') + (closed.length ? fr.section('Finished and cancelled', closed.map(obCard).join(''), { open: false, count: closed.length }) : '');
   }
   function ob(id) { return ((S.ob || {}).onboarding || []).find(function (o) { return String(o.id) === String(id); }); }
@@ -139,7 +151,7 @@
     var acts = d.can_manage ? '<div class="row lzf-actions">' + btn('data-rc-act="edit"', '+ Candidate', true) + btn('data-rc-act="job"', '+ Job') +
       (ob.can_manage ? btn('data-rc-act="obstart"', '+ Onboard someone on staff') : '') + '</div>' : '';
     return '<div class="lzf">' + fr.tabs(tabs, S.tab, 'data-rc-tab') + (window.LZHome && (d.can_view || d.can_manage) ? window.LZHome.backTo('Recruitment home', 'data-rc-home') : '') + acts + body +
-      '<details class="muted" style="font-size:13px"><summary>What this app does and does not do</summary><p>Recruitment tracks jobs and candidates, books interviews into each interviewer\'s Calendar with a free video link, and collects scorecards. When someone is hired, the owner, or HR with the invitation right, sends the normal staff invitation; Recruitment never creates accounts. HR can only invite into positions below their own level that carry no rights HR does not already hold. Each hire gets an onboarding checklist. The company email step only records the address once the mailbox exists; Recruitment never creates mailboxes. Candidates not hired keep their details for 12 months, then the details are removed.</p></details></div>';
+      '<details class="muted" style="font-size:13px"><summary>What this app does and does not do</summary><p>Recruitment tracks jobs and candidates, books interviews into each interviewer\'s Calendar with a free video link, and collects scorecards. When someone is hired, the owner, or HR with the invitation right, sends the normal staff invitation; Recruitment never creates accounts. HR can only invite into positions below their own level that carry no rights HR does not already hold. Each hire gets an onboarding checklist, with the starter pack the owner set on the position: training, company rules to read and accept, shared inboxes and equipment. The invitation names the work address, which becomes the person\'s only HQ sign-in and opens its inbox. Candidates not hired keep their details for 12 months, then the details are removed.</p></details></div>';
   }
   function localDT(d) { var z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 16); }
   var ACT = {
@@ -164,7 +176,7 @@
     view: function (b) { var c = cand(b.dataset.id); if (!c) return; var fr = F();
       UI.tell({ title: c.name + ' · ' + (SL[c.stage] || c.stage), points: [c.job, [c.phone, c.email].filter(Boolean).join(' · ') || 'No contact details', c.cv_link ? 'CV: ' + c.cv_link : 'No CV link'].concat(c.notes ? [c.notes] : [])
         .concat((c.interviews || []).map(function (i) { return 'Interview ' + fr.when(i.starts_at) + ' (' + i.status + ')' + (i.meeting_url ? ' · ' + i.meeting_url : '') + ' · ' + (i.panel || []).map(function (p) { return p.name + (p.scored ? ' ✓' : ''); }).join(', ') +
-          ((i.scores || []).length ? ' · ' + i.scores.map(function (s) { return s.by + ': ' + REC[s.recommendation] + (s.skills ? ' (' + [s.skills, s.experience, s.attitude, s.communication].join('/') + ')' : '') + (s.comment ? ' – ' + s.comment : ''); }).join('; ') : ''); })) }); },
+          ((i.scores || []).length ? ' · ' + i.scores.map(function (s) { return s.by + ': ' + REC[s.recommendation] + (s.skills ? ' (' + [s.skills, s.experience, s.attitude, s.communication].join('/') + ')' : '') + ((s.req_scores || []).length ? ' · ' + s.req_scores.map(function (q) { return q.label + ' ' + q.score + '/5'; }).join(', ') : '') + (s.comment ? ' – ' + s.comment : ''); }).join('; ') : ''); })) }); },
     interview: function (b) { var c = cand(b.dataset.id); return UI.ask({ title: 'Interview ' + (c ? c.name : ''), body: 'Each interviewer gets a private Calendar entry and is told.', fields: [
         { name: 'at', label: 'Starts', type: 'datetime-local', required: true, value: localDT(new Date(Date.now() + 86400000)) }, { name: 'mins', label: 'Minutes', type: 'number', value: 45 },
         { name: 'who', label: 'Interviewer', type: 'select', options: (S.data.staff || []).map(function (p) { return [p.id, p.name]; }) },
@@ -173,12 +185,14 @@
         { name: 'url', label: 'Meeting link (if pasted)', maxlength: 1000 }, { name: 'loc', label: 'Place (if in person)', maxlength: 240 }],
         action: 'Book interview', run: function (v) { var who = [v.who].concat(v.who2 && v.who2 !== v.who ? [v.who2] : []); return rpc('rc_interview_add', { cand_: Number(b.dataset.id), starts_at_: new Date(v.at).toISOString(), minutes_: Number(v.mins || 45), interviewers_: who, video_: v.video, meeting_url_: v.url, location_: v.loc }); }, done: 'Interview booked.', after: refresh }); },
     score: function (b) { var n = [['5', '5 – excellent'], ['4', '4 – good'], ['3', '3 – fair'], ['2', '2 – weak'], ['1', '1 – poor']];
-      return UI.ask({ title: 'Score ' + (b.dataset.name || 'the candidate'), body: 'Your scorecard cannot be changed once sent.', fields: [
+      var reqs = ((candOfInterview(b.dataset.id) || {}).requirements || []);
+      return UI.ask({ title: 'Score ' + (b.dataset.name || 'the candidate'), body: reqs.length ? 'First, how well they meet each thing the position needs. Your scorecard cannot be changed once sent.' : 'Your scorecard cannot be changed once sent.', fields: reqs.map(function (r, i) { return { name: 'req' + i, label: r, type: 'select', options: n, value: '3' }; }).concat([
         { name: 'skills', label: 'Skills for the job', type: 'select', options: n, value: '3' }, { name: 'exp', label: 'Experience', type: 'select', options: n, value: '3' },
         { name: 'att', label: 'Attitude', type: 'select', options: n, value: '3' }, { name: 'com', label: 'Communication', type: 'select', options: n, value: '3' },
         { name: 'rec', label: 'Recommendation', type: 'select', options: Object.keys(REC).map(function (k) { return [k, REC[k]]; }), value: 'yes' },
-        { name: 'comment', label: 'Comment', type: 'textarea', maxlength: 2000 }],
-        action: 'Send scorecard', run: function (v) { return rpc('rc_score', { interview_: Number(b.dataset.id), skills_: Number(v.skills), experience_: Number(v.exp), attitude_: Number(v.att), communication_: Number(v.com), recommendation_: v.rec, comment_: v.comment }); }, done: 'Scorecard sent.', after: refresh }); },
+        { name: 'comment', label: 'Comment', type: 'textarea', maxlength: 2000 }]),
+        action: 'Send scorecard', run: function (v) { return rpc('rc_score', { interview_: Number(b.dataset.id), skills_: Number(v.skills), experience_: Number(v.exp), attitude_: Number(v.att), communication_: Number(v.com), recommendation_: v.rec, comment_: v.comment,
+          req_scores_: reqs.map(function (r, i) { return { label: r, score: Number(v['req' + i]) }; }) }); }, done: 'Scorecard sent.', after: refresh }); },
     stage: function (b) { var to = b.dataset.to, c = cand(b.dataset.id);
       return UI.ask({ title: (to === 'hired' ? 'Mark ' : 'Move ') + (c ? c.name : '') + (to === 'hired' ? ' hired?' : ' to ' + SL[to] + '?'),
         points: to === 'hired' ? [canInvite() ? 'You can then send the staff invitation.' : 'The owner is asked to send the staff invitation.', 'Their onboarding checklist starts now, under Onboarding.'] : [],
@@ -187,9 +201,17 @@
           return to === 'hired' && v.start && S.ob ? rpc('rc_onboard_start', { cand_: Number(b.dataset.id), profile_: null, start_on_: v.start }) : r; }); }, done: 'Updated.', after: refresh }); },
     close: function (b) { return UI.ask({ title: 'Close this application?', fields: [{ name: 'how', label: 'Outcome', type: 'select', options: [['rejected', 'Not hired'], ['withdrawn', 'Candidate withdrew']], value: 'rejected' }, { name: 'note', label: 'Why (kept with the record)', type: 'textarea', required: true, min: 3, maxlength: 500 }],
         action: 'Close', run: function (v) { return rpc('rc_stage', { cand_: Number(b.dataset.id), stage_: v.how, note_: v.note }); }, done: 'Application closed. Personal details are removed after 12 months.', after: refresh }); },
-    invite: function (b) { var c = cand(b.dataset.id); return UI.confirm({ title: 'Send the staff invitation to ' + (c ? c.name : '') + '?', points: ['The normal Lytmoz invitation for the job\'s position or department.', 'You get a join link to share by WhatsApp or email.'], action: 'Create invitation',
-        run: function () { return rpc('rc_invite', { cand_: Number(b.dataset.id) }).then(function (r) { S.link = location.origin + '/join.html?t=' + r.token; }); },
-        done: 'Invitation created.', after: function () { refresh().then(function () { if (S.link) UI.tell({ title: 'Share this join link', body: S.link, points: [S.data.owner ? 'It also appears under People & Roles → Invitations.' : 'Send it to them by WhatsApp or email. The owner has been told.'] }); S.link = null; }); } }); },
+    invite: function (b) { var c = cand(b.dataset.id); return UI.ask({ title: 'Send the staff invitation to ' + (c ? c.name : '') + '?',
+        points: ['The invitation goes to ' + (c && c.email ? c.email : 'their own email') + ' or their WhatsApp.', 'Their work address becomes their only HQ sign-in, and signing in opens its inbox.', 'They get the position\'s duties, rights and starter pack when they join.'],
+        fields: [{ name: 'work', label: 'Work address (before @' + dom() + ')', required: true, min: 2, maxlength: 40, value: localFor(c && c.name), placeholder: 'kofi' }], action: 'Create invitation',
+        run: function (v) { return rpc('rc_invite', { cand_: Number(b.dataset.id), work_local_: String(v.work || '').trim().toLowerCase().split('@')[0] }).then(function (r) { S.link = location.origin + '/join.html?t=' + r.token; S.work = r.work_email; }); },
+        done: 'Invitation created.', after: function () { refresh().then(function () { if (S.link) UI.tell({ title: 'Share this join link', body: S.link, points: (S.work ? ['They sign in with ' + S.work + '.'] : []).concat([S.data.owner ? 'It also appears under People & Roles → Invitations.' : 'Send it to them by WhatsApp or email. The owner has been told.']) }); S.link = null; S.work = null; }); } }); },
+    handover: function (b) { var ob_ = S.ob || {}, assets = ob_.can_assets ? (ob_.assets || []) : [];
+      return UI.ask({ title: 'Hand over: ' + (b.dataset.label || 'equipment'), body: assets.length ? 'Pick the item from Fixed Assets so it records who holds it, or leave it as not listed.' : 'Tick this once it is handed over.',
+        fields: assets.length ? [{ name: 'asset', label: 'Which item', type: 'select', options: [['', 'Not listed in Fixed Assets']].concat(assets.map(function (a) { return [String(a.id), a.name + ' · ' + a.reference]; })) }] : [],
+        action: 'Handed over', run: function (v) { return rpc('rc_onboard_handover', { item_: Number(b.dataset.id), asset_: v && v.asset ? Number(v.asset) : null }); }, done: 'Handed over.', after: refresh }); },
+    ruleok: function (b) { return UI.confirm({ title: 'Accept ' + (b.dataset.label || 'this document') + '?', points: ['Confirm that you have read it and will follow it.', 'HR sees the date you accepted it.'], action: 'I accept',
+        run: function () { return rpc('rc_rule_accept', { file_: Number(b.dataset.id) }); }, done: 'Accepted.', after: refresh }); },
     obstart: function () { var ppl = (S.ob || {}).staff || [];
       if (!ppl.length) return UI.tell({ title: 'Everyone on staff already has a checklist', body: 'Hired candidates get one automatically.' });
       return UI.ask({ title: 'Onboard someone already on staff', fields: [{ name: 'who', label: 'Person', type: 'select', options: ppl.map(function (p) { return [p.id, p.name]; }) },

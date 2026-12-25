@@ -145,6 +145,14 @@ test("Ask AI button can be dragged on a phone, stays on screen and a drag does n
   assert.match(css, /\.ai-fab\{touch-action:none;/);
 });
 
+test("When Gemini is busy, the AI retries once and then tries other free Gemini models, never a paid AI", async () => {
+  const ts = await read("../supabase/functions/ai-build/index.ts");
+  assert.match(ts, /const GEMINI_FALLBACKS = \["gemini-3\.6-flash", "gemini-3\.5-flash-lite"\]/);
+  assert.match(ts, /const tries = \[model, model, \.\.\.GEMINI_FALLBACKS\.filter/);
+  assert.match(ts, /if \(i < 2 && !err\.busy\) throw e;/);
+  assert.match(ts, /high demand\|overloaded/);
+});
+
 test("Owner app Phase 1: database guards and screens stay owner-only and append-only", async () => {
   const sql = await read("../supabase/owner_app_phase1.sql");
   for (const fn of ["owner_inbox", "owner_health"]) assert.match(sql, new RegExp(`function public\\.${fn}\\(\\)[\\s\\S]*?if not public\\.is_admin\\(\\) then raise exception`));

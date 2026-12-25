@@ -1,0 +1,17 @@
+// Cloudflare settings for lytmoz.com (Workers Builds reads this file).
+// Build command:  node scripts/build-site.mjs
+// Deploy command: npx wrangler deploy
+{
+  "name": "lytmoz-site",
+  "main": "scripts/site-worker.js",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "./_site",
+    "binding": "ASSETS",
+    // Keep every address exactly as on GitHub Pages: admin.html stays admin.html.
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "workers_dev": true,
+  "preview_urls": false
+}

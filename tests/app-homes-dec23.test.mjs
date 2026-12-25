@@ -65,7 +65,7 @@ test("Inner app screens use the light cream look inside the app's panel only", a
 
 test("Third set: Inventory, Point of Sale, Expenses, To-do, Helpdesk and Recruitment open on the cream home", async () => {
   const admin = await read("../admin.html");
-  for (const v of ["stock-money-app.js?v=7", "recruitment-app.js?v=3", "helpdesk-app.js?v=3", "todo-app.js?v=3"]) assert.ok(admin.includes("assets/" + v), v);
+  for (const v of ["stock-money-app.js?v=7", "recruitment-app.js?v=4", "helpdesk-app.js?v=3", "todo-app.js?v=3"]) assert.ok(admin.includes("assets/" + v), v);
   const sm = await read("../assets/stock-money-app.js");
   for (const s of ["Record stock in", "Give to a seller", "Inventory home", "Record a sale", "Customers who owe", "Point of Sale home", "Record an expense", "Waiting for approval", "Expenses home"]) assert.ok(sm.includes(s), s);
   assert.match(sm, /if \(homeShown\(\)\) return S\.panel === 'inventory' \? invHome\(\) : S\.panel === 'pos' \? posHome\(\) : S\.panel === 'expenses' \? expHome\(\) : moneyHome\(\);/);

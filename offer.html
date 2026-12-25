@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Your offer from Lytmoz</title>
+<link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+<link rel="icon" href="/assets/favicon.svg?v=3" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css?v=29">
+<meta name="theme-color" content="#F4EEE4">
+<style>
+.of-paper{background:#FBF7EF;color:#2A2420;border:1px solid #E6DCCB;border-radius:14px;padding:22px 20px;line-height:1.65;font-size:15px}
+.of-paper h2{font-family:'Instrument Serif',serif;font-weight:400;font-size:26px;line-height:1.15;margin:14px 0 8px;color:#2A2420}
+.of-paper p{margin:0 0 10px}.of-paper ul{margin:0 0 12px;padding-left:20px}.of-paper li{margin:3px 0}
+.of-paper .of-head{font-weight:700;letter-spacing:1px;text-transform:uppercase;font-size:12px;color:#9A6B3F;margin:0}
+.of-paper .of-date{color:#6E6359;font-size:13px;margin:0 0 14px}
+.of-row{display:flex;gap:10px;flex-wrap:wrap}.of-row .btn{flex:1 1 140px}
+/* Light cream page, like HQ's apps */
+html,body{background:#F4EEE4!important;color:#2A2420}
+.login{background:transparent!important}
+.login .card{background:#FFFDF9!important;border:1px solid #E6DCCB!important;color:#2A2420;box-shadow:0 10px 30px rgba(60,40,20,.08)}
+.login .brand span{color:#2A2420}.login .muted,.login .msg{color:#6E6359}
+.login h1{color:#2A2420}.login label{color:#2A2420}
+.login input,.login textarea{background:#fff!important;color:#2A2420!important;border:1px solid #D9CDB9!important}
+.login .btn.ghost{background:#fff!important;color:#2A2420!important;border:1px solid #D9CDB9!important}
+.login .msg.err{color:#B3261E}
+#o-done-text,#o-ok p{color:#3D342D!important}
+.of-paper .of-sig{margin:0}
+</style>
+</head>
+<body>
+
+<main class="login" style="flex-wrap:wrap;gap:16px">
+<div class="card stack" style="max-width:560px;width:100%">
+<a class="brand" href="/"><img src="assets/favicon.svg" width="36" height="36" alt=""><span>Lytmoz</span></a>
+
+<div id="o-wait"><p class="muted" style="margin:0">Opening your offer…</p></div>
+
+<div id="o-bad" class="stack" hidden>
+<h1 class="serif" style="font-size:32px;line-height:1.1" id="o-bad-title">This offer link is not valid.</h1>
+<p class="muted" style="margin:0" id="o-bad-text">Ask Lytmoz to send you the full link again.</p>
+</div>
+
+<div id="o-ok" class="stack" hidden>
+<span style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--copper);font-weight:700">Offer of employment</span>
+<div class="of-paper" id="o-letter"></div>
+
+<div id="o-ask" class="stack">
+<p class="muted" style="margin:0;font-size:14px" id="o-until"></p>
+<div class="of-row">
+<button class="btn" type="button" id="o-yes">Accept the offer</button>
+<button class="btn ghost" type="button" id="o-no">Decline</button>
+</div>
+</div>
+
+<form id="o-accept" class="stack" hidden>
+<p style="margin:0;line-height:1.6">To accept, type your full name exactly as it appears at the top of the letter: <strong id="o-name"></strong></p>
+<label>Your full name<input name="name" required maxlength="160" autocomplete="name"></label>
+<p class="muted" style="margin:0;font-size:13px">Typing your name here is your acceptance of this offer. Lytmoz keeps the date and time.</p>
+<p class="msg" role="status"></p>
+<div class="of-row"><button class="btn" type="submit">I accept this offer</button><button class="btn ghost" type="button" data-back>Back</button></div>
+</form>
+
+<form id="o-decline" class="stack" hidden>
+<p style="margin:0">Are you sure you want to decline this offer?</p>
+<label>Reason (optional)<textarea name="reason" maxlength="500" rows="3"></textarea></label>
+<p class="msg" role="status"></p>
+<div class="of-row"><button class="btn" type="submit">Decline the offer</button><button class="btn ghost" type="button" data-back>Back</button></div>
+</form>
+</div>
+
+<div id="o-done" class="stack" hidden>
+<h1 class="serif" style="font-size:34px;line-height:1.08" id="o-done-title"></h1>
+<p style="margin:0;color:var(--soft);line-height:1.6" id="o-done-text"></p>
+</div>
+</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js?v=4"></script>
+<script src="assets/api.js?v=6"></script>
+<script>
+(function () {
+  'use strict';
+  var sb = LZ.sb, check = LZ.check, $ = function (id) { return document.getElementById(id); };
+  var token = (new URLSearchParams(location.search).get('t') || '').trim(), info = null;
+  function show(id) { ['o-wait', 'o-bad', 'o-ok', 'o-done'].forEach(function (x) { $(x).hidden = x !== id; }); }
+  function bad(title, text) { $('o-bad-title').textContent = title; $('o-bad-text').textContent = text; show('o-bad'); }
+  function day(d) { return d ? new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; }
+  function step(id) { ['o-ask', 'o-accept', 'o-decline'].forEach(function (x) { $(x).hidden = x !== id; }); }
+  // The letter is plain text written by HQ: "## " starts the heading, "- " starts a list line. Built with textContent only.
+  function letter(text) {
+    var box = $('o-letter'), list = null, lines = String(text || '').split('\n'), sig = lines.indexOf('Yours sincerely,');
+    box.textContent = '';
+    lines.forEach(function (ln, i) {
+      var el;
+      if (ln.indexOf('- ') === 0) { if (!list) { list = document.createElement('ul'); box.appendChild(list); } el = document.createElement('li'); el.textContent = ln.slice(2); list.appendChild(el); return; }
+      list = null;
+      if (!ln.trim()) return;
+      if (ln.indexOf('## ') === 0) { el = document.createElement('h2'); el.textContent = ln.slice(3); }
+      else { el = document.createElement('p'); el.textContent = ln; if (i === 0) el.className = 'of-head'; else if (i === 1) el.className = 'of-date'; else if (sig >= 0 && i > sig) el.className = 'of-sig'; }
+      box.appendChild(el);
+    });
+  }
+  function finish(kind) {
+    if (kind === 'accepted') { $('o-done-title').textContent = 'Welcome to Lytmoz, ' + info.name.split(/\s+/)[0] + '.'; $('o-done-text').textContent = 'Your acceptance is recorded. Lytmoz will now send you your staff invitation by email or WhatsApp, so you can set up your HQ account before you start on ' + day(info.start_on) + '.'; }
+    else { $('o-done-title').textContent = 'Thank you for letting us know.'; $('o-done-text').textContent = 'Your answer has been sent to Lytmoz. We wish you all the best.'; }
+    show('o-done');
+  }
+
+  if (token.length < 40) return bad('This offer link is incomplete.', 'Open the full link you were sent, or ask Lytmoz for it again.');
+  sb.rpc('offer_info', { tok: token }).then(check).then(function (r) {
+    info = r;
+    if (!info) return bad('This offer link is not valid.', 'Ask Lytmoz to send you the full link again.');
+    if (info.status === 'accepted') return bad('You have already accepted this offer.', 'Lytmoz will send your staff invitation. Ask them if it has not arrived.');
+    if (info.status === 'declined') return bad('You declined this offer.', 'If you have changed your mind, contact Lytmoz.');
+    if (info.status === 'withdrawn') return bad('This offer was withdrawn.', 'Lytmoz may send you a new one. Contact them if you have questions.');
+    if (info.status === 'expired') return bad('This offer has ended.', 'It was open until ' + day(info.expires_on) + '. Ask Lytmoz if it can be sent again.');
+    letter(info.letter); $('o-name').textContent = info.name; $('o-until').textContent = 'You can answer until ' + day(info.expires_on) + '.';
+    show('o-ok');
+  }).catch(function () { bad('We could not open your offer.', 'Check your internet connection and open the link again.'); });
+
+  $('o-yes').addEventListener('click', function () { step('o-accept'); $('o-accept').name.focus(); });
+  $('o-no').addEventListener('click', function () { step('o-decline'); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-back]'), function (b) { b.addEventListener('click', function () { step('o-ask'); }); });
+  function answer(form, yes) {
+    var b = form.querySelector('button[type=submit]'), msg = form.querySelector('.msg');
+    b.disabled = true; LZ.setMsg(msg, 'Sending…');
+    sb.rpc('offer_respond', { tok: token, accept_: yes, name_: yes ? form.name.value : '', reason_: yes ? '' : form.reason.value }).then(check)
+      .then(function (r) { finish(r); })
+      .catch(function (err) { b.disabled = false; LZ.setMsg(msg, err.message, 'err'); });
+  }
+  $('o-accept').addEventListener('submit', function (e) { e.preventDefault(); answer(e.target, true); });
+  $('o-decline').addEventListener('submit', function (e) { e.preventDefault(); answer(e.target, false); });
+})();
+</script>
+</body>
+</html>

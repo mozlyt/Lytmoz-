@@ -67,6 +67,37 @@ function splitOutput(text: string) {
   return { html, notes: m ? m[1].trim().slice(0, 4000) : null };
 }
 
+// Free Gemini models tried, in order, when the chosen one is busy (Google AI Studio pricing page, Dec 25 2026).
+const GEMINI_FALLBACKS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"];
+type GeminiError = Error & { busy?: boolean };
+async function geminiOnce(model: string, key: string, system: string, msgs: Msg[], maxOut: number, signal: AbortSignal) {
+  // Google's Interactions API, stateless (store: false) so Google keeps no conversation history.
+  // Earlier chat turns are sent as plain text, because Gemini needs its own signed steps to replay them.
+  const input = msgs.length === 1 ? msgs[0].content
+    : "Conversation so far:\n\n" + msgs.map((m) => (m.role === "user" ? "Team member: " : "You: ") + m.content).join("\n\n") +
+      "\n\nReply to the team member's last message.";
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+    method: "POST", signal,
+    headers: { "x-goog-api-key": key, "Api-Revision": "2026-05-20", "content-type": "application/json" },
+    // Thinking tokens count toward the output limit on Gemini, so a short chat answer gets more room.
+    body: JSON.stringify({ model, system_instruction: system, input, store: false, generation_config: { max_output_tokens: Math.max(maxOut, 8000) } }),
+  });
+  const d = await r.json().catch(() => ({}));
+  const fail = (msg: string) => {
+    const e = new Error("Gemini: " + msg) as GeminiError;
+    e.busy = [429, 500, 502, 503, 504].includes(r.status) || /UNAVAILABLE|RESOURCE_EXHAUSTED/.test(String(d?.error?.status || "")) ||
+      /high demand|overloaded|try again later|temporarily unavailable/i.test(msg);
+    return e;
+  };
+  if (!r.ok) throw fail(String(d?.error?.message || r.status));
+  if (d.status === "failed") throw fail(String(d?.error?.message || "the answer failed"));
+  const text = (d.steps || []).filter((st: { type: string }) => st.type === "model_output")
+    .flatMap((st: { content?: { type: string; text?: string }[] }) => st.content || [])
+    .filter((c: { type: string }) => c.type === "text").map((c: { text?: string }) => c.text || "").join("");
+  const u = d.usage || {};
+  return { text, inT: u.total_input_tokens || 0, outT: (u.total_output_tokens || 0) + (u.total_thought_tokens || 0), cut: d.status === "incomplete" || d.status === "requires_continuation" };
+}
+
 type Msg = { role: "user" | "assistant"; content: string };
 async function callAI(provider: string, model: string, key: string, system: string, user: string | Msg[], maxOut: number, timeoutMs = 140_000) {
   const signal = AbortSignal.timeout(timeoutMs);
@@ -80,28 +111,25 @@ async function callAI(provider: string, model: string, key: string, system: stri
     const d = await r.json();
     if (!r.ok) throw new Error("Claude: " + (d?.error?.message || r.status));
     const text = (d.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("");
-    return { text, inT: d.usage?.input_tokens || 0, outT: d.usage?.output_tokens || 0, cut: d.stop_reason === "max_tokens" };
+    return { text, inT: d.usage?.input_tokens || 0, outT: d.usage?.output_tokens || 0, cut: d.stop_reason === "max_tokens", model };
   }
   if (provider === "gemini") {
-    // Google's Interactions API, stateless (store: false) so Google keeps no conversation history.
-    // Earlier chat turns are sent as plain text, because Gemini needs its own signed steps to replay them.
-    const input = msgs.length === 1 ? msgs[0].content
-      : "Conversation so far:\n\n" + msgs.map((m) => (m.role === "user" ? "Team member: " : "You: ") + m.content).join("\n\n") +
-        "\n\nReply to the team member's last message.";
-    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-      method: "POST", signal,
-      headers: { "x-goog-api-key": key, "Api-Revision": "2026-05-20", "content-type": "application/json" },
-      // Thinking tokens count toward the output limit on Gemini, so a short chat answer gets more room.
-      body: JSON.stringify({ model, system_instruction: system, input, store: false, generation_config: { max_output_tokens: Math.max(maxOut, 8000) } }),
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error("Gemini: " + (d?.error?.message || r.status));
-    if (d.status === "failed") throw new Error("Gemini: " + (d?.error?.message || "the answer failed"));
-    const text = (d.steps || []).filter((st: { type: string }) => st.type === "model_output")
-      .flatMap((st: { content?: { type: string; text?: string }[] }) => st.content || [])
-      .filter((c: { type: string }) => c.type === "text").map((c: { text?: string }) => c.text || "").join("");
-    const u = d.usage || {};
-    return { text, inT: u.total_input_tokens || 0, outT: (u.total_output_tokens || 0) + (u.total_thought_tokens || 0), cut: d.status === "incomplete" || d.status === "requires_continuation" };
+    // When Google says a model is busy ("high demand", 429/503), wait a moment and try the same model once more,
+    // then try the other free Gemini models in turn. Paid AIs are never used as a fallback.
+    const tries = [model, model, ...GEMINI_FALLBACKS.filter((m) => m !== model)];
+    for (let i = 0; i < tries.length; i++) {
+      if (i === 1) await new Promise((res) => setTimeout(res, 2000));
+      try {
+        return { ...(await geminiOnce(tries[i], key, system, msgs, maxOut, signal)), model: tries[i] };
+      } catch (e) {
+        const err = e as GeminiError;
+        if (err.name === "TimeoutError" || err.name === "AbortError") throw e;
+        // A real problem with the chosen model (a bad key, a bad request) is shown as it is.
+        // A fallback model that is busy or missing is skipped.
+        if (i < 2 && !err.busy) throw e;
+      }
+    }
+    throw new Error("Gemini is very busy right now and no free Gemini model could answer. Try again in a minute.");
   }
   const r = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST", signal,
@@ -111,7 +139,7 @@ async function callAI(provider: string, model: string, key: string, system: stri
   const d = await r.json();
   if (!r.ok) throw new Error("OpenAI: " + (d?.error?.message || r.status));
   const ch = d.choices?.[0];
-  return { text: ch?.message?.content || "", inT: d.usage?.prompt_tokens || 0, outT: d.usage?.completion_tokens || 0, cut: ch?.finish_reason === "length" };
+  return { text: ch?.message?.content || "", inT: d.usage?.prompt_tokens || 0, outT: d.usage?.completion_tokens || 0, cut: ch?.finish_reason === "length", model };
 }
 
 async function testProvider(provider: string, key: string, ref: string | null): Promise<string> {
@@ -207,7 +235,7 @@ Rules:
     try {
       const r = await callAI(prov, modelFor(cs, prov), key as string, system, msgs, 2000, 60_000);
       const cost = costCents(cs, prov, r.inT, r.outT);
-      await admin.from("ai_usage").insert({ kind: "chat", provider: prov, model: modelFor(cs, prov), input_tokens: r.inT, output_tokens: r.outT, cost_cents: cost, created_by: u.user.id });
+      await admin.from("ai_usage").insert({ kind: "chat", provider: prov, model: r.model, input_tokens: r.inT, output_tokens: r.outT, cost_cents: cost, created_by: u.user.id });
       return json(req, { reply: r.text || "(No answer. Try again.)", cut: r.cut, provider: prov });
     } catch (e) {
       const m = (e as Error).name === "TimeoutError" ? "The AI took too long. Try again." : String((e as Error).message || e).slice(0, 300);
@@ -281,13 +309,13 @@ Rules:
     try {
       const r = await callAI(provider, model, key as string, SYSTEM, userMsg, settings.max_output_tokens || 12000);
       const cost = costCents(settings, provider, r.inT, r.outT);
-      await admin.from("ai_usage").insert({ build_id: build.id, provider, model, input_tokens: r.inT, output_tokens: r.outT, cost_cents: cost, created_by: u.user.id });
+      await admin.from("ai_usage").insert({ build_id: build.id, provider, model: r.model, input_tokens: r.inT, output_tokens: r.outT, cost_cents: cost, created_by: u.user.id });
       const out = splitOutput(r.text);
       if (!out.html) {
         await admin.from("ai_builds").update({ status: "failed", error: r.cut ? "The answer was cut off. Raise the output limit in AI & Integrations, or shorten the brief." : "The AI did not return a web page. Try again.", input_tokens: r.inT, output_tokens: r.outT, cost_cents: cost, updated_at: new Date().toISOString() }).eq("id", build.id);
         return;
       }
-      await admin.from("ai_builds").update({ status: "ready", html: out.html, notes: out.notes, input_tokens: r.inT, output_tokens: r.outT, cost_cents: cost, updated_at: new Date().toISOString() }).eq("id", build.id);
+      await admin.from("ai_builds").update({ status: "ready", model: r.model, html: out.html, notes: out.notes, input_tokens: r.inT, output_tokens: r.outT, cost_cents: cost, updated_at: new Date().toISOString() }).eq("id", build.id);
     } catch (e) {
       const m = (e as Error).name === "TimeoutError" ? "The AI took too long. Try again, or shorten the brief." : String((e as Error).message || e).slice(0, 400);
       await admin.from("ai_builds").update({ status: "failed", error: m, updated_at: new Date().toISOString() }).eq("id", build.id);

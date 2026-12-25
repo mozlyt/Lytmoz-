@@ -42,7 +42,7 @@ test("The phone switch subscribes through the checked functions only", async () 
   assert.match(js, /userVisibleOnly: true/);
   assert.doesNotMatch(js, /from\('hq_push_subscriptions'\)\.(insert|update|upsert|delete)/);
   const html = await read("../admin.html");
-  assert.match(html, /<script src="assets\/push-alerts\.js\?v=2"><\/script>/);
+  assert.match(html, /<script src="assets\/push-alerts\.js\?v=3"><\/script>/);
 });
 
 test("My Workspace Meetings and Documents open the real apps", async () => {
@@ -72,5 +72,13 @@ test("The service worker shows a push and opens only HQ's own screens", async ()
   ctx.__wins = [{ url: "https://lytmoz.com/admin.html", postMessage: (m) => posted.push(m), focus: () => Promise.resolve() }];
   on.notificationclick(click("hd")); await waited;
   assert.equal(posted[0].lzGo, "hd");
-  assert.match(src, /const CACHE = 'lytmoz-app-v30';/);
+  assert.match(src, /const CACHE = 'lytmoz-app-v31';/);
+});
+
+test('alerts are branded: a one-colour badge for the top bar, and a first alert when they are turned on', async () => {
+  const sw = await read("../sw.js"), pa = await read("../assets/push-alerts.js");
+  assert.match(sw, /badge: '\/assets\/hq-badge-96\.png'/);
+  assert.match(sw, /'\/assets\/hq-badge-96\.png', '\/offline\.html'\]/);
+  assert.match(pa, /showNotification\('Phone alerts are on'/);
+  assert.match(pa, /badge: '\/assets\/hq-badge-96\.png'/);
 });

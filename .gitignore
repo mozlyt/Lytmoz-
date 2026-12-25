@@ -1,2 +1,5 @@
 __pycache__/
 supabase/.temp/
+
+_site/
+.wrangler/

@@ -24,6 +24,7 @@
     return ['Basic: ' + amt(cur, s.basic) + (s.basis ? ' (' + s.basis + ')' : '')].concat((s.items || []).map(function (i) {
       return (i.kind === 'addition' ? '+ ' : i.kind === 'deduction' ? '− ' : 'Employer pays: ') + i.label + ' ' + amt(cur, i.amount); }))
       .concat(['Gross: ' + amt(cur, s.gross), 'Deductions: ' + amt(cur, s.deductions), 'Take-home: ' + amt(cur, s.net)])
+      .concat([s.pay_to ? 'Paid to: ' + s.pay_to : 'Paid to: not given yet (they add it in their joining details)'])
       .concat(s.paid_at ? ['Paid ' + F().when(s.paid_at) + ' · ' + s.pay_ref] : []);
   }
   function runActs(r) {
@@ -60,6 +61,7 @@
       { k: 'net', label: 'Take-home', main: true, text: function (s) { return amt(r.currency, s.net); } },
       { k: 'gross', label: 'Gross', text: function (s) { return amt(r.currency, s.gross); } }, { k: 'deductions', label: 'Deductions', text: function (s) { return amt(r.currency, s.deductions); } },
       { k: 'lines', label: 'Lines', text: function (s) { return (s.items || []).map(function (i) { return (i.kind === 'deduction' ? '−' : i.kind === 'addition' ? '+' : 'employer ') + i.label + ' ' + i.amount; }).join('; ') || 'none'; } },
+      { k: 'pay_to', label: 'Paid to', text: function (s) { return s.pay_to || 'not given yet'; } },
       { k: 'paid_at', label: 'Paid', text: function (s) { return s.paid_at ? fr.when(s.paid_at) + ' · ' + s.pay_ref : 'no'; } },
       { k: 'id', label: '', act: true, html: function (s) { var b = [btn('data-pr-act="slip" data-id="' + s.id + '" data-cur="' + esc(r.currency) + '"', 'Payslip')];
           if (draft) b.push(btn('data-pr-act="line" data-id="' + s.id + '"', '+ Line'), btn('data-pr-act="basic" data-id="' + s.id + '"', 'Basic'), btn('data-pr-act="leaveout" data-id="' + s.id + '"', 'Leave out'));

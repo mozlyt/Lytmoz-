@@ -52,6 +52,6 @@ test('the screen shows the invitation to whoever may send it, and new hires get 
   assert.match(js, /function canInvite\(\) \{ return !!\(S\.data && S\.data\.owner\) \|\| !!\(S\.ob && S\.ob\.can_invite\); \}/);
   assert.match(js, /if \(canInvite\(\) && c\.stage === 'hired' && !c\.invited\)/);
   assert.match(js, /tabs\.push\(\['onboarding', 'My first days'\]\)/);
-  assert.match(html, /assets\/recruitment-app\.js\?v=4/);
+  assert.match(html, /assets\/recruitment-app\.js\?v=5/);
   assert.match(html, /data-go="recruitment:onboarding">' \+ IC\('user-plus'\) \+ '<span>My first days<\/span>/);
 });

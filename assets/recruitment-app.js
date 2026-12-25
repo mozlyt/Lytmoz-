@@ -11,6 +11,8 @@
 // Offer letters (24 Dec 2026): at the Offer stage HR makes the offer (pay, start date, probation, leave, last day to
 // answer); HQ writes the letter and gives a private link to send by WhatsApp or email. The hire accepts on offer.html by
 // typing their name, which marks them hired; HR can also record a paper acceptance. The staff invitation comes after.
+// Joining details (25 Dec 2026): the new person fills in their Ghana Card, SSNIT, date of birth, address, emergency
+// contact and pay details, and adds a card photo; HR sees last 4 digits, opens a full number on record, and checks the card.
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('Recruitment', 'user-plus'), F = function () { return LZ.frame; };
@@ -134,7 +136,19 @@
       var kit = it.ref_kind === 'equipment' || it.key === 'equipment', rule = it.ref_kind === 'rule';
       var extra = it.done ? [it.value && (it.key === 'email' || kit || it.ref_kind === 'address') && it.label.indexOf(it.value) < 0 ? it.value : '', it.by ? 'by ' + it.by : (it.auto ? 'ticked itself' : ''), it.done_at ? fr.when(it.done_at) : ''].filter(Boolean).join(' · ')
         : it.key === 'email' ? 'Ticks itself once they sign in with their work address.' : it.ref_kind === 'course' ? 'Ticks itself when they finish it in Learning & Skills.' : rule ? (o.mine ? 'Read it in Documents, then accept it here.' : 'Ticks itself when ' + o.name + ' accepts it.') : '';
-      var act = '';
+      var act = '', jd = o.joining || null, pid = o.profile_id || '';
+      if (it.key === 'joining') {
+        extra = it.done ? [jd && jd.pay_method ? 'Paid by ' + (jd.pay_method === 'bank' ? 'bank account' : 'Mobile Money') : '', jd ? (jd.has_card ? 'Ghana Card photo added' : 'No Ghana Card photo yet') : '', it.done_at ? fr.when(it.done_at) : ''].filter(Boolean).join(' · ')
+          : (o.mine ? 'Your Ghana Card, SSNIT, emergency contact and how you are paid. Only you, HR and the owner see them.' : 'Ticks itself when ' + o.name + ' fills them in.');
+        if (o.mine && o.status === 'open') act = btn('data-rc-act="jdform"', it.done ? 'Change my details' : 'Fill in my details', !it.done) + (it.done && jd && !jd.has_card ? btn('data-rc-act="jdphoto"', 'Add Ghana Card photo', true) : '');
+        else if (S.ob.can_manage && it.done && pid) act = btn('data-rc-act="jdview" data-person="' + esc(pid) + '" data-name="' + esc(o.name) + '"', 'View details') + (jd && jd.has_card ? btn('data-rc-act="jdcard" data-person="' + esc(pid) + '"', 'Card photo') : '');
+        rows.push(obRow(it.done, it.label, extra, act)); return;
+      }
+      if (it.key === 'documents') {
+        extra = it.done ? ['by ' + (it.by || 'HR'), it.done_at ? fr.when(it.done_at) : ''].filter(Boolean).join(' · ') : (o.mine ? 'HR looks at your real Ghana Card on your first day.' : jd ? 'Look at the real card and compare it with the details they gave.' : 'Waits for their joining details.');
+        if (m && jd && pid && !it.done) act = btn('data-rc-act="jdcheck" data-person="' + esc(pid) + '" data-name="' + esc(o.name) + '"', 'Check ID', true);
+        rows.push(obRow(it.done, it.label, extra, act)); return;
+      }
       if (rule && o.mine && !it.done && o.status === 'open') act = btn('data-go="documents"', 'Open Documents') + btn('data-rc-act="ruleok" data-id="' + it.ref_id + '" data-label="' + esc(it.label.replace(/^Read and accept: /, '')) + '"', 'I have read it', true);
       else if (m && !rule) act = kit && !it.done ? btn('data-rc-act="handover" data-id="' + it.id + '" data-label="' + esc(it.label.replace(/^Hand over: /, '')) + '"', 'Hand over', true)
         : btn('data-rc-act="obtick" data-id="' + it.id + '" data-key="' + esc(it.key) + '" data-done="' + (it.done ? '1' : '') + '"', it.done ? 'Undo' : (it.key === 'email' ? 'Enter address' : 'Done'), !it.done);
@@ -173,6 +187,29 @@
       '<details class="muted" style="font-size:13px"><summary>What this app does and does not do</summary><p>Recruitment tracks jobs and candidates, books interviews into each interviewer\'s Calendar with a free video link, and collects scorecards. When someone is hired, the owner, or HR with the invitation right, sends the normal staff invitation; Recruitment never creates accounts. HR can only invite into positions below their own level that carry no rights HR does not already hold. Each hire gets an onboarding checklist, with the starter pack the owner set on the position: training, company rules to read and accept, shared inboxes and equipment. The invitation names the work address, which becomes the person\'s only HQ sign-in and opens its inbox. Candidates not hired keep their details for 12 months, then the details are removed.</p></details></div>';
   }
   function localDT(d) { var z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 16); }
+  function jdPoints(d) {
+    return ['Ghana Card (also their tax number): ' + (d.ghana_card || '—'), 'SSNIT: ' + (d.ssnit || 'not given'), 'Date of birth: ' + (d.date_of_birth ? day(d.date_of_birth) : '—'), 'Home: ' + (d.home_address || '—'),
+      'Emergency contact: ' + [d.emergency_name, d.emergency_relation, d.emergency_phone].filter(Boolean).join(' · '),
+      'Paid into: ' + (d.pay_method === 'bank' ? [d.bank_name, d.bank_branch, d.account_name, d.account_number].filter(Boolean).join(' · ') : [d.momo_network + ' Mobile Money', d.momo_number].join(' · ')),
+      d.card_path ? 'Ghana Card photo: added (tap Card photo to open it)' : 'Ghana Card photo: not added yet',
+      d.id_checked_at ? 'Card checked by ' + (d.id_checked_by || 'HR') + ' on ' + day(String(d.id_checked_at).slice(0, 10)) : 'Card not checked in person yet'];
+  }
+  function jdForm(d, pay) {
+    var f = [{ name: 'card', label: 'Ghana Card number (also your tax number)', required: true, maxlength: 20, value: d.ghana_card || '', placeholder: 'GHA-123456789-0' },
+      { name: 'ssnit', label: 'SSNIT number (leave empty if you have none yet)', maxlength: 20, value: d.ssnit || '', placeholder: 'C123456789012' },
+      { name: 'dob', label: 'Date of birth', type: 'date', required: true, value: d.date_of_birth || '' },
+      { name: 'addr', label: 'Home address', type: 'textarea', required: true, min: 5, maxlength: 300, value: d.home_address || '' },
+      { name: 'ename', label: 'Emergency contact: name', required: true, min: 2, maxlength: 120, value: d.emergency_name || '' },
+      { name: 'erel', label: 'How they are related to you', required: true, min: 2, maxlength: 60, value: d.emergency_relation || '', placeholder: 'Mother, brother, wife…' },
+      { name: 'ephone', label: 'Emergency contact: phone', required: true, maxlength: 20, inputmode: 'tel', value: d.emergency_phone || '' }];
+    f = f.concat(pay === 'bank' ? [{ name: 'bank', label: 'Bank', required: true, maxlength: 80, value: d.bank_name || '', placeholder: 'GCB Bank' }, { name: 'branch', label: 'Branch (optional)', maxlength: 80, value: d.bank_branch || '' },
+        { name: 'aname', label: 'Name on the account', required: true, maxlength: 120, value: d.account_name || '' }, { name: 'acct', label: 'Account number', required: true, maxlength: 24, inputmode: 'numeric', value: d.account_number || '' }]
+      : [{ name: 'net', label: 'Mobile Money network', type: 'select', options: [['MTN', 'MTN'], ['Telecel', 'Telecel'], ['AirtelTigo', 'AirtelTigo']], value: d.momo_network || 'MTN' }, { name: 'momo', label: 'Mobile Money number', required: true, maxlength: 13, inputmode: 'tel', value: d.momo_number || '', placeholder: '0241234567' }]);
+    return UI.ask({ title: 'Your joining details', body: 'HR needs these for your records, tax, SSNIT and pay. Only you, HR and the owner see them.', fields: f, action: 'Save my details',
+      run: function (v) { return rpc('jd_save', { ghana_card_: v.card, ssnit_: v.ssnit || '', date_of_birth_: v.dob, home_address_: v.addr, emergency_name_: v.ename, emergency_relation_: v.erel, emergency_phone_: v.ephone, pay_method_: pay,
+        bank_name_: v.bank || null, bank_branch_: v.branch || null, account_name_: v.aname || null, account_number_: v.acct || null, momo_network_: v.net || null, momo_number_: v.momo || null }); },
+      done: d.has_card ? 'Details saved.' : 'Details saved. Next, add a photo of your Ghana Card.', after: refresh });
+  }
   var ACT = {
     job: function (b) { var j = b.dataset.id ? job(b.dataset.id) : null, d = S.data;
       return UI.ask({ title: j ? 'Edit ' + j.title : 'Open a job', fields: [
@@ -264,6 +301,49 @@
       return UI.ask({ title: 'Hand over: ' + (b.dataset.label || 'equipment'), body: assets.length ? 'Pick the item from Fixed Assets so it records who holds it, or leave it as not listed.' : 'Tick this once it is handed over.',
         fields: assets.length ? [{ name: 'asset', label: 'Which item', type: 'select', options: [['', 'Not listed in Fixed Assets']].concat(assets.map(function (a) { return [String(a.id), a.name + ' · ' + a.reference]; })) }] : [],
         action: 'Handed over', run: function (v) { return rpc('rc_onboard_handover', { item_: Number(b.dataset.id), asset_: v && v.asset ? Number(v.asset) : null }); }, done: 'Handed over.', after: refresh }); },
+    jdform: function () {
+      return rpc('jd_mine').then(function (d) {
+        d = d || {}; S.jdPay = null;
+        return UI.ask({ title: 'How are you paid?', body: 'Lytmoz pays your salary into this account.', fields: [{ name: 'pay', label: 'Paid into', type: 'select', options: [['momo', 'Mobile Money'], ['bank', 'Bank account']], value: d.pay_method || 'momo' }],
+          action: 'Next', run: function (v) { S.jdPay = v.pay; return Promise.resolve(); } }).then(function () { if (S.jdPay) return jdForm(d, S.jdPay); });
+      }).catch(function (e) { UI.tell({ title: 'Could not open your details', body: friendly(e) }); });
+    },
+    jdphoto: function () {
+      var me = S.data && S.data.me, inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/jpeg,image/png,image/webp,application/pdf'; inp.setAttribute('capture', 'environment');
+      inp.addEventListener('change', function () {
+        var f = inp.files && inp.files[0]; if (!f || !me) return;
+        if (f.size > 5 * 1024 * 1024) return UI.tell({ title: 'That photo is too big', body: 'Use a photo under 5 MB.' });
+        var ext = (/\.(jpe?g|png|webp|pdf)$/i.exec(f.name) || ['', 'jpg'])[1].toLowerCase(), path = me + '/ghana-card-' + Date.now() + '.' + ext;
+        sb.storage.from('hq-staff-files').upload(path, f, { contentType: f.type || 'image/jpeg', upsert: false })
+          .then(function (r) { if (r.error) throw r.error; return rpc('jd_card_set', { path_: path }); })
+          .then(function () { UI.tell({ title: 'Ghana Card photo added', body: 'Only you, HR and the owner can open it.' }); return refresh(); })
+          .catch(function (e) { UI.tell({ title: 'The photo did not upload', body: friendly(e) }); });
+      });
+      inp.click();
+    },
+    jdview: function (b) { var person = b.dataset.person, name = b.dataset.name || '';
+      return rpc('jd_view', { person: person }).then(function (d) {
+        if (!d || !d.submitted) return UI.tell({ title: name + ' has not filled in their details yet' });
+        var nums = [['', 'Nothing, just close']].concat([['ghana_card', 'Ghana Card number'], ['ssnit', 'SSNIT number'], [d.pay_method === 'bank' ? 'account_number' : 'momo_number', d.pay_method === 'bank' ? 'Account number' : 'Mobile Money number']].filter(function (x) { return d[x[0]]; }));
+        return UI.ask({ title: 'Joining details: ' + name, body: 'Numbers show their last 4 digits. Opening a full number is recorded.', points: jdPoints(d), fields: [{ name: 'open', label: 'Open a full number', type: 'select', options: nums, value: '' }],
+          action: 'Done', run: function (v) { if (!v.open) return Promise.resolve(); return rpc('jd_reveal', { person: person, field_: v.open }).then(function (val) { S.jdShow = { label: (nums.find(function (x) { return x[0] === v.open; }) || ['', ''])[1], val: val }; }); },
+          after: function () { if (S.jdShow) { var x = S.jdShow; S.jdShow = null; UI.tell({ title: x.label + ' for ' + name, body: x.val || 'Not given.' }); } } });
+      }).catch(function (e) { UI.tell({ title: 'Could not open the details', body: friendly(e) }); });
+    },
+    jdcard: function (b) { var w = window.open('', '_blank');
+      rpc('jd_view', { person: b.dataset.person }).then(function (d) {
+        if (!d || !d.card_path) throw new Error('No Ghana Card photo yet.');
+        return sb.storage.from('hq-staff-files').createSignedUrl(d.card_path, 120);
+      }).then(function (r) { if (r.error) throw r.error; if (w) w.location.href = r.data.signedUrl; else location.href = r.data.signedUrl; })
+        .catch(function (e) { if (w) w.close(); UI.tell({ title: 'Could not open the photo', body: friendly(e) }); });
+    },
+    jdcheck: function (b) { var person = b.dataset.person, name = b.dataset.name || '';
+      return rpc('jd_view', { person: person }).then(function (d) {
+        return UI.confirm({ title: 'Check ' + name + '\'s Ghana Card', body: 'Look at the real card. Check that the photo is them, the name matches, and the number ends in ' + String(d.ghana_card || '').replace(/^•+/, '') + '.', points: jdPoints(d).slice(0, 3),
+          action: 'I checked the card', run: function () { return rpc('jd_check', { person: person }); }, done: 'ID checked.', after: refresh });
+      }).catch(function (e) { UI.tell({ title: 'Could not open the details', body: friendly(e) }); });
+    },
     ruleok: function (b) { return UI.confirm({ title: 'Accept ' + (b.dataset.label || 'this document') + '?', points: ['Confirm that you have read it and will follow it.', 'HR sees the date you accepted it.'], action: 'I accept',
         run: function () { return rpc('rc_rule_accept', { file_: Number(b.dataset.id) }); }, done: 'Accepted.', after: refresh }); },
     obstart: function () { var ppl = (S.ob || {}).staff || [];

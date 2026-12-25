@@ -54,5 +54,5 @@ test('Recruitment makes, sends and tracks the offer', () => {
   assert.ok(rc.includes("location.origin + '/offer.html?t=' + c.offer.token"));
   assert.ok(rc.includes("'https://wa.me/' + waNumber(c.phone)"));
   assert.ok(rc.includes("rpc('rc_offer_record'") && rc.includes("rpc('rc_offer_withdraw'"));
-  assert.ok(admin.includes('assets/recruitment-app.js?v=4'));
+  assert.ok(admin.includes('assets/recruitment-app.js?v=5'));
 });

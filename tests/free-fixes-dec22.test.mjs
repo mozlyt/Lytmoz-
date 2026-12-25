@@ -28,7 +28,7 @@ test('Payroll lets the owner approve alone, logged, and the screen says so', () 
   assert.match(sql, /gov_log\('approval\.owner_self','allowed','warning'/);
   assert.match(sql, /if n = d then raise exception 'pr_context: expected text not found'/);
   assert.match(pay, /r\.self_approval \? \['Nobody else can approve pay runs, so your approval is written to the security log\.'\]/);
-  assert.match(html, /assets\/payroll-app\.js\?v=2/);
+  assert.match(html, /assets\/payroll-app\.js\?v=3/);
 });
 
 test('Invitation requests for people already on the team are refused', () => {

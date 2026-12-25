@@ -13,10 +13,15 @@
 // typing their name, which marks them hired; HR can also record a paper acceptance. The staff invitation comes after.
 // Joining details (25 Dec 2026): the new person fills in their Ghana Card, SSNIT, date of birth, address, emergency
 // contact and pay details, and adds a card photo; HR sees last 4 digits, opens a full number on record, and checks the card.
+// Leaving steps (25 Dec 2026): HR records that someone is leaving (reason, notice day, last day) and HQ shows the legal
+// notice (Labour Act 2003, section 17) and a leaving checklist. Handover, equipment, certificate of service, contract and
+// access tick themselves; HR ticks final pay and the exit interview. The person sees "My last days" and writes handover
+// notes. Only the owner ends HQ access, with the same "End the address" step as Email & Inbox.
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('Recruitment', 'user-plus'), F = function () { return LZ.frame; };
-  var S = { data: null, ob: null, error: null, tab: null, home: true };
+  var S = { data: null, ob: null, lv: null, error: null, tab: null, home: true };
+  var WHY = { resigned: 'Resigned', end_of_contract: 'End of contract', not_confirmed: 'Not confirmed after probation', dismissed: 'Dismissed', redundancy: 'Redundancy', retired: 'Retired', other: 'Other' };
   var STAGES = [['applied', 'Applied'], ['screening', 'Screening'], ['interview', 'Interview'], ['offer', 'Offer'], ['hired', 'Hired'], ['rejected', 'Not hired'], ['withdrawn', 'Withdrew']];
   var SL = {}; STAGES.forEach(function (s) { SL[s[0]] = s[1]; });
   var SRC = [['referral', 'Referral'], ['walk_in', 'Walk-in'], ['whatsapp', 'WhatsApp'], ['social', 'Social media'], ['website', 'Website'], ['agency', 'Agency'], ['other', 'Other']];
@@ -25,8 +30,8 @@
   function friendly(e) { var m = e && e.message || 'Something went wrong.'; if (/schema cache|PGRST202|Could not find the function/i.test(m)) return 'Recruitment needs its database update before it can be used.'; return m; }
   function root() { return document.getElementById('rc-root'); }
   function load() {
-    return Promise.all([rpc('rc_context'), rpc('rc_onboard_context').catch(function () { return null; })])
-      .then(function (r) { S.data = r[0]; S.ob = r[1]; S.error = null; }, function (e) { S.error = friendly(e); });
+    return Promise.all([rpc('rc_context'), rpc('rc_onboard_context').catch(function () { return null; }), rpc('lv_context').catch(function () { return null; })])
+      .then(function (r) { S.data = r[0]; S.ob = r[1]; S.lv = r[2]; S.error = null; }, function (e) { S.error = friendly(e); });
   }
   function dom() { return (S.ob && S.ob.mail_domain) || 'lytmoz.com'; }
   function localFor(name) { return String(name || '').trim().split(/\s+/)[0].toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '').slice(0, 30); }
@@ -162,6 +167,53 @@
     var left = (o.open_steps || []).length, label = o.status === 'open' ? (left ? left + ' open' : 'ready to finish') : o.status === 'done' ? 'finished' : 'cancelled';
     return fr.section(o.name + (o.mine ? ' (you)' : ''), head + rows.join('') + acts, { open: o.status === 'open', count: label });
   }
+  function callFn(body, fn) {
+    return sb.auth.getSession().then(function (s) {
+      var h = { 'Content-Type': 'application/json', apikey: LZ.cfg.supabaseKey };
+      if (s.data.session) h.Authorization = 'Bearer ' + s.data.session.access_token;
+      return fetch(LZ.cfg.supabaseUrl + '/functions/v1/' + fn, { method: 'POST', headers: h, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong'); return d; }); });
+    });
+  }
+  function lvLeft(l) { var d = Number(l.days_left); return d > 1 ? d + ' days to go' : d === 1 ? 'last day tomorrow' : d === 0 ? 'last day today' : 'left ' + day(l.last_day); }
+  function lvShort(l) { return l.notice && l.notice.earliest && l.last_day < l.notice.earliest; }
+  function lv(id) { var x = S.lv || {}; return [].concat(x.leaving || [], x.mine || []).find(function (l) { return String(l.id) === String(id); }); }
+  function lvCard(l, mineView) {
+    var fr = F(), hr = !mineView && S.lv.can_manage && l.status === 'open', rows = [];
+    (l.items || []).forEach(function (it) {
+      var extra = it.done ? [it.value, it.by ? 'by ' + it.by : (it.auto ? 'ticked itself' : ''), it.done_at ? fr.when(it.done_at) : ''].filter(Boolean).join(' · ') : '', act = '';
+      if (it.key === 'handover' && !it.done) { extra = l.open_tasks + ' open task' + (l.open_tasks === 1 ? '' : 's') + ' still assigned to ' + (mineView ? 'you' : l.name) + '. Reassign ' + (l.open_tasks === 1 ? 'it' : 'them') + ' in Tasks.'; if (hr) act = btn('data-go="co:tasks"', 'Open Tasks') + btn('data-rc-act="lvcheck" data-id="' + l.id + '"', 'Check again'); }
+      else if (it.key === 'equipment' && !it.done) { extra = 'Still with ' + (mineView ? 'you' : l.name) + ': ' + (l.equipment || []).join(', ') + '. Record the return in Fixed Assets.'; if (hr) act = btn('data-go="fixedassets"', 'Open Fixed Assets') + btn('data-rc-act="lvcheck" data-id="' + l.id + '"', 'Check again'); }
+      else if (it.key === 'certificate') { if (l.certificate) act = btn('data-rc-act="lvcertview" data-id="' + l.id + '"', 'Read it'); if (hr && !it.done) act = btn('data-rc-act="lvcert" data-id="' + l.id + '"', 'Write certificate', true); if (!it.done) extra = 'HQ writes it from their dates and job title. It does not give the reason for leaving.'; }
+      else if (it.key === 'contract' && !it.done) extra = 'Ticks itself after the last day: their active contract ends on ' + day(l.last_day) + '.';
+      else if (it.key === 'access' && !it.done) { extra = l.days_left > 0 ? 'Leave it until after work on their last day.' : 'Their sign-in still works.';
+        if (!mineView && S.lv.owner && l.status === 'open') act = l.work_address ? btn('data-rc-act="lvend" data-id="' + l.id + '"', 'End access', l.days_left <= 0) : btn('data-go="co:people"', 'Remove from staff');
+        else if (!mineView) extra += ' The owner ends it.'; }
+      else if (hr && (it.key === 'final_pay' || it.key === 'exit_talk')) act = btn('data-rc-act="lvtick" data-id="' + it.id + '" data-key="' + it.key + '" data-done="' + (it.done ? '1' : '') + '"', it.done ? 'Undo' : 'Done', !it.done);
+      rows.push(obRow(it.done, it.label, extra, act));
+    });
+    var n = l.notice || {}, short = lvShort(l);
+    var head = '<p class="muted" style="margin:0 0 6px">' + esc([l.job_title, WHY[l.reason] || l.reason, 'Notice given ' + day(l.notice_on), 'Last day ' + day(l.last_day) + (l.status === 'open' ? ' (' + lvLeft(l) + ')' : '')].filter(Boolean).join(' · ')) + '</p>' +
+      (n.words ? '<p style="margin:0 0 6px;font-size:14px">' + (short ? '<span class="pill amber">shorter than the legal notice</span> ' : '') + esc('Legal notice: ' + n.words + ', or pay in place of notice (Labour Act 2003, section 17).' + (short ? ' The earliest last day with full notice is ' + day(n.earliest) + '.' : '')) + '</p>' : '') +
+      (l.reason === 'dismissed' && !mineView ? '<p style="margin:0 0 6px;font-size:14px"><span class="pill red">check first</span> ' + esc('Ending someone\'s job must follow the Labour Act rules on fair termination (sections 62 and 63). Get advice before the last day.') + '</p>' : '') +
+      (l.note && !mineView ? '<p style="margin:0 0 6px;font-size:14px">' + esc(l.note) + '</p>' : '') +
+      '<p style="margin:0 0 6px;font-size:14px"><b>Handover notes:</b> ' + esc(l.handover_note || (mineView ? 'Write what your colleagues need to carry on your work.' : 'None written yet.')) + '</p>' +
+      (l.status !== 'open' ? '<p class="muted" style="margin:0 0 6px">' + esc((l.status === 'done' ? 'Finished ' : 'Cancelled ') + fr.when(l.closed_at) + (l.close_note ? ' · ' + l.close_note : '')) + '</p>' : '');
+    var open_ = (l.items || []).filter(function (i) { return !i.done && i.key !== 'exit_talk'; }).length;
+    var acts = (mineView && l.status === 'open') ? '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">' + btn('data-rc-act="lvnote" data-id="' + l.id + '"', l.handover_note ? 'Change handover notes' : 'Write handover notes', !l.handover_note) + '</div>'
+      : hr ? '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">' + btn('data-rc-act="lvnote" data-id="' + l.id + '"', 'Handover notes') + btn('data-rc-act="lvclose" data-id="' + l.id + '"', 'Finish', !open_) + btn('data-rc-act="lvcancel" data-id="' + l.id + '"', 'They are staying') + '</div>' : '';
+    return fr.section(l.name, head + rows.join('') + acts, { open: l.status === 'open', count: l.status === 'open' ? (open_ ? open_ + ' open' : 'ready to finish') : l.status === 'done' ? 'finished' : 'cancelled' });
+  }
+  function leavingTab() {
+    var fr = F(), x = S.lv || {};
+    if (!x.can_manage) return (x.mine || []).length ? '<p class="muted" style="margin:0;font-size:13px">Your last day and what is left to do. Write handover notes so your colleagues can carry on your work.</p>' + x.mine.map(function (l) { return lvCard(l, true); }).join('') : fr.empty('Nothing here.');
+    var list = x.leaving || [], open_ = list.filter(function (l) { return l.status === 'open'; }), closed = list.filter(function (l) { return l.status !== 'open'; });
+    var sug = (x.suggest || []).map(function (s) { return { title: 'Not confirmed after probation: ' + s.name, meta: 'Decided ' + fr.when(s.decided_at), actions: btn('data-rc-act="lvstart" data-person="' + esc(s.profile_id) + '" data-reason="not_confirmed"', 'Start leaving steps', true) }; });
+    return (sug.length ? fr.needs(sug, '') : '') +
+      '<p class="muted" style="margin:0;font-size:13px">Record a leaver with "+ Someone is leaving". Handover, equipment, the certificate, the contract and HQ access tick themselves. You tick final pay and the exit interview. Nobody loses access until the owner ends it.</p>' +
+      (open_.length ? open_.map(function (l) { return lvCard(l, false); }).join('') : fr.empty('Nobody is leaving right now.')) +
+      (closed.length ? fr.section('Finished and cancelled', closed.map(function (l) { return lvCard(l, false); }).join(''), { open: false, count: closed.length }) : '');
+  }
   function onboardingTab() {
     var fr = F(), ob = S.ob || {}, list = ob.onboarding || [];
     if (!list.length) return fr.empty(ob.can_manage ? 'No onboarding yet. A checklist starts when you mark a candidate hired, or with "+ Onboard someone on staff".' : 'Nothing here yet.');
@@ -179,10 +231,11 @@
     var ob = S.ob || {}, mine = (ob.onboarding || []).some(function (o) { return o.mine; });
     var tabs = v === 'overseer' && d.can_view ? [['overview', 'Overview'], ['candidates', 'Candidates'], ['jobs', 'Jobs']] : [['candidates', 'My interviews']];
     if (ob.can_manage) tabs.push(['onboarding', 'Onboarding']); else if (mine) tabs.push(['onboarding', 'My first days']);
+    var lvx = S.lv || {}; if (lvx.can_manage) tabs.push(['leaving', 'Leaving', (lvx.leaving || []).filter(function (l) { return l.status === 'open'; }).length]); else if ((lvx.mine || []).length) tabs.push(['leaving', 'My last days']);
     if (!S.tab || !tabs.some(function (t) { return t[0] === S.tab; })) S.tab = tabs[0][0];
-    var body = S.tab === 'overview' ? overview() : S.tab === 'jobs' ? jobsTab() : S.tab === 'onboarding' ? onboardingTab() : candidatesTab();
+    var body = S.tab === 'overview' ? overview() : S.tab === 'jobs' ? jobsTab() : S.tab === 'onboarding' ? onboardingTab() : S.tab === 'leaving' ? leavingTab() : candidatesTab();
     var acts = d.can_manage ? '<div class="row lzf-actions">' + btn('data-rc-act="edit"', '+ Candidate', true) + btn('data-rc-act="job"', '+ Job') +
-      (ob.can_manage ? btn('data-rc-act="obstart"', '+ Onboard someone on staff') : '') + '</div>' : '';
+      (ob.can_manage ? btn('data-rc-act="obstart"', '+ Onboard someone on staff') : '') + ((S.lv || {}).can_manage ? btn('data-rc-act="lvstart"', '+ Someone is leaving') : '') + '</div>' : ((S.lv || {}).can_manage ? '<div class="row lzf-actions">' + btn('data-rc-act="lvstart"', '+ Someone is leaving', true) + '</div>' : '');
     return '<div class="lzf">' + fr.tabs(tabs, S.tab, 'data-rc-tab') + (window.LZHome && (d.can_view || d.can_manage) ? window.LZHome.backTo('Recruitment home', 'data-rc-home') : '') + acts + body +
       '<details class="muted" style="font-size:13px"><summary>What this app does and does not do</summary><p>Recruitment tracks jobs and candidates, books interviews into each interviewer\'s Calendar with a free video link, and collects scorecards. When someone is hired, the owner, or HR with the invitation right, sends the normal staff invitation; Recruitment never creates accounts. HR can only invite into positions below their own level that carry no rights HR does not already hold. Each hire gets an onboarding checklist, with the starter pack the owner set on the position: training, company rules to read and accept, shared inboxes and equipment. The invitation names the work address, which becomes the person\'s only HQ sign-in and opens its inbox. Candidates not hired keep their details for 12 months, then the details are removed.</p></details></div>';
   }
@@ -367,6 +420,34 @@
         fields: fin && !left.length ? [] : [{ name: 'why', label: fin ? 'Why finish with steps open' : 'Why cancel (for example, they did not start)', type: 'textarea', required: true, min: 3, maxlength: 500 }],
         action: fin ? 'Finish' : 'Cancel onboarding', run: function (v) { return rpc('rc_onboard_close', { onb_: o.id, how_: b.dataset.how, why_: v.why || '' }); }, done: fin ? 'Onboarding finished.' : 'Onboarding cancelled.', after: refresh }); }
   };
+  function afterLv() { S.tab = 'leaving'; S.home = false; return refresh(); }
+  ACT.lvstart = function (b) { var x = S.lv || {}, who = (x.staff || []).concat((x.suggest || []).map(function (s) { return { id: s.profile_id, name: s.name }; }));
+    return UI.ask({ title: 'Someone is leaving', body: 'HQ starts their leaving checklist and tells them their last day. Their access stays on until the owner ends it.', fields: [
+      { name: 'who', label: 'Who', type: 'select', options: who.map(function (p) { return [p.id, p.name]; }), value: b.dataset.person || '' },
+      { name: 'why', label: 'Why', type: 'select', options: Object.keys(WHY).map(function (k) { return [k, WHY[k]]; }), value: b.dataset.reason || 'resigned' },
+      { name: 'on', label: 'Day notice was given (their letter, or yours)', type: 'date', required: true, value: today() },
+      { name: 'last', label: 'Last working day', type: 'date', required: true, value: '' },
+      { name: 'note', label: 'Note (needed for a dismissal)', type: 'textarea', maxlength: 2000 }],
+      action: 'Start leaving steps', run: function (v) { return rpc('lv_start', { profile_: v.who, reason_: v.why, notice_on_: v.on, last_day_: v.last, note_: v.note || '' }); },
+      done: function (r) { return r && r.short ? 'Leaving steps started. The last day is shorter than the legal notice of ' + r.notice.words.replace(/ \(.*/, '') + ': pay in place of the rest, or move the last day.' : 'Leaving steps started.'; }, after: afterLv }); };
+  ACT.lvtick = function (b) { var undo = !!b.dataset.done, pay = b.dataset.key === 'final_pay';
+    if (undo) return UI.confirm({ title: 'Mark this step as not done?', action: 'Undo', run: function () { return rpc('lv_tick', { item_: Number(b.dataset.id), done_: false, value_: '' }); }, done: 'Step reopened.', after: afterLv });
+    return UI.ask({ title: pay ? 'Final pay' : 'Exit interview', body: pay ? 'Work it out in Payroll: days worked up to the last day, unused leave, and any pay in place of notice.' : 'Ask why they are leaving and what we can do better. Keep it short; only HR and the owner see it.',
+      fields: [{ name: 'v', label: pay ? 'What the final pay covers, and when it is paid' : 'What they said (optional)', type: 'textarea', required: pay, min: pay ? 5 : 0, maxlength: 500 }],
+      action: 'Mark done', run: function (v) { return rpc('lv_tick', { item_: Number(b.dataset.id), done_: true, value_: v.v || '' }); }, done: 'Step done.', after: afterLv }); };
+  ACT.lvcheck = function (b) { return rpc('lv_check', { leaving_: Number(b.dataset.id) }).then(afterLv, function (e) { UI.tell({ title: 'Could not check', points: [friendly(e)] }); }); };
+  ACT.lvnote = function (b) { var l = lv(b.dataset.id); return UI.ask({ title: 'Handover notes', body: 'What colleagues need to carry on: open work, clients, passwords to change, where files are.', fields: [{ name: 'n', label: 'Notes', type: 'textarea', rows: 6, maxlength: 4000, value: l ? l.handover_note : '' }],
+      action: 'Save', run: function (v) { return rpc('lv_handover', { leaving_: Number(b.dataset.id), note_: v.n || '' }); }, done: 'Handover notes saved.', after: afterLv }); };
+  ACT.lvcert = function (b) { var l = lv(b.dataset.id); return UI.confirm({ title: 'Write the certificate of service for ' + (l ? l.name : '') + '?', points: ['It says they worked at Lytmoz, their job title and their dates. It does not give the reason for leaving.', 'You can read it here and give it to them on their last day.'],
+      action: 'Write it', run: function () { return rpc('lv_certificate', { leaving_: Number(b.dataset.id) }); }, done: 'Certificate written.', after: afterLv }); };
+  ACT.lvcertview = function (b) { var l = lv(b.dataset.id); if (l && l.certificate) UI.tell({ title: 'Certificate of service · ' + l.name, points: l.certificate.split('\n').map(function (t) { return t.replace(/^## /, ''); }).filter(function (t) { return t.trim(); }) }); };
+  ACT.lvend = function (b) { var l = lv(b.dataset.id); if (!l) return; var early = Number(l.days_left) > 0;
+    return UI.confirm({ title: 'End ' + l.work_address + '?', danger: true, points: (early ? ['Their last day is ' + day(l.last_day) + '. Ending now stops their work before then.'] : []).concat([l.name + ' can no longer sign in to HQ, from now on.', 'Their positions, rights and shared inboxes end. Their mail and history stay in HQ, and new mail to ' + l.work_address + ' comes to you.']),
+      action: 'End access', run: function () { return callFn({ action: 'end', person: l.profile_id }, 'staff-access'); }, done: 'Access ended.', after: afterLv }); };
+  ACT.lvclose = function (b) { var l = lv(b.dataset.id); return UI.ask({ title: 'Finish leaving steps for ' + (l ? l.name : '') + '?', fields: [{ name: 'n', label: 'Note (optional)', maxlength: 500 }],
+      action: 'Finish', run: function (v) { return rpc('lv_close', { leaving_: Number(b.dataset.id), note_: v.n || '' }); }, done: 'Leaving steps finished.', after: afterLv }); };
+  ACT.lvcancel = function (b) { var l = lv(b.dataset.id); return UI.ask({ title: (l ? l.name : 'They') + ' is staying?', body: 'This cancels the leaving steps and tells them. If their contract was already ended, set it again in Employees & Contracts.', fields: [{ name: 'n', label: 'Why (for example, resignation withdrawn)', required: true, min: 5, maxlength: 500 }],
+      action: 'Cancel leaving steps', run: function (v) { return rpc('lv_cancel', { leaving_: Number(b.dataset.id), note_: v.n }); }, done: 'Leaving steps cancelled.', after: afterLv }); };
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-rc-tab],[data-rc-act],[data-rc-retry],[data-rc-home]'); if (!b || !b.closest('[data-panel="recruitment"]')) return;
     if (b.dataset.rcTab) { S.tab = b.dataset.rcTab; S.home = false; paint(); window.scrollTo(0, 0); return; }

@@ -41,5 +41,5 @@ test('screens: the person fills in and adds a photo; HR views, opens a number an
   assert.ok(rc.includes("rpc('jd_reveal', { person: person, field_: v.open })"));
   assert.ok(rc.includes("rpc('jd_check', { person: person })"));
   assert.ok(pay.includes("'Paid to: ' + s.pay_to"));
-  assert.ok(admin.includes('assets/recruitment-app.js?v=5') && admin.includes('assets/payroll-app.js?v=3'));
+  assert.ok(admin.includes('assets/recruitment-app.js?v=6') && admin.includes('assets/payroll-app.js?v=3'));
 });

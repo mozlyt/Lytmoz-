@@ -474,7 +474,7 @@
 <script src="assets/monitor-app.js?v=1"></script>
 <script src="assets/payroll-app.js?v=3"></script>
 <script src="assets/fleet-app.js?v=1"></script>
-<script src="assets/recruitment-app.js?v=5"></script>
+<script src="assets/recruitment-app.js?v=6"></script>
 <script src="assets/appraisals-app.js?v=2"></script>
 <script src="assets/purchase-app.js?v=3"></script>
 <script src="assets/barcode-app.js?v=1"></script>
@@ -1721,6 +1721,10 @@
     if (!coOwner() && LZ.sb && !hasPerm('recruitment.manage')) LZ.sb.rpc('rc_onboard_context').then(function (r) { // a new hire gets "My first days"
       if (r && r.data && (r.data.onboarding || []).some(function (o) { return o.mine && o.status === 'open'; }) && anchor.parentNode && !anchor.parentNode.querySelector('.ws-b[data-go="recruitment:onboarding"]'))
         anchor.insertAdjacentHTML('afterend', '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="recruitment:onboarding">' + IC('user-plus') + '<span>My first days</span></button>');
+    }, function () {});
+    if (!coOwner() && LZ.sb && !hasPerm('recruitment.manage')) LZ.sb.rpc('lv_context').then(function (r) { // someone leaving gets "My last days"
+      if (r && r.data && (r.data.mine || []).length && anchor.parentNode && !anchor.parentNode.querySelector('.ws-b[data-go="recruitment:leaving"]'))
+        anchor.insertAdjacentHTML('afterend', '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="recruitment:leaving">' + IC('user-plus') + '<span>My last days</span></button>');
     }, function () {});
     if (!coOwner() && LZ.sb && !(hasPerm('fleet.view') || hasPerm('fleet.manage'))) LZ.sb.rpc('fl_mine').then(function (r) { // a driver gets "My vehicle"
       if (r && r.data > 0 && anchor.parentNode && !anchor.parentNode.querySelector('.ws-b[data-go="fleet"]')) anchor.insertAdjacentHTML('afterend', '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="fleet">' + IC('truck') + '<span>My vehicle</span></button>');

@@ -114,16 +114,23 @@ async function callAI(provider: string, model: string, key: string, system: stri
     return { text, inT: d.usage?.input_tokens || 0, outT: d.usage?.output_tokens || 0, cut: d.stop_reason === "max_tokens", model };
   }
   if (provider === "gemini") {
-    // When Google says a model is busy ("high demand", 429/503), wait a moment and try the same model once more,
-    // then try the other free Gemini models in turn. Paid AIs are never used as a fallback.
+    // When Google says a model is busy ("high demand", 429/503) or it doesn't answer in time, try again, then try
+    // the other free Gemini models in turn. Each try gets its own share of the time, so one slow model can't use
+    // it all up. Paid AIs are never used as a fallback.
+    const deadline = Date.now() + timeoutMs;
+    const share = Math.round(timeoutMs * 0.35);
     const tries = [model, model, ...GEMINI_FALLBACKS.filter((m) => m !== model)];
     for (let i = 0; i < tries.length; i++) {
       if (i === 1) await new Promise((res) => setTimeout(res, 2000));
+      const left = deadline - Date.now();
+      if (left < 3000) break;
+      const own = AbortSignal.timeout(Math.min(share, left - 1000));
       try {
-        return { ...(await geminiOnce(tries[i], key, system, msgs, maxOut, signal)), model: tries[i] };
+        return { ...(await geminiOnce(tries[i], key, system, msgs, maxOut, AbortSignal.any([signal, own]))), model: tries[i] };
       } catch (e) {
         const err = e as GeminiError;
-        if (err.name === "TimeoutError" || err.name === "AbortError") throw e;
+        if (signal.aborted) throw e;                    // the whole request ran out of time
+        if (own.aborted) { if (i === 0) i++; continue; } // this model is too slow right now: skip its retry, try the next one
         // A real problem with the chosen model (a bad key, a bad request) is shown as it is.
         // A fallback model that is busy or missing is skipped.
         if (i < 2 && !err.busy) throw e;

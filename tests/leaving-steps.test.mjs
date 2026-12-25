@@ -34,5 +34,5 @@ test('Recruitment shows Leaving for HR and My last days for the person', () => {
   assert.match(app, /rpc\('lv_start'/);
   assert.match(app, /callFn\(\{ action: 'end', person: l\.profile_id \}, 'staff-access'\)/);
   assert.match(admin, /data-go="recruitment:leaving"/);
-  assert.ok(admin.includes('assets/recruitment-app.js?v=6'));
+  assert.ok(admin.includes('assets/recruitment-app.js?v=7'));
 });

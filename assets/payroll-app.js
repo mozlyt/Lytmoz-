@@ -2,14 +2,16 @@
 // preparer adds lines; someone else approves (runs above the owner's limit wait for the owner). HQ never sends money:
 // each payslip is marked paid after paying by MoMo or bank, and GHS pay becomes an approved business expense in Money.
 // Every staff member sees their own payslips here. Deduction rules (e.g. SSNIT) are set by the owner only, off until on.
+// Pay ranges (25 Dec 2026): the owner sets a monthly range per position; offers outside it need the owner, and people
+// whose contract pays outside their position's range are listed here to look at. Contracts are never changed by it.
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('Payroll', 'cash'), F = function () { return LZ.frame; };
-  var S = { data: null, error: null, tab: null, run: null };
+  var S = { data: null, pg: null, error: null, tab: null, run: null };
   function rpc(fn, args) { return sb.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
   function friendly(e) { var m = e && e.message || 'Something went wrong.'; if (/schema cache|PGRST202|Could not find the function/i.test(m)) return 'Payroll needs its database update before it can be used.'; return m; }
   function root() { return document.getElementById('pr-root'); }
-  function load() { return rpc('pr_context').then(function (d) { S.data = d; S.error = null; }, function (e) { S.error = friendly(e); }); }
+  function load() { return Promise.all([rpc('pr_context'), rpc('prg_context').catch(function () { return null; })]).then(function (x) { S.data = x[0]; S.pg = x[1]; S.error = null; }, function (e) { S.error = friendly(e); }); }
   function open(sub) { if (sub && /^[a-z]+$/.test(sub)) S.tab = sub; var r = root(); if (r) r.innerHTML = '<p class="muted">Loading payroll…</p>'; load().then(paint); }
   function refresh() { if (LZ.frame && LZ.frame.refreshNeeds) LZ.frame.refreshNeeds(); return load().then(paint); }
   function paint() { var r = root(); if (r) r.innerHTML = render(); }
@@ -87,18 +89,38 @@
       { k: 'paid_at', label: 'Paid', text: function (s) { return s.paid_at ? fr.when(s.paid_at) : 'approved, not yet paid'; } },
       { k: 'id', label: '', act: true, html: function (s) { return btn('data-pr-act="slip" data-id="' + s.id + '" data-cur="' + esc(s.currency) + '"', 'Payslip'); }, text: function () { return ''; } }], mine, { empty: 'No payslips yet. They appear here once a pay run is approved.' });
   }
+  function rangeText(r) { return r ? amt(r.currency, r.min) + ' to ' + amt(r.currency, r.max).replace(/^GH₵|^[A-Z]{3} /, '') + ' a month' : 'Not set'; }
+  function posById(id) { return ((S.pg || {}).positions || []).find(function (x) { return String(x.id) === String(id); }); }
+  function rangesTab() {
+    var fr = F(), g = S.pg || {}, ps = g.positions || [], set = ps.filter(function (x) { return x.range; }), out = g.outside || [];
+    var k = fr.kpis([{ label: 'Positions with a range', value: set.length + ' of ' + ps.length }, { label: 'Paid below the range', value: out.filter(function (o) { return o.below; }).length }, { label: 'Paid above the range', value: out.filter(function (o) { return !o.below; }).length }]);
+    var how = '<p class="muted" style="margin:0;font-size:13px">' + esc(g.can_set ? 'Set the lowest and highest monthly pay for each position. HR can only make offers inside the range; you can still offer outside it. Contracts are not changed.' : 'The owner sets these. Offers must stay inside the range unless the owner makes them.') + '</p>';
+    var outT = out.length ? fr.section('Paid outside the range', out.map(function (o) { return '<p style="margin:4px 0;font-size:14px"><span class="pill ' + (o.below ? 'amber' : 'grey') + '">' + (o.below ? 'below' : 'above') + '</span> ' + esc(o.name + ' · ' + o.position + ' · ' + amt(o.currency, o.monthly) + ' a month (range ' + rangeText(o).replace(' a month', '') + ')') + '</p>'; }).join(''), { open: true, count: out.length }) : '';
+    var t = fr.table('pr-ranges', [{ k: 'title', label: 'Position', html: function (x) { return '<b>' + esc(x.title) + '</b><span class="lzf-sub">' + esc((x.department || 'No section') + ' · ' + x.people + (x.people === 1 ? ' person' : ' people')) + '</span>'; }, text: function (x) { return x.title + ' ' + (x.department || ''); } },
+      { k: 'range', label: 'Monthly range', main: true, html: function (x) { return x.range ? esc(rangeText(x.range)) : '<span class="pill grey">not set</span>'; }, text: function (x) { return rangeText(x.range); } },
+      { k: 'id', label: '', act: true, html: function (x) { return g.can_set ? btn('data-pr-act="range" data-id="' + x.id + '"', x.range ? 'Change' : 'Set range', !x.range) + (x.range ? ' ' + btn('data-pr-act="rangeclear" data-id="' + x.id + '"', 'Remove') : '') : ''; }, text: function () { return ''; } }], ps, { search: 'Search positions', empty: 'No positions yet. Add them in the Position Catalogue.' });
+    return k + how + outT + t;
+  }
   function render() {
     if (S.error) return '<p class="msg err">' + esc(S.error) + '</p><button class="btn ghost" data-pr-retry>Try again</button>';
     if (!S.data) return '<p class="muted">Loading…</p>';
     var fr = F(), d = S.data, v = fr.viewFor(d.can_view);
-    var tabs = (v === 'overseer' && d.can_view ? [['overview', 'Overview'], ['runs', 'Pay runs', (d.runs || []).filter(function (r) { return r.can_approve; }).length], ['rules', 'Deductions']] : []).concat([['mine', 'My payslips']]);
+    var tabs = (v === 'overseer' && d.can_view ? [['overview', 'Overview'], ['runs', 'Pay runs', (d.runs || []).filter(function (r) { return r.can_approve; }).length], ['rules', 'Deductions']] : []).concat(S.pg ? [['ranges', 'Pay ranges']] : []).concat([['mine', 'My payslips']]);
     if (!S.tab || !tabs.some(function (t) { return t[0] === S.tab; })) S.tab = tabs[0][0];
-    var body = S.tab === 'overview' ? overview() : S.tab === 'runs' ? (S.run ? runDetail() : runsTab()) : S.tab === 'rules' ? rulesTab() : mineTab();
-    return '<div class="lzf">' + fr.tabs(tabs, S.tab, 'data-pr-tab') + (d.can_prepare && S.tab !== 'mine' ? '<div class="row lzf-actions">' + btn('data-pr-act="new"', '+ New pay run', true) + '</div>' : '') + body +
-      '<details class="muted" style="font-size:13px"><summary>What this app does and does not do</summary><p>Payroll works out each month\'s pay from the contracts in Employees &amp; Contracts. Someone other than the preparer approves it. HQ never sends money: you pay by MoMo or bank and mark each payslip paid. Paid payslips cannot be changed.</p></details></div>';
+    var body = S.tab === 'overview' ? overview() : S.tab === 'runs' ? (S.run ? runDetail() : runsTab()) : S.tab === 'rules' ? rulesTab() : S.tab === 'ranges' ? rangesTab() : mineTab();
+    return '<div class="lzf">' + fr.tabs(tabs, S.tab, 'data-pr-tab') + (d.can_prepare && S.tab !== 'mine' && S.tab !== 'ranges' ? '<div class="row lzf-actions">' + btn('data-pr-act="new"', '+ New pay run', true) + '</div>' : '') + body +
+      '<details class="muted" style="font-size:13px"><summary>What this app does and does not do</summary><p>Payroll works out each month\'s pay from the contracts in Employees &amp; Contracts. Someone other than the preparer approves it. HQ never sends money: you pay by MoMo or bank and mark each payslip paid. Paid payslips cannot be changed. Pay ranges, set by the owner, keep offers inside each position\'s range.</p></details></div>';
   }
   function nextMonth() { var t = new Date(); return new Date(t.getFullYear(), t.getMonth(), 1).toISOString().slice(0, 7); }
   var ACT = {
+    range: function (b) { var x = posById(b.dataset.id); if (!x) return; var r = x.range || {};
+      return UI.ask({ title: 'Pay range: ' + x.title, body: 'The lowest and highest pay for this position, per month. HR offers stay inside it; you can still offer outside it.', fields: [
+        { name: 'cur', label: 'Currency', type: 'select', options: [['GHS', 'GHS (cedis)'], ['USD', 'USD'], ['NGN', 'NGN']], value: r.currency || 'GHS' },
+        { name: 'min', label: 'Lowest monthly pay', type: 'number', required: true, min: 1, inputmode: 'decimal', value: r.min || '' },
+        { name: 'max', label: 'Highest monthly pay', type: 'number', required: true, min: 1, inputmode: 'decimal', value: r.max || '' },
+        { name: 'note', label: 'Note (optional, e.g. where the figures come from)', maxlength: 300, value: r.note || '' }],
+        action: 'Save range', run: function (v) { return rpc('prg_save', { position_: x.id, currency_: v.cur, min_: Number(v.min), max_: Number(v.max), note_: v.note || '' }); }, done: 'Range saved.', after: refresh }); },
+    rangeclear: function (b) { var x = posById(b.dataset.id); return UI.confirm({ title: 'Remove the pay range for ' + (x ? x.title : 'this position') + '?', points: ['Offers for it are no longer checked.'], action: 'Remove', run: function () { return rpc('prg_clear', { position_: Number(b.dataset.id) }); }, done: 'Range removed.', after: refresh }); },
     new: function () { return UI.ask({ title: 'New pay run', body: 'Payslips are made from every active contract with pay in this currency.', fields: [
         { name: 'month', label: 'Month', type: 'month', required: true, value: nextMonth() },
         { name: 'cur', label: 'Currency', type: 'select', options: (S.data.currencies || ['GHS']).map(function (c) { return [c, c]; }), value: 'GHS' }],

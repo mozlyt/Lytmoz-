@@ -39,11 +39,15 @@
     W.err = null;
     var who = W.who ? Promise.resolve() : rpc('pf_who').then(function (x) { W.who = x; });
     var p = W.view === 'detail' ? rpc('pf_get', { pid: W.id }).then(function (x) { W.data = x; })
+      : W.view === 'tpl' || W.view === 'edit' ? Promise.resolve()
       : W.view === 'new' ? (W.choices ? Promise.resolve() : rpc('pf_choices').then(function (x) { W.choices = x; }))
       : Promise.all([rpc('pf_list', { kind_: 'website', q_: W.q || null }).then(function (x) { W.list = x; }), loadProtos()]);
     return Promise.all([who, p]).catch(function (e) { W.err = friendly(e); });
   }
-  function paint() { var b = $('wb-root'), hd = $('wb-head'); if (hd) hd.hidden = W.view === 'list' && !W.err; if (b) b.innerHTML = render(); watch(); }
+  function paint() {
+    var b = $('wb-root'), hd = $('wb-head'); if (hd) hd.hidden = (W.view === 'list' || W.view === 'tpl' || W.view === 'edit') && !W.err;
+    if (b) b.innerHTML = render(); if (W.view === 'edit' && window.LZSiteEditor) LZSiteEditor.after(); watch();
+  }
   function go() { style(); var b = $('wb-root'); if (!b) return; if (!b.innerHTML) b.innerHTML = '<p class="muted">Loading websites…</p>'; return load().then(paint); }
   function open(sub) {
     var projectStart = !!W.prefillProjectId;
@@ -66,6 +70,8 @@
     if (W.err) return '<p class="msg err">' + esc(W.err) + '</p><button type="button" class="btn ghost" data-wb-retry>Try again</button>';
     if (W.view === 'new') return newForm();
     if (W.view === 'detail') return detail();
+    if (W.view === 'tpl') return tplGallery();
+    if (W.view === 'edit') return tplEditor();
     return home();
   }
   // ---------- home (cream design, 23 Dec 2026) ----------
@@ -127,7 +133,7 @@
       '<div class="wbh-body"><p class="wbh-lead">Build, preview and hand over client websites.</p>';
     if (can) h += '<div class="wbh-starts">' +
       [['create', 'brief', 'Start from a client brief', 'Generate a tailor-made site from brief notes'],
-       ['template', 'layout', 'Start from a template', 'Choose from 5 curated looks'],
+       ['template', 'layout', 'Start from a template', 'Choose from ' + (window.LZSiteTemplates ? LZSiteTemplates.TEMPLATES.length : 10) + ' ready-made designs you can edit'],
        ['rebuild', 'rebuild', 'Rebuild an existing site', 'Add the old site\'s URL to modernize it']].map(function (c) {
         return '<button type="button" class="wbh-start" data-wb-new="' + c[0] + '"><span class="ic2">' + SVG(IC[c[1]], 26) + '</span><span><b>' + c[2] + '</b><small>' + c[3] + '</small></span></button>';
       }).join('') + '</div>';
@@ -148,6 +154,58 @@
     }).join('') + '</div>';
     return h + '</div><div class="wbh-foot">AI builds the first draft. You review before anything goes live.</div></div>';
   }
+  // ---------- ready-made templates (assets/site-templates.js, assets/site-template-editor.js) ----------
+  function topBar(title, right) {
+    return '<div class="wbh-top"><button type="button" class="wbh-back" data-wb-tback aria-label="Back">' + SVG(IC.back, 22) + '</button><span class="wbh-mark">LYTMOZ</span><span class="wbh-title">' + esc(title) + '</span>' + (right || '') + '</div>';
+  }
+  function tplGallery() {
+    if (!window.LZSiteEditor) return '<p class="msg err">The templates did not load. Refresh the page.</p>';
+    var forName = W.tplFor && W.data && W.data.platform ? ' for ' + W.data.platform.name : '';
+    return '<div class="wbh">' + topBar('Templates' + forName) + '<div class="wbh-body"><p id="wb-msg" class="msg" role="status" hidden></p>' + LZSiteEditor.gallery(!!(W.who && W.who.websites)) + '</div></div>';
+  }
+  function tplEditor() {
+    var e = window.LZSiteEditor && LZSiteEditor.state(); if (!e) return '<p class="muted">Nothing is open.</p>';
+    return '<div class="wbh">' + topBar('Edit · ' + (e.data.name || 'Website'), '<button type="button" class="wbh-new" data-wb-tsave>Save</button>') +
+      '<div class="wbh-body" style="max-width:1400px"><p id="wb-msg" class="msg" role="status" hidden></p>' + LZSiteEditor.editor() + '</div></div>' +
+      '<button type="button" class="se-fab" data-wb-tsave>Save</button>';
+  }
+  function tplBack() {
+    var e = window.LZSiteEditor && LZSiteEditor.state();
+    var leave = function () {
+      if (W.view === 'edit') { LZSiteEditor.close(); W.view = e && e.pid ? 'detail' : 'list'; W.id = e && e.pid || null; }
+      else if (W.tplFor) { W.view = 'detail'; W.id = W.tplFor; W.tplFor = null; }
+      else W.view = 'list';
+      return go();
+    };
+    if (W.view === 'edit' && e && e.dirty) return UI.confirm({ title: 'Leave without saving?', points: ['Your changes to this page are not saved yet.'], action: 'Leave', danger: true }).then(function (y) { if (y) leave(); });
+    return leave();
+  }
+  function tplSave() {
+    var e = LZSiteEditor.state(); if (!e) return;
+    var page = LZSiteEditor.html();
+    if (page.length > 800000) return msg('The page is too large. Use fewer or smaller photos.', 'err');
+    msg('Saving…', 'ok');
+    return act(rpc('pf_template_build', { pid: e.pid, title_: LZSiteEditor.title().slice(0, 160), html_: page, kind_: e.parent ? 'manual' : 'template', parent_: e.parent }))
+      .then(function (bid) { LZSiteEditor.close(); W.view = 'detail'; W.id = e.pid; return go().then(function () { msg('Saved as prototype #' + bid + '. Next: run the checks, then send it to the client.', 'ok'); }); })
+      .catch(function (er) { msg(friendly(er), 'err'); });
+  }
+  function tplEdit(bid) {
+    msg('Opening the editor…', 'ok');
+    return act(rpc('pf_build_html', { pid: W.id, build_id_: bid })).then(function (h) {
+      var d = window.LZSiteTemplates && LZSiteTemplates.parse(h);
+      if (!d) return msg('This prototype was not made from a template, so it cannot be changed here. Use "Ask AI for changes".', 'err');
+      LZSiteEditor.open({ pid: W.id, parent: bid, data: d }); W.view = 'edit'; return go();
+    }).catch(function (er) { msg(friendly(er), 'err'); });
+  }
+  if (window.LZSiteEditor) {
+    LZSiteEditor.hooks.paint = function () { paint(); };
+    LZSiteEditor.hooks.canUse = function () { return !!(W.who && W.who.websites); };
+    LZSiteEditor.hooks.msg = function (t, k) { msg(t, k); };
+    LZSiteEditor.hooks.use = function (id) {
+      if (W.tplFor) { var pid = W.tplFor, nm = W.data && W.data.platform ? W.data.platform.name : ''; W.tplFor = null; LZSiteEditor.open({ pid: pid, tpl: id, name: (W.data && W.data.answers && W.data.answers.business_name) || nm, fresh: true }); W.view = 'edit'; return go(); }
+      W.view = 'new'; W.mode = 'template'; W.tplId = id; return go();
+    };
+  }
   // the newest prototypes this person may see (the database decides which); none when they have no AI Studio access
   function loadProtos() {
     return sb.from('ai_builds').select('id, title, status, created_at, updated_at').order('id', { ascending: false }).limit(6)
@@ -159,13 +217,12 @@
     var title = conn ? 'Connect a site the client already has' : reb ? 'Rebuild an existing site' : tpl ? 'Start from a template' : 'Create a new website';
     var lead = conn ? 'Their site keeps its own design, pages and code. Lytmoz only reads it to check it and list its pages, after the client proves it is theirs.'
       : reb ? 'Lytmoz cannot copy pages from the old site into a new build yet. Give its address, then choose: connect it as it is, or start a new build that notes the old address for the plan and the AI.'
-      : tpl ? 'Pick a look. It fills in the "look and feel" answer; then you answer the other questions, make the plan and generate the first draft with AI.'
+      : tpl ? 'Give the website a name. Next you fill in the template: words, colours, pictures and contact details.'
       : 'You will answer questions about the business, make a plan, generate a prototype with AI, check it, get the client\'s approval and publish it to its own link.';
     return '<button type="button" class="btn ghost small" data-wb-back style="align-self:flex-start">Back</button>' +
       '<form id="wb-new" class="card stack" style="gap:10px" novalidate><h3 style="margin:0">' + title + '</h3>' +
       '<p class="muted" style="margin:0;font-size:14px">' + esc(lead) + '</p>' +
-      (tpl ? '<fieldset style="border:0;padding:0;margin:0"><legend style="font-size:14px;margin-bottom:6px">Look</legend><div class="wbh-pick">' + LOOKS.map(function (l, i) {
-        return '<label class="wbh-look"><input type="radio" name="look" value="' + esc(l[0]) + '"' + (i === 0 ? ' checked' : '') + '><span><b>' + esc(l[0]) + '</b><small class="muted">' + esc(l[1]) + '</small></span></label>'; }).join('') + '</div></fieldset>' : '') +
+      (tpl ? tplChosen() : '') +
       '<label>Name<input name="name" maxlength="120" required placeholder="' + (conn || reb ? 'e.g. Ama Bakes main site' : 'e.g. Ama Bakes') + '"></label>' +
       (conn || reb ? '<label>Address of the ' + (reb ? 'old ' : '') + 'site<input name="url" inputmode="url" maxlength="300" placeholder="https://their-site.com" required></label>' : '<label>Link name (optional)<input name="slug" maxlength="40" placeholder="ama-bakes"><small class="muted">The site will open at lytmoz.com/site/?p=link-name</small></label>') +
       '<label>Client<select name="client"><option value="">No client yet</option>' + c.clients.map(function (x) { return '<option value="' + x.id + '"' + (selectedProject && selectedProject.client_id === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
@@ -174,6 +231,12 @@
       (reb ? '<div class="stack" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" type="submit" name="how" value="create">Start a new build</button><button class="btn ghost" type="submit" name="how" value="connect">Connect it as it is</button></div>' +
         '<small class="muted">A new build makes a fresh Lytmoz site; the old address goes into the answers. Connecting keeps their site unchanged and lists its pages after the client proves it is theirs.</small></div>'
         : '<div><button class="btn" type="submit">' + (conn ? 'Connect' : 'Start') + '</button></div>') + '</form>';
+  }
+  function tplChosen() {
+    var t = window.LZSiteTemplates && LZSiteTemplates.get(W.tplId);
+    if (!t) return '<div class="row" style="gap:8px;align-items:center"><span class="muted" style="font-size:14px">No template chosen yet.</span><button type="button" class="btn small" data-wb-new-tpls>Choose a template</button></div>';
+    return '<div class="row" style="gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px"><img src="assets/site-templates/' + t.id + '.jpg" alt="" style="width:64px;height:84px;object-fit:cover;object-position:top;border-radius:8px;flex:none">' +
+      '<div style="flex:1;min-width:0"><b style="display:block;font-size:14px">' + esc(t.name) + '</b><small class="muted">' + esc(t.blurb) + '</small></div><button type="button" class="btn small ghost" data-wb-new-tpls>Change</button></div>';
   }
   function steps(p) {
     var order = ['planning', 'spec_ready', 'building', 'in_review', 'approved', 'live'], names = ['Questions', 'Plan', 'Prototype', 'Checks', 'Approval', 'Live'];
@@ -214,8 +277,14 @@
     out += '<div class="card stack" style="gap:8px"><strong>2. Plan</strong>' + (s ? planView(s) : '<p class="muted" style="margin:0">No plan yet. Answer the required questions, then make the plan.</p>') +
       (locked ? '' : '<form id="wb-plan" class="stack" style="gap:8px"><label>Notes for the plan (optional)<textarea name="notes" rows="2" maxlength="2000"></textarea></label><p id="wb-plan-msg" class="msg" role="alert" hidden></p><div><button class="btn small" type="submit">' + (s ? 'Make a new plan from the answers' : 'Make the plan') + '</button></div></form>') + '</div>';
     out += '<div class="card stack" style="gap:10px"><strong>3. Prototype, checks and approval</strong>';
-    if (!s) out += '<p class="muted" style="margin:0">Make the plan first.</p>';
+    var fromTpl = /\(tpl:([a-z]+)\)/.exec((a && a.references) || ''), tplKnown = fromTpl && window.LZSiteTemplates && LZSiteTemplates.get(fromTpl[1]);
+    if (!s && can && !locked && window.LZSiteEditor) out += (tplKnown && !(d.builds || []).length
+      ? '<p style="margin:0;font-size:14px">This website starts from the <b>' + esc(tplKnown.name) + '</b> template. Fill it in and save it as the first prototype.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-wb-tpl-open="' + tplKnown.id + '">Fill in the template</button><button type="button" class="btn small ghost" data-wb-tpl-here>Choose another template</button></div>'
+      : '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn small ghost" data-wb-tpl-here>Start from a ready-made template</button><small class="muted">No plan or AI needed.</small></div>');
+    if (!s && !(d.builds || []).length) out += '<p class="muted" style="margin:0">' + (window.LZSiteEditor ? 'Or make the plan first to generate a prototype with AI.' : 'Make the plan first.') + '</p>';
+    else if (!s) out += d.builds.map(function (b) { return buildCard(b, p, can && !locked); }).join('');
     else {
+      if (can && !locked && window.LZSiteEditor) out += '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn small ghost" data-wb-tpl-here>Start from a ready-made template</button></div>';
       if (can && !locked) {
         out += W.who && W.who.generate
           ? '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-wb-generate>Generate a prototype with AI</button><small class="muted" style="align-self:center">Uses the plan as the brief. AI use is charged to Lytmoz\'s AI account.</small></div>'
@@ -260,6 +329,7 @@
       if (can) {
         btns.push('<button type="button" class="btn small ghost" data-wb-check="' + b.id + '">' + (c ? 'Check again' : 'Run the checks') + '</button>');
         btns.push('<button type="button" class="btn small ghost" data-wb-studio="' + b.id + '">' + (b.share ? 'Share link' : 'Send to the client') + '</button>');
+        if ((b.provider === 'template' || b.provider === 'manual') && window.LZSiteEditor) btns.push('<button type="button" class="btn small" data-wb-tedit="' + b.id + '">Change words and pictures</button>');
         if (W.who && W.who.generate) btns.push('<button type="button" class="btn small ghost" data-wb-revise="' + b.id + '">Ask AI for changes</button>');
         if (!b.approved && p.status !== 'live') btns.push('<button type="button" class="btn small" data-wb-approve="' + b.id + '" data-accepted="' + (b.client_response === 'accepted' ? 1 : 0) + '">' + (b.client_response === 'accepted' ? 'Use the approved one' : 'Record approval') + '</button>');
       }
@@ -321,7 +391,13 @@
   document.addEventListener('click', function (e) {
     var t = e.target, x; if (!t.closest || !t.closest('#wb-root')) return;
     if (t.closest('[data-wb-retry]')) return go();
-    if ((x = t.closest('[data-wb-new]'))) { W.view = 'new'; W.mode = x.dataset.wbNew; return go(); }
+    if ((x = t.closest('[data-wb-new]'))) { if (x.dataset.wbNew === 'template' && window.LZSiteEditor) { W.view = 'tpl'; W.tplFor = null; return go(); } W.view = 'new'; W.mode = x.dataset.wbNew; return go(); }
+    if (t.closest('[data-wb-new-tpls]')) { W.view = 'tpl'; W.tplFor = null; return go(); }
+    if (t.closest('[data-wb-tback]')) return void tplBack();
+    if (t.closest('[data-wb-tsave]')) return void tplSave();
+    if ((x = t.closest('[data-wb-tedit]'))) return void tplEdit(+x.dataset.wbTedit);
+    if (t.closest('[data-wb-tpl-here]')) { W.tplFor = W.id; W.view = 'tpl'; return go(); }
+    if ((x = t.closest('[data-wb-tpl-open]'))) { var tp = x.dataset.wbTplOpen; LZSiteEditor.open({ pid: W.id, tpl: tp, name: (W.data.answers && W.data.answers.business_name) || W.data.platform.name, fresh: true }); W.view = 'edit'; return go(); }
     if ((x = t.closest('[data-wb-open]'))) { W.view = 'detail'; W.id = +x.dataset.wbOpen; W.pollN = 0; return go(); }
     if (t.closest('[data-wb-back]')) { W.view = 'list'; W.id = null; W.data = null; clearTimeout(W.poll); return go(); }
     if ((x = t.closest('[data-wb-preview]'))) return preview(+x.dataset.wbPreview);
@@ -364,9 +440,19 @@
         if (conn) body.url = f.url.value.trim();
         else pre = { business_name: body.name, references: 'Rebuild of their current site ' + u + '. Keep what works there (content, services, contact details) and give it a modern look.', domain: u.replace(/^https?:\/\//i, '').replace(/\/.*$/, '') };
       } else if (f.slug && f.slug.value.trim()) body.slug = f.slug.value.trim().toLowerCase();
-      if (W.mode === 'template') { var lk = f.querySelector('input[name=look]:checked'); if (!lk) return formErr('wb-new-msg', 'Pick a look.'); pre = { business_name: body.name, style: lk.value }; }
+      var tplT = W.mode === 'template' && window.LZSiteTemplates ? LZSiteTemplates.get(W.tplId) : null;
+      if (W.mode === 'template') {
+        if (!tplT) return formErr('wb-new-msg', 'Choose a template first.');
+        pre = { business_name: body.name, references: 'Started from the ready-made template "' + tplT.name + '" (tpl:' + tplT.id + ').' };
+        if (LZSiteEditor.look(tplT.id)) pre.style = LZSiteEditor.look(tplT.id);
+      }
       return void act(rpc('pf_create', { f: body }).then(function (id) { return pre ? rpc('pf_answers_save', { pid: id, a: pre }).then(function () { return id; }, function () { return id; }) : id; }))
-        .then(function (id) { W.prefillProjectId = null; W.view = 'detail'; W.id = id; return go(); }).catch(function (er) { formErr('wb-new-msg', friendly(er)); });
+        .then(function (id) {
+          W.prefillProjectId = null; W.id = id;
+          if (tplT) { LZSiteEditor.open({ pid: id, tpl: tplT.id, name: body.name, fresh: true }); W.view = 'edit'; W.tplId = null; }
+          else W.view = 'detail';
+          return go();
+        }).catch(function (er) { formErr('wb-new-msg', friendly(er)); });
     }
     if (f.id === 'wb-answers') {
       var a = {}; W.data.questions.forEach(function (q) {

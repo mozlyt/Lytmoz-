@@ -31,5 +31,5 @@ test("The home page takes the card above the starts, and HQ loads the new files"
   const home = await read("../assets/lz-home.js");
   assert.match(home, /esc\(o\.lead\) \+ '<\/p>' \+ \(o\.top \|\| ''\);/);
   const admin = await read("../admin.html");
-  for (const f of ["assets/lz-home.js?v=4", "assets/push-alerts.js?v=2", "assets/mail-app.js?v=5"]) assert.ok(admin.includes(f), f);
+  for (const f of ["assets/lz-home.js?v=4", "assets/push-alerts.js?v=3", "assets/mail-app.js?v=5"]) assert.ok(admin.includes(f), f);
 });

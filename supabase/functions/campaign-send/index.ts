@@ -1,10 +1,11 @@
 // campaign-send: Email Marketing (app 58). Sends campaign emails through Resend and reads back delivery, open and bounce results.
 // Two callers, each checked here (the function is deployed without the platform's JWT check so the database can call it):
 //   the database job, every 10 minutes and when the owner presses Send: {action:"run"} with the shared secret from the Vault;
-//   the owner, from HQ: {action:"test", campaign_id} with their own sign-in. The test goes only to the owner's own email.
+//   the sender, from HQ: {action:"test", campaign_id} with their own sign-in. The test goes only to their own email.
+// Each company (lytmoz.com, mozlyt.com) sends with its own Resend key and brand kit. The run also sends order updates.
 // Who may send and to whom is decided by database functions; only people marked as agreed are ever handed out.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { sendAll, sendOne, readEvents } from "./campaign.ts";
+import { sendAll, sendOne, readEvents, sendOrders, byProvider } from "./campaign.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -33,19 +34,38 @@ Deno.serve(async (req) => {
   if (action === "run") {
     const { data: hook } = await admin.rpc("em_hook");
     if (!same(req.headers.get("x-campaign-hook") || "", String(hook || ""))) return json(req, { error: "Not allowed" }, 401);
-    const { data: key } = await admin.rpc("integration_secret", { provider_: "resend" });
-    if (!key) { await admin.rpc("em_run_note", { note_: "Email is not connected." }); return json(req, { ok: false, error: "Email is not connected" }); }
+    // Each company sends with its own Resend key (Lytmoz: "resend", MOZLYT: "resend_mozlyt").
+    const keys = new Map<string, string | null>();
+    const keyFor = async (p: string) => { if (!keys.has(p)) { const { data } = await admin.rpc("integration_secret", { provider_: p }); keys.set(p, (data as string) || null); } return keys.get(p)!; };
     const { data: claim, error } = await admin.rpc("em_claim", { max_: 50 });
     if (error) return json(req, { error: error.message }, 500);
     const items = Array.isArray(claim?.items) ? claim.items : [];
-    const results = items.length ? await sendAll(fetch as any, key as string, items, pause) : [];
+    const results: any[] = [];
+    for (const [p, list] of byProvider(items)) {
+      const key = await keyFor(p);
+      if (!key) { list.forEach((x: any) => results.push({ send_id: x.send_id, ok: false, retry: true, error: "This company's email is not connected." })); continue; }
+      results.push(...await sendAll(fetch as any, key, list, pause));
+    }
     if (results.length) await admin.rpc("em_sent", { results });
+    // Order updates for buyers (only while the owner has them switched on; the database decides).
+    const { data: orders } = await admin.rpc("ou_claim", { max_: 20 });
+    const oitems = Array.isArray(orders) ? orders : [];
+    const oresults: any[] = [];
+    for (const [p, list] of byProvider(oitems)) {
+      const key = await keyFor(p);
+      if (!key) { list.forEach((x: any) => oresults.push({ update_id: x.update_id, ok: false, retry: true, error: "This company's email is not connected." })); continue; }
+      oresults.push(...await sendOrders(fetch as any, key, list, pause));
+    }
+    if (oresults.length) await admin.rpc("ou_sent", { results: oresults });
     const { data: toCheck } = await admin.rpc("em_to_check", { max_: 30 });
-    const events = Array.isArray(toCheck) && toCheck.length ? await readEvents(fetch as any, key as string, toCheck, pause) : [];
+    const events: any[] = [];
+    for (const [p, list] of byProvider(Array.isArray(toCheck) ? toCheck : [])) {
+      const key = await keyFor(p); if (key) events.push(...await readEvents(fetch as any, key, list, pause));
+    }
     if (events.length) await admin.rpc("em_events", { results: events });
-    const sent = results.filter((r) => r.ok).length;
-    await admin.rpc("em_run_note", { note_: "Sent " + sent + " of " + items.length + "; read " + events.length + " results." });
-    return json(req, { ok: true, sent, tried: items.length, checked: events.length });
+    const sent = results.filter((r) => r.ok).length, osent = oresults.filter((r) => r.ok).length;
+    await admin.rpc("em_run_note", { note_: "Sent " + sent + " of " + items.length + " campaign emails and " + osent + " of " + oitems.length + " order updates; read " + events.length + " results." });
+    return json(req, { ok: true, sent, tried: items.length, orders_sent: osent, checked: events.length });
   }
 
   if (action === "test") {
@@ -56,8 +76,9 @@ Deno.serve(async (req) => {
     const asUser = createClient(URL_, ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
     const { data: t, error } = await asUser.rpc("em_test_ticket", { campaign_id_: id });
     if (error || !t) return json(req, { error: error?.message || "Could not prepare the test" }, 400);
-    const { data: key } = await admin.rpc("integration_secret", { provider_: "resend" });
-    if (!key) return json(req, { error: "Email is not connected yet. Add the Resend key in Settings, AI & Integrations." }, 400);
+    const prov = /^[a-z_]{2,40}$/.test(String(t.provider || "")) ? String(t.provider) : "resend";
+    const { data: key } = await admin.rpc("integration_secret", { provider_: prov });
+    if (!key) return json(req, { error: "This company's email is not connected yet. The owner adds its Resend key." }, 400);
     const r = await sendOne(fetch as any, key as string, { ...t, send_id: 0, subject: "[Test] " + t.subject });
     await admin.rpc("em_test_done", { campaign_id_: id, to_: t.to, ok_: r.ok, provider_id_: r.provider_id || null, error_: r.error || null });
     return r.ok ? json(req, { ok: true, to: t.to }) : json(req, { error: r.error }, 502);

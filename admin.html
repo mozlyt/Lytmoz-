@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/hq-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=75">
+<link rel="stylesheet" href="assets/app.css?v=76">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -439,10 +439,11 @@
 <script src="assets/lz-home.js?v=4"></script>
 <script src="assets/chat.js?v=5"></script>
 <script src="assets/studio.js?v=12"></script>
-<script src="assets/assistant.js?v=4"></script>
-<script src="assets/owner.js?v=7"></script>
+<script src="assets/assistant.js?v=5"></script>
+<script src="assets/owner.js?v=8"></script>
 <script src="assets/owner-gov.js?v=2"></script>
 <script src="assets/owner-ctl.js?v=2"></script>
+<script src="assets/owner-desk.js?v=1"></script>
 <script src="assets/timeoff.js?v=4"></script>
 <script src="assets/employees-contracts-app.js?v=2"></script>
 <script src="assets/attendance-shifts-app.js?v=1"></script>
@@ -2995,7 +2996,7 @@
   // inside = the app it now sits in (23 Dec 2026): it keeps its number, permissions and screens, but the menu shows it under that app, so no job has two homes.
   var DEPTS = [
     { id: 'exec', icon: 'crown', label: 'Executive Office', apps: [
-      [1, 'Owner / Founder', 'crown', ['owner', 'co:owner', 'co:gov'], 'Executive governance'], [2, 'Board of Directors', 'gavel', ['co:gs-board', 'co:board'], 'Strategic oversight'], [3, 'CEO & Executive Management', 'case', ['co:gs-executives', 'co:ceo', 'co:exec'], 'Leadership & execution'], [38, 'Equity', 'pie', ['equity'], 'Ownership records'], [39, 'ESG', 'leaf', ['esg'], 'Sustainability'], [48, 'Reports & Analytics', 'chart', ['dash', 'reports:rev', 'reports:req', 'reports:cli'], 'Figures & insights']] },
+      [1, 'Owner / Founder', 'crown', ['owner', 'owner:desk', 'co:owner', 'co:gov'], 'Your desk & governance'], [2, 'Board of Directors', 'gavel', ['co:gs-board', 'co:board'], 'Strategic oversight'], [3, 'CEO & Executive Management', 'case', ['co:gs-executives', 'co:ceo', 'co:exec'], 'Leadership & execution'], [38, 'Equity', 'pie', ['equity'], 'Ownership records'], [39, 'ESG', 'leaf', ['esg'], 'Sustainability'], [48, 'Reports & Analytics', 'chart', ['dash', 'reports:rev', 'reports:req', 'reports:cli'], 'Figures & insights']] },
     { id: 'admin', icon: 'case', label: 'Administration', apps: [
       [4, 'Organization & People', 'team', ['co:departments', 'co:teams', 'co:people', 'co:positions', 'co:authority'], 'Structure, positions & roles'], [17, 'Approvals', 'check-circle', ['av'], 'Requests & decisions'], [43, 'Documents', 'doc', ['documents'], 'Files & records'], [37, 'Sign', 'signature', ['sign'], 'Digital signatures'], [72, 'Workflow Automation', 'flow', ['workflow'], 'Rules & routing'], [51, 'Organization Settings', 'flow', ['set:ojoin', 'set:owork', 'set:ows', 'set:ocomm'], 'Policies & rules', null, 53], [53, 'General Settings', 'gear', ['settings', 'set:org', 'set:services', 'set:consult', 'set:billing', 'set:pricing', 'set:privacy'], 'Preferences & public setup']] },
     { id: 'hr', icon: 'members', label: 'Human Resources', apps: [
@@ -3082,6 +3083,7 @@
   }
   // ---------- App menu by area (sidebar) ----------
   function screenName(k) { // the label each existing screen already has
+    if (k === 'owner:desk') return 'Owner\u2019s desk';
     if (k === 'co:owner') return 'Owner duties';
     if (k === 'co:board') return 'Board seats';
     if (k === 'owner:governance') return 'Admins & app access';
@@ -3093,6 +3095,7 @@
   }
   function screenIcon(k) {
     if (k === 'owner:governance') return 'shield';
+    if (k === 'owner:desk') return 'checklist';
     var n = null; NAV.side.forEach(function (g) { if (g.key === k) n = n || g.icon; (g.items || []).forEach(function (i) { if (i[0] === k) n = n || i[1]; }); });
     return n || (PUB[k] && PUB[k][0]) || 'chev';
   }

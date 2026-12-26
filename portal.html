@@ -11,7 +11,10 @@
 <link rel="apple-touch-icon" href="/assets/icon-180.png?v=3">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/app.css?v=34">
-<style>.bub{max-width:82%;padding:12px 15px;border-radius:16px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word}.bub.me{align-self:flex-end;background:#2A2017;border:1px solid #4A3626}.bub.them{align-self:flex-start;background:#1E1B18;border:1px solid var(--line2)}.bub small{display:block;color:var(--muted);font-size:11px;margin-top:6px}</style>
+<style>.bub{max-width:82%;padding:12px 15px;border-radius:16px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word}.bub.me{align-self:flex-end;background:#2A2017;border:1px solid #4A3626}.bub.them{align-self:flex-start;background:#1E1B18;border:1px solid var(--line2)}.bub small{display:block;color:var(--muted);font-size:11px;margin-top:6px}.gig-bill{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;font-weight:600}
+.gig-upd{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.gig-upd li{display:flex;flex-direction:column;gap:2px;font-size:14px;border-left:3px solid var(--accent,#C98A5E);padding-left:10px}
+</style>
 <link rel="manifest" href="/app.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -71,6 +74,7 @@
 <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12.2l2.7 2.7L16 9.5"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.5v.3"/></symbol><symbol id="i-overview" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></symbol>
 <symbol id="i-projects" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M8 12.5h3M8 15.5h6"/></symbol>
 <symbol id="i-sites" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.2 3.6 8.5S14.4 18.1 12 20.5C9.6 18.1 8.4 15.3 8.4 12S9.6 5.9 12 3.5z"/></symbol>
+<symbol id="i-gigs" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><path d="M16.5 13.5v6M13.5 16.5h6"/></symbol>
 <symbol id="i-services" viewBox="0 0 24 24"><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/></symbol>
 <symbol id="i-files" viewBox="0 0 24 24"><path d="M12 15.5v-11M7.5 9 12 4.5 16.5 9"/><path d="M4.5 14.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></symbol>
 <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.5"/><path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9.5" r="2.6"/><path d="M16.5 14.6c2.4.1 4 1.6 4.5 4.4"/></symbol>
@@ -101,7 +105,7 @@
 <div class="wrap hq">
 <nav class="hq-nav" aria-label="Client HQ">
 <p class="ws muted" id="ws-name">Your workspace</p>
-<button type="button" class="nav-i" data-view="overview" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-overview"/></svg><span>Overview</span><b class="nb" id="nb-overview" hidden></b></button><button type="button" class="nav-i" data-view="projects"><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><span>My projects</span><b class="nb" id="nb-projects" hidden></b></button><button type="button" class="nav-i" data-view="sites"><svg class="ic" aria-hidden="true"><use href="#i-sites"/></svg><span>Websites & apps</span><b class="nb" id="nb-sites" hidden></b></button><button type="button" class="nav-i" data-view="services"><svg class="ic" aria-hidden="true"><use href="#i-services"/></svg><span>Request a service</span><b class="nb" id="nb-services" hidden></b></button><button type="button" class="nav-i" data-view="files"><svg class="ic" aria-hidden="true"><use href="#i-files"/></svg><span>Files & content</span><b class="nb" id="nb-files" hidden></b></button><button type="button" class="nav-i" data-view="team"><svg class="ic" aria-hidden="true"><use href="#i-team"/></svg><span>My team</span><b class="nb" id="nb-team" hidden></b></button><button type="button" class="nav-i" data-view="billing"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><span>Billing</span><b class="nb" id="nb-billing" hidden></b></button><button type="button" class="nav-i" data-view="chat"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span>Messages</span><b class="nb" id="nb-chat" hidden></b></button><button type="button" class="nav-i" data-view="more"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span>More</span></button>
+<button type="button" class="nav-i" data-view="overview" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-overview"/></svg><span>Overview</span><b class="nb" id="nb-overview" hidden></b></button><button type="button" class="nav-i" data-view="gigs"><svg class="ic" aria-hidden="true"><use href="#i-gigs"/></svg><span>My gigs</span><b class="nb" id="nb-gigs" hidden></b></button><button type="button" class="nav-i" data-view="billing"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><span>Billing</span><b class="nb" id="nb-billing" hidden></b></button><button type="button" class="nav-i" data-view="chat"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span>Messages</span><b class="nb" id="nb-chat" hidden></b></button><button type="button" class="nav-i" data-view="projects"><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><span>My projects</span><b class="nb" id="nb-projects" hidden></b></button><button type="button" class="nav-i" data-view="sites"><svg class="ic" aria-hidden="true"><use href="#i-sites"/></svg><span>Websites & apps</span><b class="nb" id="nb-sites" hidden></b></button><button type="button" class="nav-i" data-view="services"><svg class="ic" aria-hidden="true"><use href="#i-services"/></svg><span>Request extra</span><b class="nb" id="nb-services" hidden></b></button><button type="button" class="nav-i" data-view="files"><svg class="ic" aria-hidden="true"><use href="#i-files"/></svg><span>Files & content</span><b class="nb" id="nb-files" hidden></b></button><button type="button" class="nav-i" data-view="team"><svg class="ic" aria-hidden="true"><use href="#i-team"/></svg><span>My team</span><b class="nb" id="nb-team" hidden></b></button><button type="button" class="nav-i" data-view="more"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span>More</span></button>
 </nav>
 
 <main class="hq-main stack" style="gap:22px">
@@ -109,6 +113,7 @@
 <section data-v="overview" class="stack" style="gap:22px">
 <div class="stack" style="gap:6px"><span class="eyebrow" id="ov-eyebrow">Overview</span><h1 class="serif" style="font-size:34px;font-size:clamp(34px,5vw,48px);line-height:1.05">Good to have you, <span id="first"></span>.</h1></div>
 <div class="tiles">
+<button type="button" class="card tile" data-go="gigs"><svg class="ic" aria-hidden="true"><use href="#i-gigs"/></svg><span class="k">My gigs</span><span class="v" id="t-gigs">Pick your first gig</span></button>
 <button type="button" class="card tile" data-go="projects"><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><span class="k">Project</span><span class="v" id="t-project">No project yet</span></button>
 <button type="button" class="card tile" data-go="billing"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><span class="k">Amount due</span><span class="v" id="t-due">$0</span></button>
 <button type="button" class="card tile" data-go="sites"><svg class="ic" aria-hidden="true"><use href="#i-sites"/></svg><span class="k">Websites & apps</span><span class="v" id="t-sites">0 live</span></button>
@@ -116,9 +121,11 @@
 </div>
 <section id="sg-portal" class="card stack" hidden><h2 style="font-size:18px">Documents to sign</h2><div id="sg-list" class="stack"></div><p class="muted" style="margin:0;font-size:13px">You open the document, type your name and draw your signature. Lytmoz keeps a record of who signed, when, and the exact file.</p></section>
 <div id="rate-prompt" class="card rate-prompt" hidden><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><div><strong id="rate-prompt-t">How did we do?</strong><p class="muted" style="margin:2px 0 0;font-size:14px">Your project has been delivered. Rate it in a few seconds; it goes straight to Lytmoz.</p></div><button type="button" class="btn small" data-go="projects" data-rate-jump>Rate the project</button></div>
-<div id="empty" class="card stack" hidden><p style="margin:0;line-height:1.6;color:var(--soft)">Tell us about your idea or your business any time. Our team replies in <button type="button" class="linkish" data-go="chat">Messages</button> and on WhatsApp. When we start a project together, its progress and invoices appear here.</p><div class="row"><a class="btn ghost small" href="/services/">Explore our services</a><a class="btn ghost small" href="/#pricing">See pricing</a></div></div>
+<div id="empty" class="card stack" hidden><p style="margin:0;line-height:1.6;color:var(--soft)">Pick a gig and our team runs it for your business, from GH₵50 a month. Once we confirm your order, your gig, its progress and its invoices appear here. Questions? Our team replies in <button type="button" class="linkish" data-go="chat">Messages</button> and on WhatsApp.</p><div class="row"><a class="btn small" href="/gigs/">Pick a gig</a><a class="btn ghost small" href="/custom-systems/">Custom systems</a></div></div>
 <section class="card stack"><h2 style="font-size:18px">Quick actions</h2><div class="row" style="gap:10px">
-<button type="button" class="btn small" data-go="services"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Request a service</button>
+<a class="btn small" href="/gigs/"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Add a gig</a>
+<button type="button" class="btn small ghost" data-go="gigs"><svg class="ic" aria-hidden="true"><use href="#i-gigs"/></svg>Move up a level</button>
+<button type="button" class="btn small ghost" data-go="services"><svg class="ic" aria-hidden="true"><use href="#i-services"/></svg>Request something extra</button>
 <button type="button" class="btn small ghost" data-go="files"><svg class="ic" aria-hidden="true"><use href="#i-files"/></svg>Send files</button>
 <button type="button" class="btn small ghost" data-go="team"><svg class="ic" aria-hidden="true"><use href="#i-team"/></svg>Start a group</button></div></section>
 </section>
@@ -161,8 +168,14 @@
 <section class="card stack" id="accounts-card" hidden><h2 style="font-size:18px">Your accounts</h2><p class="muted" style="margin:0;font-size:14px">The services your system runs on. They are registered to you, and Lytmoz is given access to manage them.</p><div id="accounts"></div></section>
 </section>
 
+<section data-v="gigs" class="stack" hidden>
+<div class="head"><svg class="ic" aria-hidden="true"><use href="#i-gigs"/></svg><div><h1 class="serif h">My gigs</h1><p class="muted sub">The services Lytmoz runs for you, what we have delivered, and when each one renews.</p></div></div>
+<div id="gig-list" class="stack"></div>
+<section class="card stack"><h2 style="font-size:18px">Add a gig</h2><p class="muted" style="margin:0;font-size:14px">Want more buyers, a WhatsApp desk, ads or a website? Every gig starts from GH₵50 a month, monthly or yearly with 2 months free.</p><div class="row"><a class="btn small" href="/gigs/">Open the gig menu</a><button type="button" class="btn small ghost" data-go="chat">Ask which gig fits</button></div></section>
+</section>
+
 <section data-v="services" class="stack" hidden>
-<div class="head"><svg class="ic" aria-hidden="true"><use href="#i-services"/></svg><div><h1 class="serif h">Request a service</h1><p class="muted sub">Need maintenance, a new feature or something new? Tell us and we will reply with a quote.</p></div></div>
+<div class="head"><svg class="ic" aria-hidden="true"><use href="#i-services"/></svg><div><h1 class="serif h">Request something extra</h1><p class="muted sub">Need a fix, a new feature or work outside your gigs? Tell us and we will reply with a quote. For a monthly service, <a href="/gigs/">pick a gig</a>.</p></div></div>
 <form id="service-form" class="card stack">
 <label>What do you need?<select name="service" required>
 <option>Website maintenance or fix</option><option>New feature or page</option><option>New website</option><option>Mobile app</option><option>Business system or dashboard</option><option>Distributor platform</option><option>Digital marketing and ads</option><option>SEO and Google visibility</option><option>Branding and strategy</option><option>Something else</option></select></label>
@@ -191,13 +204,14 @@
 </section>
 
 <section data-v="billing" class="stack" hidden>
-<div class="head"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><div><h1 class="serif h">Billing</h1><p class="muted sub">Invoices, payments and your plan.</p></div></div>
+<div class="head"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><div><h1 class="serif h">Billing</h1><p class="muted sub">Gig renewals, invoices and payments.</p></div></div>
 
 <div class="tiles"><div class="card tile" style="cursor:default"><span class="k">Outstanding</span><span class="v" id="b-out">Nothing due</span></div><div class="card tile" style="cursor:default"><span class="k">Paid to date</span><span class="v" id="b-paid">—</span></div></div>
 
 <section class="card stack"><h2 style="font-size:18px">How billing works</h2>
 <ol class="steps-list">
-<li><strong>Agree the work.</strong> After your consultation we send a proposal with the price and timeline.</li>
+<li><strong>Gigs renew on their own date.</strong> Each monthly or yearly gig gets a renewal invoice here before its next payment date.</li>
+<li><strong>Agree bigger work.</strong> For a custom system we send a proposal with the price and timeline first.</li>
 <li><strong>Get your invoice.</strong> It appears here, usually a deposit to start, then the balance at launch.</li>
 <li><strong>Pay your way.</strong> Online by card or Mobile Money, or by a direct Mobile Money or bank transfer. You can pay part of an invoice, such as your deposit.</li>
 <li><strong>Online payments update at once.</strong> For a direct transfer, tap <em>Submit payment reference</em> on the invoice and add the transaction ID so we can match it.</li>
@@ -210,7 +224,7 @@
 
 <section class="card stack"><h2 style="font-size:18px">Payment history</h2><div id="pay-history"></div></section>
 
-<section class="card stack" id="plan-card" hidden><h2 style="font-size:18px">Your plan</h2><div id="subs" class="stack"></div></section>
+<section class="card stack" id="plan-card" hidden><h2 style="font-size:18px">Your gigs and renewals</h2><div id="subs" class="stack"></div></section>
 
 <form id="billing-form" class="card stack">
 <h2 style="font-size:18px">Billing details</h2>
@@ -247,8 +261,9 @@
 <p class="eyebrow" style="margin:6px 0 0">Main menu</p>
 <div class="card menu">
 <button type="button" class="menu-i" data-go="overview"><svg class="ic" aria-hidden="true"><use href="#i-overview"/></svg><span><strong>Overview</strong><small>Your summary</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+<button type="button" class="menu-i" data-go="gigs"><svg class="ic" aria-hidden="true"><use href="#i-gigs"/></svg><span><strong>My gigs</strong><small>Progress, levels and renewals</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
 <button type="button" class="menu-i" data-go="projects"><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><span><strong>My projects</strong><small>Progress and updates</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
-<button type="button" class="menu-i" data-go="billing"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><span><strong>Billing</strong><small>Plan and invoices</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+<button type="button" class="menu-i" data-go="billing"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><span><strong>Billing</strong><small>Renewals and invoices</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
 <button type="button" class="menu-i" data-go="support"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg><span><strong>Messages</strong><small>Talk to Lytmoz</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
 </div>
 <p class="eyebrow" style="margin:10px 0 0">Account</p>
@@ -336,6 +351,7 @@
 <script src="assets/lz-ui.js?v=2"></script>
 <script src="assets/sign-pad.js?v=1"></script>
 <script src="assets/chat.js?v=4"></script>
+<script src="assets/gigs.js?v=1"></script>
 <script>
 (function () {
   var sb = LZ.sb, check = LZ.check, esc = LZ.esc, money = LZ.money, when = LZ.when;
@@ -1077,9 +1093,64 @@
       $('subs').innerHTML = rows.length ? rows.map(function (r) {
         var l = lab[r.status] || [r.status, ''];
         return '<div class="item">' + ICON('billing') + '<div class="main"><strong>' + esc(r.plan) + '</strong><span>' + money(r.amount_cents, r.currency) + ' / ' + r.billing_interval + (r.renews_on && r.status === 'active' ? ' · next payment ' + day(r.renews_on) : '') + (r.next_amount_from && r.status !== 'cancelled' ? ' · changes to ' + money(r.next_amount_cents, r.currency) + ' from ' + day(r.next_amount_from) : '') + '</span></div>' + (r.status !== 'cancelled' ? '<button type="button" class="btn small ghost" data-go="support" data-plan-ask="' + esc(r.plan) + '">Request a change</button>' : '') + '<span class="pill ' + l[1] + '">' + l[0] + '</span></div>';
-      }).join('') : empty('No monthly plan yet. Care plans start when your project launches.');
+      }).join('') : empty('No gig yet. <a href="/gigs/">Pick one from the gig menu</a>.');
+      return renderGigs(rows);
     });
   }
+
+  // My gigs: each gig is a subscription (plan = "Gig name · Level"); its project holds the progress updates.
+  var gigRows = [];
+  function gigInfo(plan) {
+    var G = window.LZ_GIGS, parts = String(plan || '').split(' · '), name = parts[0], lvName = parts[1] || '';
+    var g = G && G.gigs.filter(function (x) { return x.name.toLowerCase() === name.trim().toLowerCase(); })[0];
+    var lv = G ? G.LEVELS.indexOf(lvName.trim()) : -1;
+    var lad = G && !g ? G.ladder.filter(function (x) { return String(plan).indexOf(x.name) >= 0; })[0] : null;
+    return { G: G, g: g, lv: lv, name: name, lvName: lvName, lad: lad };
+  }
+  function renderGigs(rows) {
+    gigRows = rows.filter(function (r) { return r.status !== 'cancelled'; });
+    var act = gigRows.filter(function (r) { return r.status === 'active'; }).length;
+    if ($('t-gigs')) $('t-gigs').textContent = act ? act + ' active' : 'Pick your first gig';
+    var box = $('gig-list'); if (!box) return;
+    if (!gigRows.length) { box.innerHTML = '<section class="card stack"><h2 style="font-size:18px">No gig yet</h2><p class="muted" style="margin:0">Pick a gig and send your order. Once we confirm it, it shows here with its progress, level and renewal date.</p><div class="row"><a class="btn small" href="/gigs/">Pick a gig</a></div></section>'; return; }
+    var ids = gigRows.map(function (r) { return r.project_id; }).filter(Boolean);
+    var upd = ids.length ? sb.from('updates').select('*').in('project_id', ids).order('id', { ascending: false }).limit(60).then(check) : Promise.resolve([]);
+    return upd.catch(function () { return []; }).then(function (ups) {
+      var lab = { active: ['Running', 'green'], paused: ['Paused', 'grey'] };
+      box.innerHTML = gigRows.map(function (r) {
+        var info = gigInfo(r.plan), l = lab[r.status] || [r.status, ''];
+        var mine = ups.filter(function (u) { return r.project_id && u.project_id === r.project_id; }).slice(0, 3);
+        var inc = info.g && info.lv >= 0 ? info.g.levels[info.lv].inc : (info.lad ? info.lad.adds : []);
+        var next = info.g && info.lv >= 0 && info.lv < 2 ? { name: info.G.LEVELS[info.lv + 1], price: info.g.levels[info.lv + 1].price } : null;
+        var perYear = /year/i.test(r.billing_interval || '');
+        return '<section class="card stack gig-card"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px">' +
+          '<div style="min-width:0"><h2 style="font-size:19px;overflow-wrap:anywhere">' + esc(info.name) + '</h2>' + (info.lvName ? '<span class="muted" style="font-size:14px">Level: <strong>' + esc(info.lvName) + '</strong></span>' : '') + '</div>' +
+          '<span class="pill ' + l[1] + '">' + esc(l[0]) + '</span></div>' +
+          '<div class="gig-bill"><span>' + money(r.amount_cents, r.currency) + ' / ' + esc(r.billing_interval || 'month') + '</span>' + (r.renews_on && r.status === 'active' ? '<span>Renews ' + day(r.renews_on) + '</span>' : '') + (r.next_amount_from ? '<span>Changes to ' + money(r.next_amount_cents, r.currency) + ' from ' + day(r.next_amount_from) + '</span>' : '') + '</div>' +
+          (inc.length ? '<div><strong style="font-size:14px">What this gig includes</strong><ul class="checks" style="margin:8px 0 0">' + inc.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' : '') +
+          '<div><strong style="font-size:14px">Latest work</strong>' + (mine.length ? '<ul class="gig-upd">' + mine.map(function (u) { return '<li><span>' + esc(u.text) + '</span><small class="muted">' + when(u.created_at) + '</small></li>'; }).join('') + '</ul>' : '<p class="muted" style="margin:6px 0 0;font-size:14px">Your team posts what they deliver here, like posts made, buyers sent or campaigns sent.</p>') + '</div>' +
+          '<div class="row" style="gap:8px">' + (next ? '<button type="button" class="btn small" data-gig-up="' + r.id + '">Move up to ' + esc(next.name) + ' · ' + info.G.cedis(perYear ? info.G.yearly(next.price) : next.price) + (perYear ? '/year' : '/month') + '</button>' : '') +
+          (r.project_id ? '<button type="button" class="btn small ghost" data-gig-project="' + r.project_id + '">All progress</button>' : '') +
+          '<button type="button" class="btn small ghost" data-go="chat">Message the team</button></div><p class="msg" role="status" data-gig-msg="' + r.id + '"></p></section>';
+      }).join('');
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var up = e.target.closest('[data-gig-up]');
+    if (up) {
+      var r = gigRows.filter(function (x) { return String(x.id) === up.dataset.gigUp; })[0]; if (!r) return;
+      var info = gigInfo(r.plan), nextName = info.G.LEVELS[info.lv + 1], out = document.querySelector('[data-gig-msg="' + r.id + '"]');
+      up.disabled = true; out.textContent = 'Sending…';
+      sb.from('service_requests').insert({ client_id: me.id, service: 'Move up a gig level', details: 'Please move my gig "' + r.plan + '" to ' + nextName + '.', budget: null, organization_id: r.organization_id || null, project_id: r.project_id || null }).then(check).then(function () {
+        out.textContent = 'Request sent. We will confirm the new level and its price before anything changes.';
+        notify('Gig level change: ' + r.plan + ' to ' + nextName, { Client: me.email || '', Gig: r.plan, 'New level': nextName });
+        loadServices && loadServices();
+      }).catch(function (er) { up.disabled = false; out.textContent = 'Could not send. ' + (er && er.message || ''); });
+      return;
+    }
+    var pj = e.target.closest('[data-gig-project]');
+    if (pj) { var p = allProjects.filter(function (x) { return String(x.id) === pj.dataset.gigProject; })[0]; show('projects'); if (p) openProject(p); }
+  });
 
   var allProjects = [];
   function openProject(p) {

@@ -20,7 +20,7 @@
   // [key, name, emoji, where it goes: 'go:<hq tab>' | 'new:<kind>' | 'soon' | 'paid']
   var GROUPS = [
     ['Photo & design', 'Like Adobe', [['photo', 'Photo editor', '🖼️', 'new:photo'], ['layers', 'Layers & text', '🧩', 'go:design'], ['cut', 'Cut-out', '✂️', 'new:photo:cut'], ['heal', 'Retouch & heal', '🩹', 'new:photo:retouch'],
-      ['post', 'Design templates', '🎨', 'go:design:ready'], ['webtpl', 'Website templates', '🌐', 'go:wb:templates'], ['logo', 'Logo maker', '🅻', 'soon'], ['mock', 'Mockups', '📱', 'new:photo:mockup'], ['print', 'Print & cards', '🖨️', 'go:design']]],
+      ['post', 'Design templates', '🎨', 'go:design:ready'], ['logo', 'Logo maker', '🅻', 'soon'], ['mock', 'Mockups', '📱', 'new:photo:mockup'], ['print', 'Print & cards', '🖨️', 'go:design']]],
     ['Video', 'Like CapCut', [['video', 'Video editor', '🎞️', 'new:video'], ['vtpl', 'Video templates', '🎬', 'view:vtemplates'], ['captions', 'Auto captions', '💬', 'new:video:captions'], ['slides', 'Photo slideshow', '🖼️', 'new:video:add-photos'], ['vo', 'Voice-over', '🔊', 'new:video:sound'],
       ['music', 'Music & sound', '🎵', 'new:video:sound'], ['resize', 'Resize video', '↔️', 'new:video:shape'], ['drama', 'Drama studio', '🎬', 'new:drama'], ['board', 'Whiteboard', '✏️', 'new:whiteboard']]],
     ['AI Create', 'Like Higgsfield', [['aipic', 'AI picture', '🖼️', 'view:ai'], ['aiedit', 'AI photo edit', '🪄', 'soon'], ['aivoice', 'AI voice', '🗣️', 'view:ai:voice'], ['aiscript', 'AI script', '📝', 'new:drama'],
@@ -162,7 +162,8 @@
         return '<div class="ch-sec"><b>' + esc(g[0]) + '</b><small>' + esc(g[1]) + '</small></div><div class="ch-grid">' + g[2].filter(usable).map(tile).join('') + '</div>';
       }).join('') + (recent ? '<div class="ch-sec"><b>Recent</b><small><button type="button" class="ch-chip" data-ch-view="projects">See all</button></small></div>' + recent : ''));
   }
-  // Templates (26 Dec 2026): ready-made designs (any size) and ready-made videos, right on the home
+  // Templates (26 Dec 2026): ready-made designs (any size) and ready-made videos, right on the home.
+  // Templates for client websites stay in Website Builder only (the owner asked, 26 Dec 2026).
   function vtCard(t) {
     var f = (window.LZVideoCore && LZVideoCore.FORMATS[t.format]) || [720, 1280], k = 112 / Math.max(f[0], f[1]);
     return '<button type="button" class="ch-tpl" data-ch-vtpl="' + esc(t.id) + '"><span class="cv"><canvas data-ch-vthumb="' + esc(t.id) + '" width="' + Math.round(f[0] * k) + '" height="' + Math.round(f[1] * k) + '" aria-hidden="true"></canvas><i>▶ ' + t.seconds + ' s</i></span><b>' + esc(t.name) + '</b><small>' + esc(t.kind + ' · ' + t.format) + '</small></button>';
@@ -177,8 +178,7 @@
       '<div class="ch-tpls">' + VT.TEMPLATES.slice(0, 8).map(vtCard).join('') + '</div>';
     if (P && C) h += '<div class="ch-sec"><b>Design templates</b><small>One design, many sizes</small></div>' +
       '<div class="ch-tpls">' + P.TEMPLATES.slice(0, 8).map(dtCard).join('') + '</div>' +
-      '<div class="ch-row" style="margin-top:8px"><button type="button" class="ch-btn" data-ch-go="design:ready">All ' + P.TEMPLATES.length + ' design templates</button>' +
-      (window.LZSiteTemplates ? '<button type="button" class="ch-btn" data-ch-go="wb:templates">' + window.LZSiteTemplates.TEMPLATES.length + ' website templates</button>' : '') + '</div>';
+      '<div class="ch-row" style="margin-top:8px"><button type="button" class="ch-btn" data-ch-go="design:ready">All ' + P.TEMPLATES.length + ' design templates</button></div>';
     return h;
   }
   // every video template, by kind

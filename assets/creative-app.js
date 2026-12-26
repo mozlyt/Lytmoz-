@@ -1,4 +1,4 @@
-// Creative House (part of App 47 AI Studio): one home for every content tool. Round 1 has the home and its tool
+// Creative House (part of App 47 Creative Hub): one home for every content tool. Round 1 has the home and its tool
 // groups, the full tools menu, projects, approvals, and the house video maker: an architect's plan goes to Claude,
 // Claude's animation code is pasted here, runs in a locked-down frame and is recorded into a video for clients.
 // Round 2 adds the photo editor (assets/creative-photo.js): crop, light and colour, filters, retouch, cut-out, mockups.
@@ -20,7 +20,7 @@
   // [key, name, emoji, where it goes: 'go:<hq tab>' | 'new:<kind>' | 'soon' | 'paid']
   var GROUPS = [
     ['Photo & design', 'Like Adobe', [['photo', 'Photo editor', '🖼️', 'new:photo'], ['layers', 'Layers & text', '🧩', 'go:design'], ['cut', 'Cut-out', '✂️', 'new:photo:cut'], ['heal', 'Retouch & heal', '🩹', 'new:photo:retouch'],
-      ['post', 'Post templates', '🎨', 'go:design:ready'], ['logo', 'Logo maker', '🅻', 'soon'], ['mock', 'Mockups', '📱', 'new:photo:mockup'], ['print', 'Print & cards', '🖨️', 'go:design']]],
+      ['post', 'Post templates', '🎨', 'go:design:ready'], ['webtpl', 'Website templates', '🌐', 'go:wb:templates'], ['logo', 'Logo maker', '🅻', 'soon'], ['mock', 'Mockups', '📱', 'new:photo:mockup'], ['print', 'Print & cards', '🖨️', 'go:design']]],
     ['Video', 'Like CapCut', [['video', 'Video editor', '🎞️', 'new:video'], ['captions', 'Auto captions', '💬', 'new:video:captions'], ['slides', 'Photo slideshow', '🖼️', 'new:video:add-photos'], ['vo', 'Voice-over', '🔊', 'new:video:sound'],
       ['music', 'Music & sound', '🎵', 'new:video:sound'], ['resize', 'Resize video', '↔️', 'new:video:shape'], ['drama', 'Drama studio', '🎬', 'new:drama'], ['board', 'Whiteboard', '✏️', 'new:whiteboard']]],
     ['AI Create', 'Like Higgsfield', [['aipic', 'AI picture', '🖼️', 'view:ai'], ['aiedit', 'AI photo edit', '🪄', 'soon'], ['aivoice', 'AI voice', '🗣️', 'view:ai:voice'], ['aiscript', 'AI script', '📝', 'new:drama'],
@@ -81,6 +81,8 @@
       '.ch-chip[aria-pressed="true"]{background:#f6e2d3;border-color:#e9b893;color:#6b3d1f;font-weight:700}' +
       '.ch-doors{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.ch-door{border:0;border-radius:18px;padding:13px;color:#fff;text-align:left;font:inherit;min-height:96px;cursor:pointer}' +
       '.ch-door b{display:block;font-size:14px;margin-bottom:4px}.ch-door small{font-size:11.5px;opacity:.88;line-height:1.35}' +
+      '.ch-tpls{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scroll-snap-type:x mandatory}.ch-tpl{flex:none;width:118px;scroll-snap-align:start;background:#fff;border:1px solid var(--ch-line);border-radius:14px;padding:6px;text-align:left;font:inherit;color:var(--ch-ink);cursor:pointer}' +
+      '.ch-tpl .cv{height:124px;display:flex;align-items:center;justify-content:center;background:#efe6da;border-radius:10px;margin-bottom:5px}.ch-tpl canvas{max-width:100%;max-height:118px;border-radius:6px}.ch-tpl b{display:block;font-size:12px;line-height:1.25}.ch-tpl small{color:var(--ch-muted);font-size:11px}' +
       '.ch-sec{display:flex;justify-content:space-between;align-items:baseline;margin:14px 2px 6px}.ch-sec b{font-size:14.5px}.ch-sec small{color:var(--ch-muted);font-size:11.5px}' +
       '.ch-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.ch-t{position:relative;background:#fff;border:1px solid var(--ch-line);border-radius:14px;padding:9px 3px 8px;text-align:center;font:inherit;font-size:11.5px;line-height:1.2;color:var(--ch-ink);min-height:76px;cursor:pointer}' +
       '.ch-t .e{font-size:21px;display:block;margin-bottom:4px}.ch-t .b{position:absolute;top:-6px;right:-3px;font-size:8.5px;font-weight:800;padding:3px 5px;border-radius:6px;background:#efe6da;color:#7C7268}.ch-t .b.p{background:#2a1a10;color:#ffcf9f}' +
@@ -132,6 +134,7 @@
     if (S.view === 'words' && S.p && window.LZCreativeWords) return window.LZCreativeWords.paint();
     if (S.view === 'ai' && window.LZCreativeAI) return window.LZCreativeAI.paint();
     r.innerHTML = wrap(S.view === 'projects' ? projects() : S.view === 'approvals' ? approvals() : S.view === 'menu' ? menu() : home());
+    drawTemplates();
     var covers = (S.list.projects || []).map(function (p) { return p.cover_path; }).filter(Boolean).slice(0, 60);
     signed(covers).then(function () {
       document.querySelectorAll('#creative-root [data-ch-cover]').forEach(function (el) { var u = url(el.dataset.chCover); if (u) { el.style.backgroundImage = 'url("' + u.replace(/"/g, '%22') + '")'; el.textContent = ''; } });
@@ -151,12 +154,34 @@
       '<button type="button" class="ch-door" data-ch-tool="photo" style="background:linear-gradient(135deg,#1f2a33,#4b6577)"><b>🖌️ Photo &amp; design</b><small>Layers, retouch, cut-out. Like Adobe.</small></button>' +
       '<button type="button" class="ch-door" data-ch-tool="aipic" style="background:linear-gradient(135deg,#2b1f35,#7a4f8f)"><b>✨ AI Create</b><small>Prompt to picture and voice. Like Higgsfield.</small></button>' +
       '<button type="button" class="ch-door" data-ch-tool="house" style="background:linear-gradient(135deg,#2c2a1a,#8a7a3d)"><b>🏠 House video</b><small>Architect plan to a 3D walkthrough video.</small></button></div>';
-    var recent = recentList(6);
+    var recent = recentList(6), tpls = templatesSec();
     return '<div class="ch-top"><h3>Creative House</h3></div>' + tabsRow() +
       '<input type="search" placeholder="Search tools and projects" data-ch-search value="' + esc(S.q) + '" style="margin-top:10px" aria-label="Search tools and projects">' + chips +
-      (S.q ? searchResults() : doors + GROUPS.map(function (g) {
+      (S.q ? searchResults() : doors + tpls + GROUPS.map(function (g) {
         return '<div class="ch-sec"><b>' + esc(g[0]) + '</b><small>' + esc(g[1]) + '</small></div><div class="ch-grid">' + g[2].filter(usable).map(tile).join('') + '</div>';
       }).join('') + (recent ? '<div class="ch-sec"><b>Recent</b><small><button type="button" class="ch-chip" data-ch-view="projects">See all</button></small></div>' + recent : ''));
+  }
+  // Templates (26 Dec 2026): ready-made post designs that work in any size, and website templates
+  function templatesSec() {
+    var P = window.LZPostTemplates, C = window.LZDesignCore; if (!P || !C) return '';
+    var n = P.TEMPLATES.length, nw = window.LZSiteTemplates ? window.LZSiteTemplates.TEMPLATES.length : 0;
+    return '<div class="ch-sec"><b>Templates</b><small>One design, many sizes</small></div>' +
+      '<div class="ch-tpls">' + P.TEMPLATES.slice(0, 8).map(function (t) {
+        var k = 120 / Math.max(t.w, t.h);
+        return '<button type="button" class="ch-tpl" data-ch-go="design:tpl.' + esc(t.id) + '"><span class="cv"><canvas data-ch-tthumb="' + esc(t.id) + '" width="' + Math.round(t.w * k) + '" height="' + Math.round(t.h * k) + '" aria-hidden="true"></canvas></span><b>' + esc(t.name) + '</b><small>' + esc(t.kind) + '</small></button>';
+      }).join('') + '</div>' +
+      '<div class="ch-row" style="margin-top:8px"><button type="button" class="ch-btn" data-ch-go="design:ready">All ' + n + ' post &amp; flyer templates</button>' +
+      (nw ? '<button type="button" class="ch-btn" data-ch-go="wb:templates">' + nw + ' website templates</button>' : '') + '</div>';
+  }
+  function drawTemplates() {
+    var P = window.LZPostTemplates, C = window.LZDesignCore, cs = document.querySelectorAll('#creative-root [data-ch-tthumb]'); if (!P || !C || !cs.length) return;
+    if (!$('ds-fonts')) { var l = document.createElement('link'); l.id = 'ds-fonts'; l.rel = 'stylesheet'; l.href = C.FONT_CSS; document.head.appendChild(l); }
+    var fams = {}; P.TEMPLATES.slice(0, 8).forEach(function (t) { P.fonts(P.doc(t.id)).forEach(function (f) { fams[f] = 1; }); });
+    var paintAll = function () { document.querySelectorAll('#creative-root [data-ch-tthumb]').forEach(function (c) { var t = P.get(c.dataset.chTthumb); if (!t) return; var x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); C.drawPage(x, P.doc(t.id).pages[0], t.w, t.h, c.width / t.w, {}, {}); }); };
+    paintAll();
+    var link = $('ds-fonts'), sheet = link && !link.sheet ? new Promise(function (res) { link.addEventListener('load', res); link.addEventListener('error', res); setTimeout(res, 5000); }) : Promise.resolve();
+    sheet.then(function () { return Promise.all(Object.keys(fams).map(function (f) { return Promise.all([400, 600, 700, 800, 900].map(function (w) { return document.fonts && document.fonts.load ? document.fonts.load(w + ' 40px "' + f + '"').catch(function () {}) : null; })); })); })
+      .then(paintAll, paintAll);
   }
   function searchResults() {
     var q = S.q.toLowerCase(), tools = [];

@@ -12,7 +12,7 @@ const sql = fs.readFileSync(new URL('../supabase/migrations/20261223070000_hq_ba
 
 test('prototypes have one home: Website Builder (app 22), not AI Studio (app 47)', () => {
   assert.match(admin, /\[22, 'Website Builder', 'web', \['wb', 'studio', 'sites', 'set:web'\]/);
-  assert.doesNotMatch(admin, /\[47, 'AI Studio'[^\]]*'studio'/);
+  assert.doesNotMatch(admin, /\[47, 'Creative Hub'[^\]]*'studio'/);
   assert.doesNotMatch(studio, /id="ai-new"/, 'no second "new prototype from a brief" form');
   assert.match(studio, /data-go="wb"/);
 });

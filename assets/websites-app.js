@@ -51,8 +51,9 @@
   function go() { style(); var b = $('wb-root'); if (!b) return; if (!b.innerHTML) b.innerHTML = '<p class="muted">Loading websites…</p>'; return load().then(paint); }
   function open(sub) {
     var projectStart = !!W.prefillProjectId;
-    W.view = projectStart ? 'new' : (sub && /^\d+$/.test(sub) ? 'detail' : 'list');
+    W.view = projectStart ? 'new' : (sub && /^\d+$/.test(sub) ? 'detail' : sub === 'templates' && window.LZSiteEditor ? 'tpl' : 'list');
     W.id = W.view === 'detail' ? +sub : null;
+    if (W.view === 'tpl') W.tplFor = null; // opened from Creative Hub's Templates section
     W.who = null;
     var b = $('wb-root'); if (b) b.innerHTML = '';
     go();
@@ -206,7 +207,7 @@
       W.view = 'new'; W.mode = 'template'; W.tplId = id; return go();
     };
   }
-  // the newest prototypes this person may see (the database decides which); none when they have no AI Studio access
+  // the newest prototypes this person may see (the database decides which); none when they have no Creative Hub access
   function loadProtos() {
     return sb.from('ai_builds').select('id, title, status, created_at, updated_at').order('id', { ascending: false }).limit(6)
       .then(function (r) { W.protos = r.error ? [] : (r.data || []); }, function () { W.protos = []; });
@@ -289,7 +290,7 @@
         out += W.who && W.who.generate
           ? '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-wb-generate>Generate a prototype with AI</button><small class="muted" style="align-self:center">Uses the plan as the brief. AI use is charged to Lytmoz\'s AI account.</small></div>'
           : '<p class="muted" style="margin:0;font-size:14px">Ask someone with "Generate prototypes" access to generate it.</p>';
-        out += '<form id="wb-link" class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap"><label style="flex:0 1 220px">Or add a prototype you made in AI Studio (its number)<input name="build" type="number" min="1"></label><button class="btn small ghost" type="submit">Add</button><p id="wb-link-msg" class="msg" role="alert" hidden style="flex-basis:100%"></p></form>';
+        out += '<form id="wb-link" class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap"><label style="flex:0 1 220px">Or add a prototype you made in Creative Hub (its number)<input name="build" type="number" min="1"></label><button class="btn small ghost" type="submit">Add</button><p id="wb-link-msg" class="msg" role="alert" hidden style="flex-basis:100%"></p></form>';
       }
       out += (d.builds || []).length ? d.builds.map(function (b) { return buildCard(b, p, can && !locked); }).join('') : '<p class="muted" style="margin:0">No prototype yet.</p>';
     }

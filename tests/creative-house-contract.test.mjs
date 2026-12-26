@@ -104,7 +104,7 @@ test('the migration only adds: the bucket stays private and nothing can delete t
   assert.match(sql, /52428800/);
 });
 
-test('HQ opens Creative House from AI Studio and the staff menu', () => {
+test('HQ opens Creative House from Creative Hub and the staff menu', () => {
   assert.match(html, /data-panel="creative"/);
   assert.match(html, /id="creative-root"/);
   assert.match(html, /assets\/creative-core\.js\?v=\d+/);

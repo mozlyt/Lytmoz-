@@ -1,9 +1,9 @@
-// AI Studio for Lytmoz HQ: connect services (owner); website prototypes are started in Website Builder (App 22, 23 Dec 2026),
+// Creative Hub (formerly AI Studio) for Lytmoz HQ: connect services (owner); website prototypes are started in Website Builder (App 22, 23 Dec 2026),
 // preview them safely, revise them, approve them and hand them to a builder as a task.
 // API keys are sent once to the database (stored encrypted in Vault) and never come back to the browser.
 (function () {
   var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc;
-  var UIs = LZ.ui.for('AI Studio', 'bolt');
+  var UIs = LZ.ui.for('Creative Hub', 'bolt');
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
   var $ = function (id) { return document.getElementById(id); };
   var S = { access: null, builds: [], view: 'list', id: null, poll: null, people: null, projects: null, width: 'phone' };

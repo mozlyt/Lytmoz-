@@ -49,7 +49,7 @@ test("each use gets its own copy", () => {
 test("Design Studio shows them as Ready-made and saves a copy as the person's own design", () => {
   const ds = r("assets/design-app.js"), ch = r("assets/creative-app.js"), admin = r("admin.html");
   assert.match(ds, /\['ready', 'Ready-made'\]/);
-  assert.match(ds, /rpc\('design_save', \{ id_: null, kind_: 'design', title_: t\.name/);
+  assert.match(ds, /rpc\('design_save', \{ id_: null, kind_: 'design', title_: \(fs\.length > 1 \|\| !own \? t\.name/);
   assert.match(ds, /\(d\.template_id \|\| doc\.ready\) && hasBlanks\(doc\)/);
   assert.match(ch, /\['post', 'Post templates', '🎨', 'go:design:ready'\]/);
   assert.ok(admin.indexOf("assets/design-core.js") < admin.indexOf("assets/post-templates.js") && admin.indexOf("assets/post-templates.js") < admin.indexOf("assets/design-app.js"));

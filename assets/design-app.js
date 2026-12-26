@@ -1,4 +1,4 @@
-// Design Studio (part of App 47 AI Studio): posts, stories, carousels, flyers, listing pictures, thumbnails and
+// Design Studio (part of App 47 Creative Hub): posts, stories, carousels, flyers, listing pictures, thumbnails and
 // banners, drawn on the phone from layers; shared templates with blanks; brand kits; versions; approval; and the AI
 // helpers (words with the connected text AI, free backgrounds with Cloudflare Workers AI, product cut-out on the
 // phone with a small free model). Pictures stay in the private hq-design bucket. Nothing here posts to a social
@@ -32,7 +32,7 @@
       '.ds-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}' +
       '.ds-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:6px;cursor:pointer;color:inherit;text-align:left;font:inherit}' +
       '.ds-thumb{aspect-ratio:1/1;border-radius:10px;background:#24201C center/contain no-repeat;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;overflow:hidden}' +
-      '.ds-rthumb{width:100%;height:auto;display:block;border-radius:10px;background:#EDE5DA}.ds-card b{font-size:14px;line-height:1.25;word-break:break-word}.ds-card small{color:var(--muted);font-size:12px}' +
+      '.ds-rthumb{width:100%;height:auto;display:block;border-radius:10px;background:#EDE5DA}.ds-sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}.ds-size{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid var(--line,#E2D8CB);border-radius:12px;background:var(--card,#fff);cursor:pointer}.ds-size:has(input:checked){border-color:#C9874A;box-shadow:0 0 0 2px rgba(201,135,74,.35)}.ds-sbox{height:136px;display:flex;align-items:center;justify-content:center;background:#EDE5DA;border-radius:8px}.ds-sbox canvas{max-width:100%;max-height:130px;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.15)}.ds-sname{font-size:13px;font-weight:600;line-height:1.25}.ds-size small{color:var(--muted);font-size:12px}.ds-card b{font-size:14px;line-height:1.25;word-break:break-word}.ds-card small{color:var(--muted);font-size:12px}' +
       '.ds-ed{display:flex;flex-direction:column;gap:10px}.ds-top{display:flex;gap:8px;align-items:center}.ds-top input{flex:1;min-width:0;padding:9px 12px}' +
       '.ds-stage{background:repeating-conic-gradient(#1b1916 0% 25%,#24201c 0% 50%) 50%/20px 20px;border-radius:14px;padding:10px;display:flex;justify-content:center;touch-action:none;overflow:hidden}' +
       '.ds-stage canvas{max-width:100%;touch-action:none;box-shadow:0 4px 24px rgba(0,0,0,.45);display:block}' +
@@ -110,7 +110,9 @@
     style();
     var r = root(); if (!r) return;
     var m = /^design:(\d+)$/.exec(sub || '');
+    var rm = /^tpl\.([a-z0-9-]+)$/.exec(sub || ''); // 'design:tpl.<template id>' opens that template's size picker
     if (sub === 'ready' || sub === 'templates') S.tab = sub;
+    if (rm) { S.tab = 'ready'; S.rpick = rm[1]; } else if (sub === 'ready') S.rpick = null;
     r.innerHTML = '<p class="muted">Loading Design Studio…</p>';
     load().then(function () {
       if (m && !S.error) return openDesign(+m[1]);
@@ -177,10 +179,30 @@
     return h;
   }
   // ---------- ready-made post templates (assets/post-templates.js) ----------
+  // one template, many sizes (26 Dec 2026): the sizes people ask for most, the template's own size first
+  var READY_SIZES = ['ig-square', 'ig-portrait', 'ig-story', 'fb-post', 'fb-landscape', 'fb-cover', 'wa-status', 'tt-photo', 'yt-thumb', 'x-post', 'li-landscape', 'pin', 'web-banner', 'flyer-a5', 'poster-a4'];
+  function readySizes(t) { return [t.format_id].concat(READY_SIZES.filter(function (f) { return f !== t.format_id; })).map(C.format).filter(Boolean); }
+  function readyDoc(t, f) { var P = window.LZPostTemplates; return f.id === t.format_id ? P.doc(t.id) : C.adaptDoc(P.doc(t.id), t.w, t.h, f.w, f.h); }
+  function sizePicker(t) {
+    return '<div class="ds-panel"><div class="row between" style="gap:8px"><strong>' + esc(t.name) + ': choose sizes</strong><button type="button" class="btn small ghost" data-ds="rback">Back</button></div>' +
+      '<p class="muted" style="margin:0;font-size:13px">One template, many designs. Tick every size you need. Each one becomes its own design, linked to the others, with the same words and photo blanks.</p>' +
+      '<div class="ds-sizes">' + readySizes(t).map(function (f) {
+        var k = 130 / Math.max(f.w, f.h), own = f.id === t.format_id;
+        return '<label class="ds-size"><span class="ds-sbox"><canvas data-ds-sthumb="' + f.id + '" width="' + Math.round(f.w * k) + '" height="' + Math.round(f.h * k) + '" aria-hidden="true"></canvas></span>' +
+          '<span class="ds-sname"><input type="checkbox" value="' + f.id + '"' + (own ? ' checked' : '') + '> ' + esc(f.groupName + ' · ' + f.name) + '</span><small>' + f.w + '×' + f.h + (own ? ' · made for this size' : '') + '</small></label>';
+      }).join('') + '</div><p class="msg" role="status" id="ds-rmsg"></p><button type="button" class="btn" data-ds="rmake">Make the designs</button></div>';
+  }
+  // bring the top of Design Studio into view below HQ's sticky top bar
+  function toTop() {
+    var rr = root(), bar = document.querySelector('.hq-bar'); if (!rr) return;
+    var y = rr.getBoundingClientRect().top + window.pageYOffset - (bar ? bar.offsetHeight : 0) - 8;
+    if (y < window.pageYOffset) window.scrollTo(0, Math.max(0, y));
+  }
   function readyMade() {
     var P = window.LZPostTemplates; if (!P) return '<div class="card"><strong>The ready-made templates did not load.</strong><p class="muted">Refresh the page.</p></div>';
+    var pt = S.rpick && P.get(S.rpick); if (pt && can('use')) return sizePicker(pt);
     var kinds = ['All'].concat(P.KINDS), list = P.TEMPLATES.filter(function (t) { return S.rkind === 'All' || !S.rkind || t.kind === S.rkind; });
-    return '<p class="muted" style="margin:0">Finished designs for Instagram and Facebook. Pick one, then change the words and add your photo. You can resize it for other sizes from its More menu.</p>' +
+    return '<p class="muted" style="margin:0">Finished designs you can use in any size: Instagram, Facebook, WhatsApp status, TikTok, YouTube thumbnail, flyer, poster and more. Pick one, choose the sizes, then change the words and add your photo.</p>' +
       '<div class="seg" role="group" aria-label="Type of post" style="overflow-x:auto;flex-wrap:nowrap">' + kinds.map(function (k) { return '<button type="button" data-ds-rkind="' + esc(k) + '" aria-pressed="' + ((S.rkind || 'All') === k) + '">' + esc(k) + '</button>'; }).join('') + '</div>' +
       '<div class="ds-grid">' + list.map(function (t) {
         return '<div class="ds-card ds-ready"><canvas class="ds-rthumb" data-ds-rthumb="' + t.id + '" width="300" height="' + Math.round(300 * t.h / t.w) + '" aria-label="' + esc(t.name) + '"></canvas>' +
@@ -188,20 +210,31 @@
       }).join('') + '</div>';
   }
   function drawReady() {
-    var P = window.LZPostTemplates, cs = document.querySelectorAll('[data-ds-rthumb]'); if (!P || !cs.length) return;
+    var P = window.LZPostTemplates, cs = document.querySelectorAll('[data-ds-rthumb],[data-ds-sthumb]'); if (!P || !cs.length) return;
     var fams = {}; P.TEMPLATES.forEach(function (t) { P.fonts(P.doc(t.id)).forEach(function (f) { fams[f] = 1; }); });
-    var paintAll = function () { document.querySelectorAll('[data-ds-rthumb]').forEach(function (c) { var t = P.get(c.dataset.dsRthumb); if (!t) return; var x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); C.drawPage(x, P.doc(t.id).pages[0], t.w, t.h, c.width / t.w, {}, {}); }); };
+    var pt = S.rpick && P.get(S.rpick);
+    var paintAll = function () {
+      document.querySelectorAll('[data-ds-rthumb]').forEach(function (c) { var t = P.get(c.dataset.dsRthumb); if (!t) return; var x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); C.drawPage(x, P.doc(t.id).pages[0], t.w, t.h, c.width / t.w, {}, {}); });
+      if (pt) document.querySelectorAll('[data-ds-sthumb]').forEach(function (c) { var f = C.format(c.dataset.dsSthumb); if (!f) return; var x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); C.drawPage(x, readyDoc(pt, f).pages[0], f.w, f.h, c.width / f.w, {}, {}); });
+    };
     paintAll();
     // the font file list may still be loading: wait for it, then for the fonts themselves, then draw again
     var link = $('ds-fonts'), sheet = link && !link.sheet ? new Promise(function (res) { link.addEventListener('load', res); link.addEventListener('error', res); setTimeout(res, 5000); }) : Promise.resolve();
     sheet.then(function () { return Promise.all(Object.keys(fams).map(function (f) { return Promise.all([400, 600, 700, 800, 900].map(function (w) { return document.fonts && document.fonts.load ? document.fonts.load(w + ' 40px "' + f + '"').catch(function () {}) : null; })); })); })
       .then(paintAll, paintAll);
   }
-  function useReady(id) {
-    var P = window.LZPostTemplates, t = P && P.get(id); if (!t) return;
-    return rpc('design_save', { id_: null, kind_: 'design', title_: t.name, category_: t.cat || 'post', format_id_: t.format_id, width_: t.w, height_: t.h, doc_: P.doc(id),
-      brand_kit_id_: null, project_id_: null, template_id_: null, family_id_: null, thumb_path_: null, base_version_: null })
-      .then(function (r) { return load().then(function () { return openDesign(r.id); }); });
+  function useReady(id, fmts) {
+    var P = window.LZPostTemplates, t = P && P.get(id); if (!t) return Promise.reject(new Error('That template did not load. Refresh the page.'));
+    var fs = (fmts && fmts.length ? fmts : [t.format_id]).map(C.format).filter(Boolean); if (!fs.length) return Promise.reject(new Error('Tick at least one size.'));
+    var first = null, family = null, msg = $('ds-rmsg');
+    return fs.reduce(function (pr, f, i) {
+      return pr.then(function () {
+        var own = f.id === t.format_id;
+        return rpc('design_save', { id_: null, kind_: 'design', title_: (fs.length > 1 || !own ? t.name + ' · ' + f.groupName + ' ' + f.name : t.name).slice(0, 120), category_: own ? (t.cat || 'post') : f.cat,
+          format_id_: f.id, width_: f.w, height_: f.h, doc_: readyDoc(t, f), brand_kit_id_: null, project_id_: null, template_id_: null, family_id_: family, thumb_path_: null, base_version_: null })
+          .then(function (r) { if (!first) { first = r.id; family = r.id; } if (msg && fs.length > 1) LZ.setMsg(msg, (i + 1) + ' of ' + fs.length + ' made…', 'ok'); });
+      });
+    }, Promise.resolve()).then(function () { S.rpick = null; return load().then(function () { return openDesign(first); }); });
   }
   function newForm() {
     var tpl = S.newKind === 'template', kitsOn = (S.ctx.kits || []).filter(function (k) { return k.active; });
@@ -253,8 +286,8 @@
     var e = S.ctx.engines || {}, cf = e.cloudflare_ai, cap = (S.ctx.settings || {}).image_daily_cap;
     return '<div class="ds-panel"><strong>Words (headlines, captions, hashtags)</strong>' +
       (e.gemini ? '<p class="msg ok" style="margin:0">Gemini is connected. Design Studio uses it first, because it has a free tier.</p>' :
-        e.text ? '<p class="muted" style="margin:0">A paid AI is connected, and Design Studio will use it. To use a free one instead, add a Gemini key in AI Studio → AI &amp; Integrations.</p>' :
-          '<p class="muted" style="margin:0">No AI is connected yet. Add a free Gemini key in AI Studio → AI &amp; Integrations.</p>') +
+        e.text ? '<p class="muted" style="margin:0">A paid AI is connected, and Design Studio will use it. To use a free one instead, add a Gemini key in Creative Hub → AI &amp; Integrations.</p>' :
+          '<p class="muted" style="margin:0">No AI is connected yet. Add a free Gemini key in Creative Hub → AI &amp; Integrations.</p>') +
       '<p class="muted" style="margin:0;font-size:13px">On Gemini\'s free tier Google may use what you send to improve its products, so leave private client details out.</p></div>' +
       '<form id="ds-cf" class="ds-panel"><strong>Free AI backgrounds (Cloudflare Workers AI)</strong>' +
       (cf ? '<p class="muted" style="margin:0">Saved token ends in ' + esc(cf.last4 || '') + ' · Account ' + esc(cf.account || '') + ' · ' + (cf.status === 'ok' ? '<span class="pill green">Works</span>' : cf.status === 'failed' ? '<span class="pill red">Failed</span>' : '<span class="pill grey">Not tested</span>') + (cf.note ? ' · ' + esc(cf.note) : '') + '</p>' : '') +
@@ -543,7 +576,7 @@
   }
   function aiPanel() {
     var e = S.ctx.engines || {}, cap = (S.ctx.settings || {}).image_daily_cap, a = S.ed.ai || {};
-    var h = '<div class="ds-panel"><strong>Words with AI</strong>' + (e.text ? '' : '<p class="muted" style="margin:0">No AI is connected yet. ' + (S.ctx.owner ? 'Add a free Gemini key in AI Studio → AI &amp; Integrations.' : 'Ask the owner to add one.') + '</p>') +
+    var h = '<div class="ds-panel"><strong>Words with AI</strong>' + (e.text ? '' : '<p class="muted" style="margin:0">No AI is connected yet. ' + (S.ctx.owner ? 'Add a free Gemini key in Creative Hub → AI &amp; Integrations.' : 'Ask the owner to add one.') + '</p>') +
       '<div class="ds-two"><label>Write<select id="ds-ai-goal">' + [['headline', 'Headlines'], ['caption', 'Captions'], ['hashtags', 'Hashtags']].map(function (g) { return '<option value="' + g[0] + '"' + (a.goal === g[0] ? ' selected' : '') + '>' + g[1] + '</option>'; }).join('') + '</select></label>' +
       '<label>For<select id="ds-ai-plat">' + ['Instagram', 'Facebook', 'TikTok', 'WhatsApp', 'LinkedIn', 'X', 'YouTube', 'A flyer'].map(function (p) { return '<option' + (a.platform === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label></div>' +
       '<label>What is the post about? Give the real facts (product, price, offer, how to order)<textarea id="ds-ai-about" rows="3" maxlength="2000">' + esc(a.about || '') + '</textarea></label>' +
@@ -837,10 +870,10 @@
     var b = t.closest('[data-ds],[data-ds-tab],[data-ds-rkind],[data-ds-ready],[data-ds-filter],[data-ds-open],[data-ds-use],[data-ds-restore],[data-ds-kit],[data-ds-kitrm],[data-ds-panel],[data-ds-add],[data-ds-swatch],[data-ds-set],[data-ds-toggle],[data-ds-arr],[data-ds-sel],[data-ds-hide],[data-ds-page],[data-ds-more],[data-ds-link],[data-ds-ver],[data-ds-aiuse],[data-ds-aistyle],[data-ds-logo],[data-ds-bgtype],[data-ds-blankimg]');
     if (!b) return;
     var a = b.dataset, e = S.ed, L = e && sel();
-    if (a.dsTab) { S.tab = a.dsTab; S.newOpen = false; S.kitEdit = null; return paint(); }
+    if (a.dsTab) { S.tab = a.dsTab; S.newOpen = false; S.kitEdit = null; S.rpick = null; return paint(); }
     if (a.dsFilter) { S.filter = a.dsFilter; return paint(); }
     if (a.dsRkind) { S.rkind = a.dsRkind; return paint(); }
-    if (a.dsReady) { b.disabled = true; return run(useReady(a.dsReady), 'Made a copy for you. Fill in the blanks and add your photo.').then(function () { b.disabled = false; }); }
+    if (a.dsReady) { S.rpick = a.dsReady; paint(); toTop(); return; }
     if (a.dsOpen && !t.closest('button')) return openDesign(+a.dsOpen);
     if (a.dsUse) return run(rpc('design_copy', { id_: +a.dsUse, as_: 'design', title_: 'From ' + ((S.ctx.items || []).find(function (x) { return x.id === +a.dsUse; }) || (S.ed && S.ed.d) || { title: 'template' }).title.slice(0, 100) }).then(function (id) { return load().then(function () { return openDesign(id); }); }));
     if (a.dsRestore) return run(rpc('design_bin', { id_: +a.dsRestore, binned_: false }).then(load).then(paint), 'Restored.');
@@ -916,6 +949,13 @@
       case 'aicopy': return run(aiCopy(b));
       case 'aiimage': return run(aiImage(b));
       case 'doresize': return run(doResize(b));
+      case 'rback': S.rpick = null; paint(); return toTop();
+      case 'rmake': {
+        var picked = [].slice.call(document.querySelectorAll('.ds-sizes input:checked')).map(function (i) { return i.value; });
+        if (!picked.length) { LZ.setMsg($('ds-rmsg'), 'Tick at least one size.', 'err'); return; }
+        b.disabled = true;
+        return run(useReady(S.rpick, picked), picked.length > 1 ? picked.length + ' designs made, one for each size. This is the first; the others are in Designs.' : 'Made a copy for you. Fill in the blanks and add your photo.').then(function () { b.disabled = false; });
+      }
       case 'approve': return UI && UI.confirm({ title: 'Approve "' + e.d.title + '"?', points: ['It can then be attached to a Social Media post and used.'], action: 'Approve', run: function () { return rpc('design_review', { id_: e.d.id, decision_: 'approved', note_: null }).then(function () { return rpc('design_get', { id_: e.d.id }); }).then(function (nd) { e.d = nd; paintEditor(); }); }, done: 'Approved.' });
       case 'changes': return UI && UI.ask({ title: 'Ask for changes to "' + e.d.title + '"', fields: [{ name: 'note', label: 'What should change?', type: 'textarea', required: true, min: 3 }], action: 'Send', run: function (v) { return rpc('design_review', { id_: e.d.id, decision_: 'changes', note_: v.note }).then(function () { return rpc('design_get', { id_: e.d.id }); }).then(function (nd) { e.d = nd; paintEditor(); }); }, done: 'Sent back with your note.' });
     }

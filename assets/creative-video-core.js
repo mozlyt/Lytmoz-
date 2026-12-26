@@ -18,6 +18,8 @@
   var TEXT_STYLES = [['bold', 'Bold'], ['box', 'Box'], ['neon', 'Copper'], ['soft', 'Soft']];
   var CAPTION_STYLES = [['clean', 'Clean'], ['box', 'Box'], ['yellow', 'Yellow'], ['pop', 'Word pop']];
   var POSITIONS = [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']];
+  // How a title card lays out its words (26 Dec 2026, for the video templates).
+  var TITLE_LOOKS = [['plain', 'Centred'], ['big', 'Huge'], ['bar', 'Side bar'], ['frame', 'Frame']];
   // AI voices (Cloudflare Workers AI, Deepgram Aura). Names are the voice's own; the words say how it sounds.
   var VOICES = [['asteria', 'Asteria · warm woman'], ['luna', 'Luna · calm woman'], ['athena', 'Athena · clear woman'], ['hera', 'Hera · mature woman'],
     ['stella', 'Stella · bright woman'], ['orion', 'Orion · steady man'], ['arcas', 'Arcas · deep man'], ['orpheus', 'Orpheus · smooth man'],
@@ -45,6 +47,8 @@
     c = c || {};
     var o = { id: String(c.id || uid()).slice(0, 12), type: ['video', 'photo', 'title', 'board'].indexOf(c.type) >= 0 ? c.type : 'photo' };
     if (c.path) o.path = String(c.path);
+    // an empty photo place from a template, waiting for the person's own photo or video
+    if (!o.path && o.type === 'photo' && c.slot) o.slot = String(c.slot).slice(0, 40);
     if (c.name) o.name = String(c.name).slice(0, 80);
     if (o.type === 'video') {
       var dur = Math.max(MIN_CLIP, num(c.dur, 0) || num(c.out, 0) || MIN_CLIP);
@@ -58,6 +62,7 @@
     o.fit = pick(FITS, c.fit, 'cover');
     o.motion = pick(MOTIONS, c.motion, o.type === 'photo' ? 'zoomin' : 'none');
     o.fade = !!c.fade;
+    if (o.type === 'title') o.look = pick(TITLE_LOOKS, c.look, 'plain');
     if (o.type === 'title' || o.type === 'board') { o.text = String(c.text || '').slice(0, 160); o.sub = String(c.sub || '').slice(0, 200); o.bg = /^#[0-9a-f]{6}$/i.test(c.bg) ? c.bg : (o.type === 'board' ? '#ffffff' : '#1B1714'); }
     if (o.type === 'board') o.icons = (Array.isArray(c.icons) ? c.icons : []).map(String).filter(function (i) { return ICONS[i]; }).slice(0, 3);
     return o;
@@ -364,7 +369,7 @@
   }
 
   return { FORMATS: FORMATS, FORMAT_NAMES: FORMAT_NAMES, FITS: FITS, BACKS: BACKS, MOTIONS: MOTIONS, TEXT_STYLES: TEXT_STYLES, CAPTION_STYLES: CAPTION_STYLES,
-    POSITIONS: POSITIONS, VOICES: VOICES, AV_MIMES: AV_MIMES, ICONS: ICONS, ICON_NAMES: ICON_NAMES,
+    POSITIONS: POSITIONS, TITLE_LOOKS: TITLE_LOOKS, VOICES: VOICES, AV_MIMES: AV_MIMES, ICONS: ICONS, ICON_NAMES: ICON_NAMES,
     MAX_CLIPS: MAX_CLIPS, MAX_TEXTS: MAX_TEXTS, MAX_TRACKS: MAX_TRACKS, MAX_SECONDS: MAX_SECONDS, PHOTO_SECONDS: PHOTO_SECONDS, MIN_CLIP: MIN_CLIP,
     uid: uid, clipLength: clipLength, normClip: normClip, timeline: timeline, total: total, at: at, split: split, move: move, slideshow: slideshow,
     motionAt: motionAt, fitRect: fitRect, fadeAt: fadeAt, normText: normText, textsAt: textsAt, wrapLines: wrapLines,

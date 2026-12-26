@@ -99,6 +99,81 @@
     return out;
   }
 
+  // "Use in any size" (26 Dec 2026): a ready-made template keeps its look in a very different shape. Close shapes use
+  // resizeDoc. A much wider shape (a YouTube thumbnail, a Facebook cover, a web banner) gets two columns: the main
+  // photo on one side, the words on the other, each kept in proportion. Background layers stretch; shapes that only
+  // peek in from an edge stay at their edge.
+  function bbox(list) {
+    var b = { x: Infinity, y: Infinity, r: -Infinity, b: -Infinity };
+    list.forEach(function (L) { b.x = Math.min(b.x, L.x); b.y = Math.min(b.y, L.y); b.r = Math.max(b.r, L.x + L.w); b.b = Math.max(b.b, L.y + L.h); });
+    return { x: b.x, y: b.y, w: Math.max(1, b.r - b.x), h: Math.max(1, b.b - b.y) };
+  }
+  function scaleLayer(L, s) {
+    if (L.type === 'text') { L.size = Math.max(8, Math.round(L.size * s)); L.pad = Math.round((L.pad || 0) * s); }
+    if (L.radius) L.radius = Math.round(L.radius * s);
+    if (L.sw) L.sw = Math.max(1, Math.round(L.sw * s));
+  }
+  // move a group so its box B fills as much of A as it can without changing its shape, centred in A
+  function fitGroup(list, B, A) {
+    var s = Math.min(A.w / B.w, A.h / B.h), ox = A.x + (A.w - B.w * s) / 2, oy = A.y + (A.h - B.h * s) / 2;
+    list.forEach(function (L) {
+      L.x = Math.round(ox + (L.x - B.x) * s); L.y = Math.round(oy + (L.y - B.y) * s);
+      L.w = Math.max(4, Math.round(L.w * s)); L.h = Math.max(4, Math.round(L.h * s)); scaleLayer(L, s); L.id = uid();
+    });
+  }
+  // rows of words that sat far apart on a tall design move closer, so the words can be bigger in a short column
+  function closeGaps(list, gap) {
+    var rows = [];
+    list.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (L) {
+      var row = rows[rows.length - 1];
+      if (row && L.y < row.b) { row.items.push(L); row.b = Math.max(row.b, L.y + L.h); } else rows.push({ y: L.y, b: L.y + L.h, items: [L] });
+    });
+    var shift = 0;
+    rows.forEach(function (row, i) {
+      if (i) { var prev = rows[i - 1], g = row.y - prev.b; if (g > gap) shift += g - gap; }
+      row.items.forEach(function (L) { L.y -= shift; });
+    });
+  }
+  function crossesEdge(L, w, h) { return L.x < 0 || L.y < 0 || L.x + L.w > w || L.y + L.h > h; }
+  function adaptDoc(doc, w, h, tw, th) {
+    var r = (tw / th) / (w / h);
+    if (r < 1.25 || (r < 1.5 && tw < th * 1.1)) return resizeDoc(doc, w, h, tw, th);
+    var out = clone(doc), sx = tw / w, sy = th / h, m = Math.round(Math.min(tw, th) * 0.06);
+    out.pages.forEach(function (pg) {
+      var rest = [], edge = [];
+      pg.layers.forEach(function (L) {
+        if (isFullBleed(L, w, h) && (L.rot || 0) === 0) { L.x = 0; L.y = 0; L.w = tw; L.h = th; L.id = uid(); return; }
+        if (L.type !== 'text' && L.type !== 'image' && !L.field && crossesEdge(L, w, h)) edge.push(L); else rest.push(L);
+      });
+      // edge shapes: keep their place against the edge, sized like resizeDoc does
+      var s0 = Math.min(sx, sy);
+      edge.forEach(function (L) {
+        var c = center(L), nw = Math.round(L.w * s0), nh = Math.round(L.h * s0);
+        L.x = Math.round(c.x * sx - nw / 2); L.y = Math.round(c.y * sy - nh / 2); L.w = nw; L.h = nh; scaleLayer(L, s0); L.id = uid();
+      });
+      if (!rest.length) return;
+      var hero = null;
+      rest.forEach(function (L) { if (L.type === 'image' && (L.rot || 0) === 0 && L.w * L.h >= w * h * 0.18 && (!hero || L.w * L.h > hero.w * hero.h)) hero = L; });
+      if (!hero) { fitGroup(rest, bbox(rest), { x: m, y: m, w: tw - 2 * m, h: th - 2 * m }); return; }
+      var H = { x: hero.x, y: hero.y, w: hero.w, h: hero.h }, inH = function (L) { var c = center(L); return c.x >= H.x && c.x <= H.x + H.w && c.y >= H.y && c.y <= H.y + H.h; };
+      var withHero = rest.filter(function (L) { return L !== hero && inH(L); }), words = rest.filter(function (L) { return L !== hero && !inH(L); });
+      var left = H.x + H.w / 2 < w * 0.45, flush = H.x <= w * 0.03 || H.x + H.w >= w * 0.97 || H.y <= h * 0.03 || H.y + H.h >= h * 0.97;
+      var cw = Math.round(tw * (words.length ? 0.48 : 1)), T = flush ? { x: left ? 0 : tw - cw, y: 0, w: cw, h: th } : { x: left ? m : tw - cw + m / 2, y: m, w: cw - 1.5 * m, h: th - 2 * m };
+      if (!words.length) T = flush ? { x: 0, y: 0, w: tw, h: th } : { x: m, y: m, w: tw - 2 * m, h: th - 2 * m };
+      // the photo takes its column (cover fit crops it); things on the photo keep their place on it
+      var hs = Math.min(T.w / H.w, T.h / H.h);
+      withHero.forEach(function (L) {
+        var c = center(L), nw = Math.max(4, Math.round(L.w * hs)), nh = Math.max(4, Math.round(L.h * hs));
+        var nx = T.x + (c.x - H.x) / H.w * T.w - nw / 2, ny = T.y + (c.y - H.y) / H.h * T.h - nh / 2;
+        L.x = Math.round(Math.min(Math.max(nx, T.x), T.x + T.w - nw)); L.y = Math.round(Math.min(Math.max(ny, T.y), T.y + T.h - nh));
+        L.w = nw; L.h = nh; scaleLayer(L, hs); L.id = uid();
+      });
+      hero.x = Math.round(T.x); hero.y = Math.round(T.y); hero.w = Math.round(T.w); hero.h = Math.round(T.h); hero.fit = 'cover'; if (hero.radius) hero.radius = Math.round(hero.radius * hs); hero.id = uid();
+      if (words.length) { closeGaps(words, h * 0.05); fitGroup(words, bbox(words), { x: left ? cw + m / 2 : m, y: m, w: tw - cw - 1.5 * m, h: th - 2 * m }); }
+    });
+    return out;
+  }
+
   // ---------- the claims check: wording that a wellness or product post must not use ----------
   var CLAIMS = [
     [/\bcur(e|es|ed|ing)\b/i, 'says it cures something'],
@@ -276,7 +351,7 @@
   return {
     GROUPS: GROUPS, FORMATS: FORMATS, format: format, FONTS: FONTS, FONT_CSS: FONT_CSS, CATEGORIES: CATEGORIES,
     uid: uid, clone: clone, newDoc: newDoc, newLayer: newLayer, center: center, toLocal: toLocal, hit: hit, topHit: topHit, snap: snap,
-    isFullBleed: isFullBleed, resizeDoc: resizeDoc, claims: claims, docText: docText,
+    isFullBleed: isFullBleed, resizeDoc: resizeDoc, adaptDoc: adaptDoc, claims: claims, docText: docText,
     fontStr: fontStr, wrapLines: wrapLines, textHeight: textHeight, drawPage: drawPage, pdf: pdf,
     CUT: CUT, cutInput: cutInput, cutMask: cutMask, alphaBox: alphaBox
   };

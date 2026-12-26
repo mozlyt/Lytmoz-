@@ -77,7 +77,7 @@
     el.innerHTML = isBlog() ? blogPanel() : campPanel();
     if (!isBlog()) fillPics();
   }
-  function noText() { return H.perm('text') === false ? '<p class="ch-muted" style="margin:0 0 6px">No text AI is connected yet. ' + (H.perm('owner') ? 'Add a free Gemini key in AI Studio → AI &amp; Integrations.' : 'Ask the owner to add a free Gemini key.') + '</p>' : ''; }
+  function noText() { return H.perm('text') === false ? '<p class="ch-muted" style="margin:0 0 6px">No text AI is connected yet. ' + (H.perm('owner') ? 'Add a free Gemini key in Creative Hub → AI &amp; Integrations.' : 'Ask the owner to add a free Gemini key.') + '</p>' : ''; }
   function input(key, label, val, ph, opts) {
     opts = opts || {}; var ro = !S.p.can_edit;
     var id = 'cw-' + key.replace(/\W/g, '');

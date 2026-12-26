@@ -433,7 +433,7 @@
 <script src="assets/lz-appframe.js?v=17"></script>
 <script src="assets/lz-home.js?v=4"></script>
 <script src="assets/chat.js?v=4"></script>
-<script src="assets/studio.js?v=11"></script>
+<script src="assets/studio.js?v=12"></script>
 <script src="assets/assistant.js?v=4"></script>
 <script src="assets/owner.js?v=7"></script>
 <script src="assets/owner-gov.js?v=2"></script>
@@ -494,23 +494,24 @@
 <script src="assets/approvals-app.js?v=4"></script>
 <script src="assets/site-templates.js?v=1"></script>
 <script src="assets/site-template-editor.js?v=1"></script>
-<script src="assets/websites-app.js?v=7"></script>
+<script src="assets/websites-app.js?v=8"></script>
 <script src="assets/site-publish.js?v=2"></script>
 <script src="assets/site-domain.js?v=1"></script>
 <script src="assets/hq-studio-app.js?v=1"></script>
-<script src="assets/design-core.js?v=1"></script>
+<script src="assets/design-core.js?v=2"></script>
 <script src="assets/post-templates.js?v=1"></script>
-<script src="assets/design-app.js?v=3"></script>
+<script src="assets/design-app.js?v=4"></script>
 <script src="assets/creative-core.js?v=1"></script>
 <script src="assets/creative-photo-core.js?v=1"></script>
 <script src="assets/creative-photo.js?v=1"></script>
-<script src="assets/creative-video-core.js?v=1"></script>
-<script src="assets/creative-video.js?v=1"></script>
+<script src="assets/creative-video-core.js?v=2"></script>
+<script src="assets/video-templates.js?v=1"></script>
+<script src="assets/creative-video.js?v=2"></script>
 <script src="assets/creative-scenes.js?v=1"></script>
 <script src="assets/creative-words-core.js?v=1"></script>
-<script src="assets/creative-words.js?v=1"></script>
-<script src="assets/creative-ai.js?v=1"></script>
-<script src="assets/creative-app.js?v=8"></script>
+<script src="assets/creative-words.js?v=2"></script>
+<script src="assets/creative-ai.js?v=2"></script>
+<script src="assets/creative-app.js?v=9"></script>
 <script src="assets/whatsapp-app.js?v=1"></script>
 <script src="assets/backup-app.js?v=1"></script>
 <script src="assets/forum-app.js?v=1"></script>
@@ -2893,7 +2894,7 @@
         ['co:teams', 'team', 'Teams', 'Teams inside each department and their leaders.'],
         ['co:people', 'members', 'Members & Staff', 'Invite and manage everyone who works for Lytmoz.'],
         ['co:authority', 'shield', 'Roles & Permissions', 'What each level is allowed to do.']] },
-      { id: 'studio', icon: 'bolt', label: 'AI Studio', desc: 'Creative House, Design Studio, and the AI services Lytmoz builds with.', items: [
+      { id: 'studio', icon: 'bolt', label: 'Creative Hub', desc: 'Templates, Creative House, Design Studio, and the AI services Lytmoz builds with.', items: [
         ['studio', 'sites', 'Website prototypes', 'Prototypes made in Website Builder: preview, revise, approve, hand to a builder.'],
         ['creative', 'bolt', 'Creative House', 'Every content tool in one place: house videos, design, video and AI.'],
         ['design', 'brand', 'Design Studio', 'Posts, flyers and shared templates, with free AI help.'],
@@ -2962,7 +2963,7 @@
     { id: 'sales', icon: 'target', label: 'Sales & Clients', apps: [
       [18, 'CRM', 'target', ['leads'], 'Leads & relationships'], [45, 'Contacts', 'contacts', ['members', 'orgs'], 'Clients & partners'], [19, 'Sales', 'trend', ['sl'], 'Orders from connected businesses'], [20, 'Point of Sale', 'register', ['pos'], 'Sales, sellers & debts'], [21, 'Subscriptions', 'subs', ['subs'], 'Recurring services'], [23, 'eCommerce', 'cart', ['ec'], 'Marketplaces'], [57, 'Service Contracts & SLAs', 'signature', ['servicecontracts'], 'Service agreements'], [63, 'Loyalty & Gift Cards', 'tag', ['loyalty'], 'Rewards & cards'], [79, 'Partners & Franchises', 'biz', ['partners'], 'Franchises, marketers & distributors']] },
     { id: 'mkt', icon: 'megaphone', label: 'Marketing & Creative', apps: [
-      [47, 'AI Studio', 'bolt', ['creative', 'design', 'set:ai'], 'Creative House, Design Studio & AI'], [22, 'Website Builder', 'web', ['wb', 'studio', 'sites', 'set:web'], 'Create, prototype & connect websites'], [24, 'Blog', 'edit', ['blog'], 'Content & articles'], [59, 'Social Media', 'megaphone', ['socialmedia'], 'Posts & channels'], [58, 'Email Marketing', 'inbox', ['emailmarketing'], 'Email campaigns'], [60, 'Marketing Automation', 'flow', ['marketingautomation'], 'Plan follow-ups (no sending yet)', null, 72], [61, 'Events', 'calendar', ['events'], 'Events & attendees'], [62, 'Surveys & Feedback', 'star', ['surveys'], 'Surveys & ratings']] },
+      [47, 'Creative Hub', 'bolt', ['creative', 'design', 'set:ai'], 'Templates, Creative House, Design Studio & AI'], [22, 'Website Builder', 'web', ['wb', 'studio', 'sites', 'set:web'], 'Create, prototype & connect websites'], [24, 'Blog', 'edit', ['blog'], 'Content & articles'], [59, 'Social Media', 'megaphone', ['socialmedia'], 'Posts & channels'], [58, 'Email Marketing', 'inbox', ['emailmarketing'], 'Email campaigns'], [60, 'Marketing Automation', 'flow', ['marketingautomation'], 'Plan follow-ups (no sending yet)', null, 72], [61, 'Events', 'calendar', ['events'], 'Events & attendees'], [62, 'Surveys & Feedback', 'star', ['surveys'], 'Surveys & ratings']] },
     { id: 'ps', icon: 'projects', label: 'Projects & Services', apps: [
       [10, 'Projects & Tasks', 'projects', ['pt', 'projects', 'co:tasks', 'svc', 'requests', 'files', 'infra'], 'Client projects & work'], [12, 'Planning', 'gantt', ['pl'], 'Schedules & resources'], [11, 'Timesheets', 'clock', ['ts'], 'Billable hours'], [16, 'To-do', 'checklist', ['td'], 'My day & to-dos'], [13, 'Appointments', 'cal-check', ['ap'], 'Bookings & meetings'], [14, 'Field Service', 'wrench', ['fs'], 'Site jobs'], [15, 'Helpdesk', 'support', ['hd', 'messages'], 'Support tickets'], [32, 'Quality', 'search', ['quality:rev', 'quality:fb', 'quality:perf'], 'Reviews & feedback']] },
     { id: 'ops', icon: 'box', label: 'Operations & Supply', apps: [

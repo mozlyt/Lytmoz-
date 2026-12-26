@@ -109,7 +109,7 @@ body.hq-light header.top{background:#0E0D0C}
 <div class="wrap hq">
 <nav class="hq-nav" aria-label="Client HQ">
 <p class="ws muted" id="ws-name">Your workspace</p>
-<button type="button" class="nav-i" data-view="overview" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-overview"/></svg><span>Overview</span><b class="nb" id="nb-overview" hidden></b></button><button type="button" class="nav-i" data-view="gigs"><svg class="ic" aria-hidden="true"><use href="#i-gigs"/></svg><span>My gigs</span><b class="nb" id="nb-gigs" hidden></b></button><button type="button" class="nav-i" data-view="billing"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><span>Billing</span><b class="nb" id="nb-billing" hidden></b></button><button type="button" class="nav-i" data-view="chat"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span>Messages</span><b class="nb" id="nb-chat" hidden></b></button><button type="button" class="nav-i" data-view="projects"><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><span>My projects</span><b class="nb" id="nb-projects" hidden></b></button><button type="button" class="nav-i" data-view="sites"><svg class="ic" aria-hidden="true"><use href="#i-sites"/></svg><span>Websites & apps</span><b class="nb" id="nb-sites" hidden></b></button><button type="button" class="nav-i" data-view="services"><svg class="ic" aria-hidden="true"><use href="#i-services"/></svg><span>Request extra</span><b class="nb" id="nb-services" hidden></b></button><button type="button" class="nav-i" data-view="files"><svg class="ic" aria-hidden="true"><use href="#i-files"/></svg><span>Files & content</span><b class="nb" id="nb-files" hidden></b></button><button type="button" class="nav-i" data-view="team"><svg class="ic" aria-hidden="true"><use href="#i-team"/></svg><span>My team</span><b class="nb" id="nb-team" hidden></b></button><button type="button" class="nav-i" data-view="more"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span>More</span></button>
+<button type="button" class="nav-i" data-view="overview" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-overview"/></svg><span>Overview</span><b class="nb" id="nb-overview" hidden></b></button><button type="button" class="nav-i" data-view="gigs"><svg class="ic" aria-hidden="true"><use href="#i-gigs"/></svg><span>My gigs</span><b class="nb" id="nb-gigs" hidden></b></button><button type="button" class="nav-i" data-view="billing"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><span>Billing</span><b class="nb" id="nb-billing" hidden></b></button><button type="button" class="nav-i" data-view="chat"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span>Messages</span><b class="nb" id="nb-chat" hidden></b></button><button type="button" class="nav-i" data-view="projects"><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><span>My projects</span><b class="nb" id="nb-projects" hidden></b></button><button type="button" class="nav-i" data-view="sites"><svg class="ic" aria-hidden="true"><use href="#i-sites"/></svg><span>Websites & apps</span><b class="nb" id="nb-sites" hidden></b></button><button type="button" class="nav-i" data-view="services"><svg class="ic" aria-hidden="true"><use href="#i-services"/></svg><span>Request extra</span><b class="nb" id="nb-services" hidden></b></button><button type="button" class="nav-i" data-view="files"><svg class="ic" aria-hidden="true"><use href="#i-files"/></svg><span>Files & content</span><b class="nb" id="nb-files" hidden></b></button><button type="button" class="nav-i" data-view="more"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span>More</span></button>
 </nav>
 
 <main class="hq-main stack" style="gap:22px">
@@ -131,7 +131,7 @@ body.hq-light header.top{background:#0E0D0C}
 <button type="button" class="btn small ghost" data-go="gigs"><svg class="ic" aria-hidden="true"><use href="#i-gigs"/></svg>Move up a level</button>
 <button type="button" class="btn small ghost" data-go="services"><svg class="ic" aria-hidden="true"><use href="#i-services"/></svg>Request something extra</button>
 <button type="button" class="btn small ghost" data-go="files"><svg class="ic" aria-hidden="true"><use href="#i-files"/></svg>Send files</button>
-<button type="button" class="btn small ghost" data-go="team"><svg class="ic" aria-hidden="true"><use href="#i-team"/></svg>Start a group</button></div></section>
+</div></section>
 </section>
 
 <section data-v="projects" class="stack" style="gap:22px" hidden>
@@ -337,7 +337,7 @@ body.hq-light header.top{background:#0E0D0C}
 <details><summary>How do I follow my project?</summary><p class="muted">Open My projects. You will see the stage, latest updates and a preview link when it is ready.</p></details>
 <details><summary>How do I send my logo, photos or text?</summary><p class="muted">Go to Files &amp; content and upload them. Up to 25 MB per file.</p></details>
 <details><summary>How do I pay an invoice?</summary><p class="muted">Open Billing and tap Pay on the invoice. Pay online by card or Mobile Money, or send a transfer and submit the transaction ID. You can pay a deposit first and the balance later.</p></details>
-<details><summary>What is My team?</summary><p class="muted">Group chats with other Lytmoz clients, and the people you follow. Start a group for any purpose, add people, and chat and share files. People in a group see only its messages and files, never your projects or invoices. Follow clients to find them quickly, message them and add them to groups.</p></details>
+
 <details><summary>I need something new built.</summary><p class="muted">Use Request a service and we will reply with a quote.</p></details>
 </div>
 <div class="card stack"><h2 style="font-size:18px">Contact us</h2><div class="row" style="gap:10px">
@@ -642,6 +642,7 @@ body.hq-light header.top{background:#0E0D0C}
   // Navigation
   function show(view) {
     if (view === 'support') view = 'chat'; // Support is now the top of Messages (23 Dec 2026)
+    if (view === 'team') view = 'overview'; // My team (client groups) left the menu (26 Dec 2026); groups stay saved
     if (!document.querySelector('[data-v="' + view + '"]')) view = 'overview';
     document.querySelectorAll('[data-v]').forEach(function (s) { s.hidden = s.dataset.v !== view; });
     var navView = ['profile', 'settings', 'contact', 'privacy', 'help'].indexOf(view) >= 0 ? 'more' : view;

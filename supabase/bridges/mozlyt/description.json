@@ -1,6 +1,6 @@
 {
   "name": "MOZLYT",
-  "about": "Written from the MOZLYT door (supabase/bridges/mozlyt/door.sql and franchise-desk.sql) the way Studio will draft it: each part, the kind of work it is, how to list it and what may be done.",
+  "about": "Written from the MOZLYT door (supabase/bridges/mozlyt/door.sql, franchise-desk.sql and orders-bookings-desk.sql) the way Studio will draft it: each part, the kind of work it is, how to list it and what may be done.",
   "summary": {
     "fn": "lytmoz_summary"
   },
@@ -102,6 +102,161 @@
               "max": 500,
               "optional": true,
               "label": "Note (a reason is needed to cancel)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "bookings",
+      "label": "MOZLYT bookings",
+      "kind": "bookings",
+      "target_minutes": 60,
+      "list": {
+        "fn": "lytmoz_bookings",
+        "args": {
+          "p_status": {
+            "type": "choice",
+            "choices": [
+              "new",
+              "confirmed",
+              "done",
+              "cancelled"
+            ],
+            "optional": true,
+            "label": "Status"
+          }
+        }
+      },
+      "item": {
+        "id": "id",
+        "title": "title",
+        "status": "status",
+        "at": "created_at",
+        "amount": "price",
+        "open": {
+          "field": "needs_person",
+          "in": [
+            "true"
+          ]
+        },
+        "show": [
+          [
+            "needs",
+            "Needs"
+          ],
+          [
+            "when",
+            "When"
+          ],
+          [
+            "place",
+            "Where"
+          ],
+          [
+            "customer_phone",
+            "Phone"
+          ],
+          [
+            "team",
+            "Team"
+          ],
+          [
+            "therapists",
+            "Therapists"
+          ],
+          [
+            "free_therapists",
+            "Free therapists to call"
+          ],
+          [
+            "guests",
+            "Guests"
+          ],
+          [
+            "franchise",
+            "Franchise"
+          ],
+          [
+            "notes",
+            "Customer's notes"
+          ],
+          [
+            "note",
+            "Notes so far"
+          ]
+        ]
+      },
+      "actions": [
+        {
+          "key": "retry",
+          "label": "Offer it to therapists again",
+          "fn": "lytmoz_booking_retry",
+          "changes": true,
+          "args": {
+            "p_id": {
+              "type": "int",
+              "from": "id"
+            }
+          }
+        },
+        {
+          "key": "add",
+          "label": "Add a therapist",
+          "fn": "lytmoz_booking_add",
+          "changes": true,
+          "args": {
+            "p_id": {
+              "type": "int",
+              "from": "id"
+            },
+            "p_phone": {
+              "type": "text",
+              "max": 30,
+              "label": "The therapist's phone number"
+            }
+          }
+        },
+        {
+          "key": "set",
+          "label": "Confirm or cancel",
+          "fn": "lytmoz_booking_set",
+          "changes": true,
+          "args": {
+            "p_id": {
+              "type": "int",
+              "from": "id"
+            },
+            "p_status": {
+              "type": "choice",
+              "choices": [
+                "confirmed",
+                "cancelled"
+              ],
+              "label": "Move to"
+            },
+            "p_note": {
+              "type": "text",
+              "max": 500,
+              "optional": true,
+              "label": "Note (a reason is needed to cancel)"
+            }
+          }
+        },
+        {
+          "key": "done",
+          "label": "Mark done",
+          "fn": "lytmoz_booking_done",
+          "changes": true,
+          "args": {
+            "p_id": {
+              "type": "int",
+              "from": "id"
+            },
+            "p_amount": {
+              "type": "int",
+              "optional": true,
+              "label": "Amount the customer paid (leave empty to use the price)"
             }
           }
         }

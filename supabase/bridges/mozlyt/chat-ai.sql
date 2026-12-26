@@ -30,7 +30,7 @@ begin
     select decrypted_secret into k from vault.decrypted_secrets where id = h.key_secret;
     if k is null then return null; end if;
     perform net.http_post(url := h.url, body := jsonb_build_object('user', new.user_id, 'id', new.id),
-      headers := jsonb_build_object('Content-Type', 'application/json', 'x-chat-key', k), timeout_milliseconds := 5000);
+      headers := jsonb_build_object('Content-Type', 'application/json', 'x-chat-key', k), timeout_milliseconds := 25000);
   exception when others then raise warning 'chat notice to HQ not sent: %', sqlerrm;
   end;
   return null;

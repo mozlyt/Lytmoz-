@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const sql = read('supabase/migrations/20261226230000_chat_ai.sql'), door = read('supabase/bridges/mozlyt/chat-ai.sql'), fn = read('supabase/functions/chat-ai/index.ts'), app = read('assets/mail-app.js');
+const sql = read('supabase/migrations/20261226230000_chat_ai.sql'), door = read('supabase/bridges/mozlyt/chat-ai.sql'), fn = read('supabase/functions/chat-ai/index.ts') + read('supabase/functions/chat-ai/wire.ts'), app = read('assets/mail-app.js');
 const hasTs = !!process.features.typescript;
 const L = hasTs ? await import('../supabase/functions/chat-ai/logic.ts') : null;
 const ts = { skip: !hasTs && 'needs Node with TypeScript support' };
@@ -113,4 +113,33 @@ test('HQ screen: the owner switches it on with a confirmation, picks who gets ha
   assert.ok(app.includes("title: 'Let the AI answer your customers?'"));
   assert.ok(app.includes("rpc('chat_ai_release', { customer_: b.dataset.chatAiRelease })"));
   assert.ok(fn.includes('Deploy with JWT verification OFF') && fn.includes('integration_secret') && !app.includes('integration_secret'));
+});
+
+// 26 Dec, after the first live test: a delivery question was handed over and the reply took about 23 seconds.
+test('understands short or misspelled words: "chir" finds the chair', ts, () => {
+  assert.equal(L.near('chir', 'chair'), true); assert.equal(L.near('chair', 'chairs'), true); assert.equal(L.near('mat', 'map'), false); assert.equal(L.near('chir', 'shirt'), false);
+  const list = [{ name: 'Zero gravity massage chair', category: 'Massage chairs', suggested_price: 9500 }, { name: 'Neck pillow', category: 'Sleep' }];
+  assert.equal(L.pickProducts(list, 'Hey man how will give me the chir')[0].name, 'Zero gravity massage chair');
+});
+
+test('answers how to buy and how delivery works from the shop facts, and asks back instead of handing over an unclear question', ts, async () => {
+  const { d, log } = deps({ peek: async () => ({ name: 'Monad', messages: [msg(6, 'Hey man how will give me the chir')] }),
+    catalog: async () => ({ products: [{ name: 'Zero gravity massage chair', category: 'Massage chairs', suggested_price: 9500 }], rates: [{ vehicle: 'bike', up_to_kg: 20, fee: 200 }] }) });
+  await call(d, { user: U, id: 6 });
+  const sys = log.ai[0].system;
+  assert.match(sys, /How buying works:/); assert.match(sys, /add the items to the cart, sign in and tap Checkout/); assert.match(sys, /1 to 3 days/);
+  assert.match(sys, /Do not hand these over/); assert.match(sys, /how they will get or receive an item, say how to order it/); assert.match(sys, /ask one short question back instead of handing over/);
+  assert.match(sys, /Zero gravity massage chair \(Massage chairs\): GH₵ 9,500/); assert.match(sys, /Motorbike rider, up to 20 kg: GH₵ 200/);
+  assert.match(sys, /never .*an exact delivery date/i);
+});
+
+test('speed: the catalogue loads while the chat is read, the fast models skip long thinking and give up after 9 seconds', ts, async () => {
+  const order = [];
+  const { d } = deps({ peek: async () => { order.push('peek'); await new Promise((r) => setTimeout(r, 20)); return { name: '', messages: [msg(5, 'massage gun price?')] }; },
+    catalog: async () => { order.push('catalog'); return { products: PRODUCTS, rates: [] }; } });
+  const r = await call(d); const j = await r.json();
+  assert.deepEqual(order.slice(0, 2).sort(), ['catalog', 'peek']); assert.equal(order[0], 'catalog'); assert.equal(typeof j.ms, 'number');
+  assert.match(fn, /thinking_level: "minimal"/); assert.match(fn, /TRY_MS = 9_000/); assert.match(fn, /AbortSignal\.timeout\(TRY_MS\)/);
+  assert.match(fn, /CHAT_FIRST = "gemini-3\.5-flash-lite"/); assert.match(fn, /\[CHAT_FIRST, first, \.\.\.GEMINI_FALLBACKS\]/); assert.match(fn, /max_output_tokens: 800/);
+  assert.match(fn, /kept\("gkey"/); assert.match(fn, /kept\("doorkey"/);
 });

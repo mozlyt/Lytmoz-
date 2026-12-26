@@ -80,7 +80,7 @@ test('Design Studio lives inside App 47, not a new app', () => {
   assert.match(sql, /a\.app_no=47 and a\.is_enabled/);
   assert.match(html, /\[47, 'AI Studio', 'bolt', \['creative', 'design', 'set:ai'\]/);
   assert.match(html, /<section data-panel="design"[^>]*>[\s\S]*?id="design-root"/);
-  assert.match(html, /<script src="assets\/design-core\.js\?v=\d+"><\/script>\s*<script src="assets\/design-app\.js\?v=\d+"><\/script>/);
+  assert.match(html, /<script src="assets\/design-core\.js\?v=\d+"><\/script>\s*(<script src="assets\/post-templates\.js\?v=\d+"><\/script>\s*)?<script src="assets\/design-app\.js\?v=\d+"><\/script>/);
   assert.match(html, /if \(tab === 'design' && window\.LZDesign\) LZDesign\.open\(sub\);/);
 });
 

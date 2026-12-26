@@ -32,7 +32,7 @@
       '.ds-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}' +
       '.ds-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:6px;cursor:pointer;color:inherit;text-align:left;font:inherit}' +
       '.ds-thumb{aspect-ratio:1/1;border-radius:10px;background:#24201C center/contain no-repeat;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;overflow:hidden}' +
-      '.ds-card b{font-size:14px;line-height:1.25;word-break:break-word}.ds-card small{color:var(--muted);font-size:12px}' +
+      '.ds-rthumb{width:100%;height:auto;display:block;border-radius:10px;background:#EDE5DA}.ds-card b{font-size:14px;line-height:1.25;word-break:break-word}.ds-card small{color:var(--muted);font-size:12px}' +
       '.ds-ed{display:flex;flex-direction:column;gap:10px}.ds-top{display:flex;gap:8px;align-items:center}.ds-top input{flex:1;min-width:0;padding:9px 12px}' +
       '.ds-stage{background:repeating-conic-gradient(#1b1916 0% 25%,#24201c 0% 50%) 50%/20px 20px;border-radius:14px;padding:10px;display:flex;justify-content:center;touch-action:none;overflow:hidden}' +
       '.ds-stage canvas{max-width:100%;touch-action:none;box-shadow:0 4px 24px rgba(0,0,0,.45);display:block}' +
@@ -110,6 +110,7 @@
     style();
     var r = root(); if (!r) return;
     var m = /^design:(\d+)$/.exec(sub || '');
+    if (sub === 'ready' || sub === 'templates') S.tab = sub;
     r.innerHTML = '<p class="muted">Loading Design Studio…</p>';
     load().then(function () {
       if (m && !S.error) return openDesign(+m[1]);
@@ -121,7 +122,7 @@
     if (S.error) { r.innerHTML = '<p class="msg err">' + esc(S.error) + '</p><button class="btn ghost" data-ds="retry">Try again</button>'; return; }
     if (!S.ctx) { r.innerHTML = '<p class="muted">Loading…</p>'; return; }
     if (S.view === 'editor' && S.ed) return paintEditor();
-    r.innerHTML = home();
+    r.innerHTML = home(); if (S.tab === 'ready') drawReady();
     var on = r.querySelector('.ds-tabs .btn:not(.ghost)'); if (on && on.parentNode) on.parentNode.scrollLeft = Math.max(0, on.offsetLeft - 12);
     var items = S.ctx.items || [];
     signed(items.map(function (x) { return x.thumb_path; }).filter(Boolean).slice(0, 120)).then(function () {
@@ -129,7 +130,7 @@
     });
   }
   function tabs() {
-    var t = [['designs', 'Designs'], ['templates', 'Templates']];
+    var t = [['designs', 'Designs'], ['ready', 'Ready-made'], ['templates', 'Team templates']];
     if (can('approve')) t.push(['approve', 'For approval (' + (S.ctx.items || []).filter(function (x) { return x.kind === 'design' && x.status === 'submitted' && !x.binned_at; }).length + ')']);
     t.push(['kits', 'Brand kits'], ['bin', 'Bin']);
     if (S.ctx.owner) t.push(['settings', 'AI settings']);
@@ -151,13 +152,14 @@
         if (S.filter !== 'all' && S.filter !== 'mine' && x.status !== S.filter) return false;
         return !q || x.title.toLowerCase().indexOf(q) >= 0;
       });
-      h += '<div class="row" style="gap:8px">' + (can('use') ? '<button class="btn" data-ds="new">' + ICN('plus') + 'New design</button>' : '') +
+      h += '<div class="row" style="gap:8px;flex-wrap:wrap">' + (can('use') ? '<button class="btn" data-ds="new">' + ICN('plus') + 'New design</button>' : '') + (window.LZPostTemplates ? '<button class="btn ghost" data-ds-tab="ready">Ready-made templates</button>' : '') +
         '<input type="search" id="ds-q" placeholder="Search designs" value="' + esc(S.q) + '" style="flex:1;min-width:160px"></div>' +
         '<div class="seg" role="group" aria-label="Show">' + [['all', 'All'], ['mine', 'Mine'], ['draft', 'Drafts'], ['submitted', 'Waiting'], ['changes', 'Changes asked'], ['approved', 'Approved']].map(function (f) { return '<button type="button" data-ds-filter="' + f[0] + '" aria-pressed="' + (S.filter === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div>';
       h += S.newOpen ? newForm() : '';
       h += list.length ? '<div class="ds-grid">' + list.map(function (x) { return card(x); }).join('') + '</div>' :
         '<div class="card"><strong>No designs here yet.</strong><p class="muted">' + (can('use') ? 'Start with New design, or open Templates and use one.' : 'Designs made by the team show here.') + '</p></div>';
-    } else if (S.tab === 'templates') {
+    } else if (S.tab === 'ready') h += readyMade();
+    else if (S.tab === 'templates') {
       var tl = items.filter(function (x) { return x.kind === 'template' && !x.binned_at; });
       h += can('templates') ? '<div class="row"><button class="btn" data-ds="newtpl">' + ICN('plus') + 'New template</button></div>' + (S.newOpen ? newForm() : '') : '';
       h += '<p class="muted" style="margin:0">A template keeps the layout and brand. Its blanks (headline, price, photo…) are filled in for each new post.</p>';
@@ -173,6 +175,33 @@
       h += bl.length ? '<div class="ds-grid">' + bl.map(function (x) { return card(x, '<button class="btn small ghost" data-ds-restore="' + x.id + '">Restore</button>'); }).join('') + '</div>' : '<div class="card"><strong>The bin is empty.</strong></div>';
     } else if (S.tab === 'settings') h += settings();
     return h;
+  }
+  // ---------- ready-made post templates (assets/post-templates.js) ----------
+  function readyMade() {
+    var P = window.LZPostTemplates; if (!P) return '<div class="card"><strong>The ready-made templates did not load.</strong><p class="muted">Refresh the page.</p></div>';
+    var kinds = ['All'].concat(P.KINDS), list = P.TEMPLATES.filter(function (t) { return S.rkind === 'All' || !S.rkind || t.kind === S.rkind; });
+    return '<p class="muted" style="margin:0">Finished designs for Instagram and Facebook. Pick one, then change the words and add your photo. You can resize it for other sizes from its More menu.</p>' +
+      '<div class="seg" role="group" aria-label="Type of post" style="overflow-x:auto;flex-wrap:nowrap">' + kinds.map(function (k) { return '<button type="button" data-ds-rkind="' + esc(k) + '" aria-pressed="' + ((S.rkind || 'All') === k) + '">' + esc(k) + '</button>'; }).join('') + '</div>' +
+      '<div class="ds-grid">' + list.map(function (t) {
+        return '<div class="ds-card ds-ready"><canvas class="ds-rthumb" data-ds-rthumb="' + t.id + '" width="300" height="' + Math.round(300 * t.h / t.w) + '" aria-label="' + esc(t.name) + '"></canvas>' +
+          '<b>' + esc(t.name) + '</b><small>' + esc(t.sizeName + ' · ' + t.kind) + '</small>' + (can('use') ? '<button class="btn small" data-ds-ready="' + t.id + '">Use this</button>' : '') + '</div>';
+      }).join('') + '</div>';
+  }
+  function drawReady() {
+    var P = window.LZPostTemplates, cs = document.querySelectorAll('[data-ds-rthumb]'); if (!P || !cs.length) return;
+    var fams = {}; P.TEMPLATES.forEach(function (t) { P.fonts(P.doc(t.id)).forEach(function (f) { fams[f] = 1; }); });
+    var paintAll = function () { document.querySelectorAll('[data-ds-rthumb]').forEach(function (c) { var t = P.get(c.dataset.dsRthumb); if (!t) return; var x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); C.drawPage(x, P.doc(t.id).pages[0], t.w, t.h, c.width / t.w, {}, {}); }); };
+    paintAll();
+    // the font file list may still be loading: wait for it, then for the fonts themselves, then draw again
+    var link = $('ds-fonts'), sheet = link && !link.sheet ? new Promise(function (res) { link.addEventListener('load', res); link.addEventListener('error', res); setTimeout(res, 5000); }) : Promise.resolve();
+    sheet.then(function () { return Promise.all(Object.keys(fams).map(function (f) { return Promise.all([400, 600, 700, 800, 900].map(function (w) { return document.fonts && document.fonts.load ? document.fonts.load(w + ' 40px "' + f + '"').catch(function () {}) : null; })); })); })
+      .then(paintAll, paintAll);
+  }
+  function useReady(id) {
+    var P = window.LZPostTemplates, t = P && P.get(id); if (!t) return;
+    return rpc('design_save', { id_: null, kind_: 'design', title_: t.name, category_: t.cat || 'post', format_id_: t.format_id, width_: t.w, height_: t.h, doc_: P.doc(id),
+      brand_kit_id_: null, project_id_: null, template_id_: null, family_id_: null, thumb_path_: null, base_version_: null })
+      .then(function (r) { return load().then(function () { return openDesign(r.id); }); });
   }
   function newForm() {
     var tpl = S.newKind === 'template', kitsOn = (S.ctx.kits || []).filter(function (k) { return k.active; });
@@ -245,7 +274,7 @@
     var r = root(); if (r) r.innerHTML = '<p class="muted">Opening the design…</p>';
     return rpc('design_get', { id_: id }).then(function (d) {
       var doc = d.doc && d.doc.pages ? d.doc : C.newDoc(d.width, d.height);
-      S.ed = { d: d, doc: doc, page: 0, sel: null, undo: [], redo: [], dirty: false, panel: d.template_id && hasBlanks(doc) ? 'blanks' : 'text', canEdit: !!d.can_edit, mode: null, guides: null };
+      S.ed = { d: d, doc: doc, page: 0, sel: null, undo: [], redo: [], dirty: false, panel: (d.template_id || doc.ready) && hasBlanks(doc) ? 'blanks' : 'text', canEdit: !!d.can_edit, mode: null, guides: null };
       S.view = 'editor';
       try { history.replaceState(null, '', '#design-' + id); } catch (e) {}
       return preload(doc).then(paint);
@@ -805,11 +834,13 @@
   function inRoot(t) { return t.closest && t.closest('#design-root'); }
   document.addEventListener('click', function (ev) {
     var t = ev.target; if (!inRoot(t)) return;
-    var b = t.closest('[data-ds],[data-ds-tab],[data-ds-filter],[data-ds-open],[data-ds-use],[data-ds-restore],[data-ds-kit],[data-ds-kitrm],[data-ds-panel],[data-ds-add],[data-ds-swatch],[data-ds-set],[data-ds-toggle],[data-ds-arr],[data-ds-sel],[data-ds-hide],[data-ds-page],[data-ds-more],[data-ds-link],[data-ds-ver],[data-ds-aiuse],[data-ds-aistyle],[data-ds-logo],[data-ds-bgtype],[data-ds-blankimg]');
+    var b = t.closest('[data-ds],[data-ds-tab],[data-ds-rkind],[data-ds-ready],[data-ds-filter],[data-ds-open],[data-ds-use],[data-ds-restore],[data-ds-kit],[data-ds-kitrm],[data-ds-panel],[data-ds-add],[data-ds-swatch],[data-ds-set],[data-ds-toggle],[data-ds-arr],[data-ds-sel],[data-ds-hide],[data-ds-page],[data-ds-more],[data-ds-link],[data-ds-ver],[data-ds-aiuse],[data-ds-aistyle],[data-ds-logo],[data-ds-bgtype],[data-ds-blankimg]');
     if (!b) return;
     var a = b.dataset, e = S.ed, L = e && sel();
     if (a.dsTab) { S.tab = a.dsTab; S.newOpen = false; S.kitEdit = null; return paint(); }
     if (a.dsFilter) { S.filter = a.dsFilter; return paint(); }
+    if (a.dsRkind) { S.rkind = a.dsRkind; return paint(); }
+    if (a.dsReady) { b.disabled = true; return run(useReady(a.dsReady), 'Made a copy for you. Fill in the blanks and add your photo.').then(function () { b.disabled = false; }); }
     if (a.dsOpen && !t.closest('button')) return openDesign(+a.dsOpen);
     if (a.dsUse) return run(rpc('design_copy', { id_: +a.dsUse, as_: 'design', title_: 'From ' + ((S.ctx.items || []).find(function (x) { return x.id === +a.dsUse; }) || (S.ed && S.ed.d) || { title: 'template' }).title.slice(0, 100) }).then(function (id) { return load().then(function () { return openDesign(id); }); }));
     if (a.dsRestore) return run(rpc('design_bin', { id_: +a.dsRestore, binned_: false }).then(load).then(paint), 'Restored.');

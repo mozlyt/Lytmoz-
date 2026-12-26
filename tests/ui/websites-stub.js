@@ -29,7 +29,7 @@ var F={
  pf_get:function(a){ var p=pf(a.pid); if(!p) return err('Platform not found.'); gets++;
    (p.builds||[]).forEach(function(b){ if(b.status==='running'&&b.seen++>=1){b.status='ready';} });
    return ok({platform:row(p),answers:p.answers||{},settings:{},can_manage:!window.__WBVIEW,verify_token:window.__WBVIEW?null:p.verify_token,questions:Q,
-     spec:p.spec,specs:p.spec?p.spec.version:0,builds:(p.builds||[]).slice().reverse().map(function(b){return {id:b.id,title:p.name,status:b.status,created_at:b.at,error:null,share:!!b.share,client_response:b.resp||null,response_note:b.note||null,approved:p.approved===b.id,live:p.live===b.id,check:b.check||null}}),
+     spec:p.spec,specs:p.spec?p.spec.version:0,builds:(p.builds||[]).slice().reverse().map(function(b){return {id:b.id,title:p.name,status:b.status,created_at:b.at,error:null,share:!!b.share,client_response:b.resp||null,provider:b.provider||null,response_note:b.note||null,approved:p.approved===b.id,live:p.live===b.id,check:b.check||null}}),
      last_connection_check:p.check||null,page_list:(p.pages||[]).map(function(u){return {url:u,title:null,last_seen_at:ago(1)}}),history:p.history}); },
  pf_choices:function(){ return ok({clients:[{id:'c1',name:'Ama Bakes'},{id:'c2',name:'Kofi Tours'}],projects:[{id:9,name:'Bakery website',client_id:'c1'}]}); },
  pf_create:function(a){ var f=a.f; if(f.mode==='connect'&&!/\./.test(f.url||'')) return err('That address does not look right. Use the full address, for example https://mybusiness.com');
@@ -52,6 +52,8 @@ var F={
  pf_publish:function(a){ var p=pf(a.pid), b=p.builds.filter(function(x){return x.id===p.approved})[0]; if(!b.check) return err('Run the checks on the approved prototype first.'); if(b.check.failed) return err('The approved prototype failed '+b.check.failed+' check(s). Fix them in a revision first.');
    p.status='live'; p.live=p.approved; ev(p,'published'); return ok('https://lytmoz.com/site/?p='+p.slug); },
  pf_set_state:function(a){ var p=pf(a.pid); p.status={pause:'paused',resume:p.mode==='connect'?'connected':'live',unpublish:'approved',archive:'archived'}[a.action_]; ev(p,{pause:'paused',resume:'resumed',unpublish:'unpublished',archive:'archived'}[a.action_],a.why_); return ok(true); },
+ pf_template_build:function(a){ var p=pf(a.pid); if(!/^\s*<!doctype html/i.test(a.html_||'')) return err('The page is not complete.'); var b={id:++nb,status:'ready',provider:a.kind_,html:a.html_,parent:a.parent_||null,at:new Date().toISOString()}; p.builds.push(b); if(p.status==='planning'||p.status==='spec_ready') p.status='building'; ev(p,'build_linked'); window.__TPLSAVED=a; return ok(b.id); },
+ pf_build_html:function(a){ var p=pf(a.pid), b=p.builds.filter(function(x){return x.id===a.build_id_})[0]; return b?ok(b.html||GOOD):err('That prototype is not part of this website.'); },
  pf_note:function(a){ ev(pf(a.pid),'note',a.note_); return ok(true); }
 };
 var ofetch=window.fetch; window.__FN=[];

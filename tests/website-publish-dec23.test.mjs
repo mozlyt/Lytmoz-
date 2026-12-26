@@ -34,7 +34,7 @@ test('Cloudflare Direct Upload follows the documented format', () => {
 
 test('Website Builder publishes to the own address and keeps Cloudflare in step', () => {
   assert.ok(wb.includes('window.LZPublish.slot(p)') && wb.includes('window.LZPublish.sync(pid)') && wb.includes('window.LZPublish.sync(wbS)'));
-  assert.ok(admin.includes('assets/site-publish.js?v=2') && admin.includes('assets/websites-app.js?v=6'));
+  assert.ok(admin.includes('assets/site-publish.js?v=2') && admin.includes('assets/websites-app.js?v=7'));
   assert.ok(ui.includes("'/functions/v1/site-publish'") && ui.includes('Cloudflare Pages: Edit'));
 });
 

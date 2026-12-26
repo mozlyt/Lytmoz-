@@ -148,8 +148,9 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
   let n = 0;
   try { n = await d.store(item); }
   catch (_) { return json({ error: "Could not save the email" }, 500); }
-  // A client's email also goes into their portal conversation. The database checks the sender is that client.
-  if (d.bridge) {
+  // A client's email also goes into their portal conversation (once: a repeated delivery adds nothing).
+  // The database checks the sender is that client.
+  if (d.bridge && n > 0) {
     const from = cleanAddr(p.from?.address) || envFrom, said = replyText(text);
     if (from && said && senderVerified(p.headers, from)) { try { await d.bridge(rcpt, from, said); } catch (_) { /* the email is already safe in the inbox */ } }
   }

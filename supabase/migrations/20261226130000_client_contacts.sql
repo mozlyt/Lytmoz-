@@ -49,6 +49,9 @@ language sql stable security definer set search_path to '' as $$
    where s.client_id = c and s.status in ('active', 'paused') and public.contact_eligible(t.staff_id);
 $$;
 
+-- Only the functions here read a client's contacts; nobody calls it directly.
+revoke all on function public.client_contacts(uuid) from public, anon, authenticated;
+
 create or replace function public.is_client(pid uuid) returns boolean
 language sql stable security definer set search_path to '' as $$
   select exists (select 1 from public.profiles p where p.id = pid and p.role = 'client') and not public.is_staff_member(pid);

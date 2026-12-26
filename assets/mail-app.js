@@ -34,6 +34,12 @@
   function aliasOf(id) { return aliases().filter(function (a) { return a.id === id; })[0] || null; }
   function defAlias() { return aliases().filter(function (a) { return a.is_default; })[0] || aliases()[0] || null; }
   function fromLine(a) { return a ? a.name + ' <' + a.address + '>' : (S.ctx && S.ctx.from) || ''; }
+  // HQ's inbox can hold more than one company domain (lytmoz.com and mozlyt.com). The main one comes first.
+  function domains() { return (S.ctx && S.ctx.domains) || []; }
+  function domainOf(d) { return domains().filter(function (x) { return x.domain === d; })[0] || null; }
+  function many() { return domains().length > 1; }
+  function atAll() { var l = domains().map(function (x) { return '@' + x.domain; }); return l.length ? l.join(' and ') : '@' + ((S.ctx && S.ctx.domain) || 'your domain'); }
+  function chipName(a) { return many() ? a.address : a.address.split('@')[0] + '@'; }
 
   function load() {
     return rpc('mail_context').then(function (c) { S.ctx = c; S.error = null; return list(); }, function (e) { S.error = friendly(e); });
@@ -56,9 +62,9 @@
       .then(function () { S.syncing = false; return load(); }).then(paint);
   }
   function open(sub) {
-    S.view = sub && /^(inbox|sent|archived|write|aliases)$/.test(sub) ? sub : 'home'; S.alias = null; S.edit = null; S.cur = null; S.draft = S.view === 'write' ? {} : null;
+    S.view = sub && /^(inbox|sent|archived|write|aliases|chats)$/.test(sub) ? sub : 'home'; S.alias = null; S.edit = null; S.cur = null; S.draft = S.view === 'write' ? {} : null;
     var e = root(); if (e && !S.ctx) e.innerHTML = '<p class="muted">Loading Email &amp; Inbox…</p>';
-    load().then(paint).then(function () { return sync(false); });
+    load().then(paint).then(function () { if (S.view === 'chats') chats(); return sync(false); });
     pushState().then(function () { if (isHome() && S.ctx) paint(); });
   }
   function paint() { var e = root(); if (window.LZHome) window.LZHome.head('mail', !isHome()); if (e) e.innerHTML = render(); var fr = $('mail-frame'); if (fr && S.cur && S.cur.body_html) fr.srcdoc = locked(S.cur.body_html); }
@@ -118,7 +124,8 @@
   function home() {
     var Hm = window.LZHome, c = S.ctx, n = c.counts || {}, rows = (S.rows || []).slice(0, 6);
     var starts = [];
-    if (rd(c)) starts.push({ attrs: 'data-mail-view="inbox"', icon: 'inbox', title: 'Inbox', help: c.can.read ? 'Mail sent to @' + (c.domain || 'your domain') + '.' : 'Mail sent to your addresses.', count: n.unread || 0 });
+    if (rd(c)) starts.push({ attrs: 'data-mail-view="inbox"', icon: 'inbox', title: 'Inbox', help: c.can.read ? 'Mail sent to ' + atAll() + '.' : 'Mail sent to your addresses.', count: n.unread || 0 });
+    if (rd(c) && window.LZWork) starts.push({ attrs: 'data-mail-view="chats"', icon: 'chat', title: 'Live chats', help: 'Chats from the MOZLYT website. Replies go back into the customer\u2019s chat.' });
     if (c.can.send) starts.push({ attrs: 'data-mail-write', icon: 'plus', title: 'Write an email', help: 'Send as ' + fromLine(defAlias()) + '.' });
     starts.push({ attrs: 'data-mail-view="sent"', icon: 'doc', title: 'Sent', help: c.can.read ? 'Everything HQ has sent.' : 'Email you have sent.', count: c.sent_today || 0 });
     if (c.can.manage) starts.push({ attrs: 'data-mail-view="aliases"', icon: 'person', title: 'Email addresses', help: 'Add hello@, support@ and any address you want.', count: aliases().length });
@@ -135,7 +142,7 @@
           { label: 'In the inbox', value: String(n.inbox || 0), attrs: 'data-mail-view="inbox"' },
           { label: 'Sent today', value: (c.sent_today || 0) + ' of ' + (c.day_limit || 100), attrs: 'data-mail-view="sent"' },
           { label: 'Not sent (7 days)', value: String(n.failed || 0), tone: n.failed ? 'bad' : '', attrs: 'data-mail-view="sent"' }]) }].filter(Boolean),
-      foot: own(c) ? 'Mail to @' + (c.domain || 'your domain') + ' arrives here as soon as it is sent' + (c.last_in ? ' (last one ' + when(c.last_in) + ')' : '') + '. Replies come back to this Inbox.'
+      foot: own(c) ? 'Mail to ' + atAll() + ' arrives here as soon as it is sent' + (c.last_in ? ' (last one ' + when(c.last_in) + ')' : '') + '. Replies come back to this Inbox.'
         : c.last_sync ? 'Last checked ' + when(c.last_sync) + '. Replies come back to this Inbox.' : 'Email runs on Resend\u2019s free plan.' });
   }
 
@@ -143,7 +150,7 @@
     var c = S.ctx, b = function (k, l, n) { return '<button type="button" class="btn small ' + (S.view === k ? '' : 'ghost') + '" data-mail-view="' + k + '">' + l + (n ? ' (' + n + ')' : '') + '</button>'; };
     var chip = function (k, l, n) { var on = String(S.alias || '') === String(k || ''); return '<button type="button" class="pill' + (on ? ' green' : '') + '" data-mail-alias="' + (k || 'all') + '" aria-pressed="' + on + '" style="border:1px solid var(--line);cursor:pointer;font:inherit;font-size:13px;padding:5px 10px">' + esc(l) + (n ? ' · ' + n : '') + '</button>'; };
     var chips = aliases().length > 1 || (c.can.read && c.other_unread) ? '<div class="row" role="group" aria-label="Show mail for" style="gap:6px;flex-wrap:wrap;margin-top:8px">' + (c.can.read ? chip('', 'All addresses') : '') +
-      aliases().map(function (a) { return chip(a.id, a.address.split('@')[0] + '@', S.view === 'sent' ? 0 : a.unread); }).join('') + (c.can.read ? chip('other', 'Other addresses', S.view === 'sent' ? 0 : c.other_unread) : '') + '</div>' : '';
+      aliases().map(function (a) { return chip(a.id, chipName(a), S.view === 'sent' ? 0 : a.unread); }).join('') + (c.can.read ? chip('other', 'Other addresses', S.view === 'sent' ? 0 : c.other_unread) : '') + '</div>' : '';
     return '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">' + (rd(c) ? b('inbox', 'Inbox', (c.counts || {}).unread) + b('archived', 'Archived') : '') + b('sent', 'Sent') +
       (c.can.send && c.ready ? '<button type="button" class="btn small" data-mail-write>Write</button>' : '') +
       (rd(c) && (c.ready || own(c)) && S.view !== 'sent' ? '<button type="button" class="btn small ghost" data-mail-sync' + (S.syncing ? ' disabled' : '') + '>' + (S.syncing ? 'Checking…' : 'Check for mail') + '</button>' : '') + '</div>' + chips +
@@ -204,8 +211,9 @@
     var c = S.ctx, list = aliases();
     return '<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Email addresses</h3>' +
       (c.can.manage ? '<button type="button" class="btn small" data-mail-alias-new>Add an address</button>' : '') + '</div>' +
-      '<p class="muted" style="margin:0;font-size:13.5px">Mail to any address @' + esc(c.domain || 'your domain') + ' already reaches HQ, so an address costs nothing. Add one to give it its own name, its own inbox and the staff who answer it.</p>' +
+      '<p class="muted" style="margin:0;font-size:13.5px">Mail to any address ' + esc(atAll()) + ' reaches HQ once that domain\u2019s mail is switched to HQ, so an address costs nothing. Add one to give it its own name, its own inbox and the staff who answer it.</p>' +
       (S.note ? '<p class="msg" role="status" style="margin:0">' + esc(S.note) + '</p>' : '') +
+      (c.can.owner ? domainCards() : '') +
       (c.can.owner ? logins() : '') +
       (c.can.owner && own(c) ? '<div class="card stack" style="gap:6px"><strong>HQ inbox key</strong><div style="font-size:13.5px">The hq-mail worker in Cloudflare uses this key to hand mail to HQ. Key ' + keyBox(c) + '</div></div>' : '') +
       '<div class="stack" style="gap:8px">' + list.map(function (a) {
@@ -236,12 +244,37 @@
   function loadLogins() { if (!S.ctx || !S.ctx.can.owner) return Promise.resolve(); return rpc('mail_work_logins').then(function (l) { S.logins = l || []; }, function () { S.logins = []; }); }
   function loginOf(id) { return (S.logins || []).filter(function (p) { return p.id === id; })[0] || null; }
 
+  // Each extra company domain (mozlyt.com) sends with its own Resend key and needs its mail switched to HQ in Cloudflare.
+  function domainCards() {
+    return domains().filter(function (d) { return !d.main; }).map(function (d) {
+      var st = d.ready ? (d.key_status === 'ok' ? '<span class="pill green">Can send</span>' : d.key_status === 'failed' ? '<span class="pill red">Key problem</span>' : '<span class="pill amber">Not tested</span>') : '<span class="pill amber">Cannot send yet</span>';
+      return '<form class="card stack" data-mail-domain-key="' + esc(d.provider) + '" style="gap:8px" autocomplete="off"><div class="row" style="justify-content:space-between;gap:8px;align-items:center"><strong>' + esc(d.brand) + ' email (@' + esc(d.domain) + ')</strong>' + st + '</div>' +
+        '<div style="font-size:13.5px">' + (d.last_in ? 'Mail to @' + esc(d.domain) + ' is arriving here (last one ' + esc(when(d.last_in)) + ').' : 'No mail to @' + esc(d.domain) + ' has arrived yet. It starts once ' + esc(d.domain) + '\u2019s mail is switched to Email Routing in Cloudflare, with the catch-all sent to the <b>hq-mail</b> worker.') + '</div>' +
+        '<div style="font-size:13.5px">To send as @' + esc(d.domain) + ', HQ uses ' + esc(d.brand) + '\u2019s own Resend account, where ' + esc(d.domain) + ' is verified. In that account: API Keys \u2192 Create API key with <b>Full access</b>, then paste it here.' + (d.last4 ? ' Saved key ends in <b>' + esc(d.last4) + '</b>.' : '') + '</div>' +
+        (d.key_note ? '<small class="muted">' + esc(d.key_note) + '</small>' : '') +
+        '<input name="key" type="password" autocomplete="off" placeholder="' + (d.ready ? 'Paste a new key to replace it' : 're_\u2026') + '" aria-label="' + esc(d.brand) + ' Resend key">' +
+        '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button class="btn small" type="submit">Save and test</button>' + (d.ready ? '<button type="button" class="btn small ghost" data-mail-domain-test="' + esc(d.provider) + '">Test</button>' : '') + '<p class="msg" role="status" style="margin:0"></p></div>' +
+        '<small class="muted">The key is kept locked in HQ and is never shown again. ' + esc(d.brand) + '\u2019s free Resend plan allows 100 emails a day.</small></form>';
+    }).join('');
+  }
+  function domainPick(a) {
+    if (!many()) return '';
+    var cur = a.domain || (domains()[0] || {}).domain;
+    return '<fieldset class="stack" style="gap:6px;border:1px solid var(--line);border-radius:10px;padding:10px"><legend style="padding:0 4px">Company</legend>' +
+      domains().map(function (d) { return '<label style="display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:10px;font-weight:400;text-align:left;margin:0"><input type="radio" name="domain" value="' + esc(d.domain) + '"' + (d.domain === cur ? ' checked' : '') + ' style="width:20px;height:20px;margin:0;flex:none"> ' + esc(d.brand) + ' (@' + esc(d.domain) + ')</label>'; }).join('') + '</fieldset>';
+  }
+  // Live chats from connected businesses (the MOZLYT website's chat), the same work Helpdesk shows. Opening one and
+  // replying goes through the business's own door, so the reply lands in the customer's chat on that website.
+  function chatsView() { return '<p class="muted" style="margin:0;font-size:13.5px">Chats customers start on the MOZLYT website. Open one to read it; your reply shows in their chat there.</p><div id="mail-chats"><p class="muted">Loading chats\u2026</p></div>'; }
+  function chats() { var el = $('mail-chats'); if (el && window.LZWork) LZWork.mount(el, 15, { title: 'Live chats' }); }
+
   function aliasForm() {
     var a = S.edit || {}, c = S.ctx, chosen = (a.members || []).map(function (p) { return p.id; });
     var staff = S.staff;
     return '<button type="button" class="btn small ghost" data-mail-view="aliases">Cancel</button><form id="mail-alias-form" class="card stack" style="gap:10px" autocomplete="off">' +
       '<strong>' + (a.id ? 'Edit ' + esc(a.address) : 'New email address') + '</strong>' +
-      '<label>Address<span class="row" style="gap:6px;align-items:center"><input name="local" required maxlength="64" pattern="[A-Za-z0-9]([A-Za-z0-9._\-]{0,62}[A-Za-z0-9])?" value="' + esc(a.local || '') + '" placeholder="support" autocapitalize="none" spellcheck="false" style="flex:1;min-width:0"><span class="muted" style="flex:none">@' + esc(c.domain || '') + '</span></span></label>' +
+      domainPick(a) +
+      '<label>Address<span class="row" style="gap:6px;align-items:center"><input name="local" required maxlength="64" pattern="[A-Za-z0-9]([A-Za-z0-9._\-]{0,62}[A-Za-z0-9])?" value="' + esc(a.local || '') + '" placeholder="support" autocapitalize="none" spellcheck="false" style="flex:1;min-width:0"><span class="muted" id="mail-alias-at" style="flex:none">@' + esc(a.domain || c.domain || '') + '</span></span></label>' +
       '<label>Sender name<input name="name" required maxlength="80" value="' + esc(a.name || '') + '" placeholder="Lytmoz Support"></label>' +
       '<label style="display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:10px;font-weight:400;text-align:left;margin:0"><input type="checkbox" name="def"' + (a.is_default ? ' checked disabled' : '') + ' style="width:20px;height:20px;margin:0;flex:none"> Use this address for new email</label>' +
       (a.is_default ? '<p class="muted" style="margin:0;font-size:12.5px">This is the default address. To change it, edit another address and tick this box there.</p>' : '') +
@@ -263,6 +296,7 @@
     if (S.view === 'write') return back + writer();
     if (S.view === 'aliases') return back + aliasesView();
     if (S.view === 'alias-edit') return back + aliasForm();
+    if (S.view === 'chats') return back + chatsView();
     if (S.cur) return back + reader();
     return back + tabs() + setup() + rowsView();
   }
@@ -278,9 +312,9 @@
   function quote(m) { return '\n\nOn ' + new Date(m.created_at).toLocaleString() + ', ' + (m.from_name || m.from_addr) + ' wrote:\n' + String(m.body_text || '').split('\n').slice(0, 200).map(function (l) { return '> ' + l; }).join('\n'); }
 
   document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-mail-view],[data-mail-write],[data-mail-open],[data-mail-home],[data-mail-back],[data-mail-sync],[data-mail-reply],[data-mail-archive],[data-mail-unread],[data-mail-file],[data-mail-retry],[data-mail-retry-load],[data-mail-alias],[data-mail-alias-new],[data-mail-alias-edit],[data-mail-alias-remove],[data-mail-key-new],[data-mail-key-copy],[data-mail-key-done],[data-mail-signin],[data-mail-left],[data-mail-link-copy],[data-mail-link-done],[data-mail-push-on],[data-mail-push-check],[data-mail-push-later]');
+    var b = e.target.closest('[data-mail-view],[data-mail-write],[data-mail-open],[data-mail-home],[data-mail-back],[data-mail-sync],[data-mail-reply],[data-mail-archive],[data-mail-unread],[data-mail-file],[data-mail-retry],[data-mail-retry-load],[data-mail-alias],[data-mail-alias-new],[data-mail-alias-edit],[data-mail-alias-remove],[data-mail-key-new],[data-mail-key-copy],[data-mail-key-done],[data-mail-signin],[data-mail-left],[data-mail-link-copy],[data-mail-link-done],[data-mail-push-on],[data-mail-push-check],[data-mail-push-later],[data-mail-domain-test]');
     if (!b || !root() || !root().contains(b) && !b.closest('[data-panel="mail"]')) return;
-    if (b.dataset.mailView) { S.view = b.dataset.mailView; S.cur = null; S.note = ''; S.edit = null; if (S.view === 'aliases') { S.link = null; load().then(loadLogins).then(paint); return; } list().then(paint); if (S.view === 'inbox') sync(false); return; }
+    if (b.dataset.mailView) { S.view = b.dataset.mailView; S.cur = null; S.note = ''; S.edit = null; if (S.view === 'aliases') { S.link = null; load().then(loadLogins).then(paint); return; } if (S.view === 'chats') { paint(); chats(); return; } list().then(paint); if (S.view === 'inbox') sync(false); return; }
     if (b.dataset.mailAlias) { var k = b.dataset.mailAlias; S.alias = k === 'all' ? null : k === 'other' ? 'other' : +k; if (!/^(inbox|archived|sent)$/.test(S.view)) S.view = rd() ? 'inbox' : 'sent'; S.cur = null; S.note = ''; list().then(paint); return; }
     if (b.hasAttribute('data-mail-push-on')) { if (!LZ.pushAlerts || S.pushBusy) return; S.pushBusy = true; S.pushMsg = ''; paint();
       LZ.pushAlerts.turnOn().then(function (r) { S.pushBusy = false; S.push = r.state; S.pushMsg = r.state === 'on' ? 'Phone alerts are on. New email and messages now reach this phone.' : r.msg; S.pushKind = r.state === 'on' ? 'ok' : 'err'; paint(); });
@@ -288,6 +322,8 @@
     if (b.hasAttribute('data-mail-push-check')) { S.pushMsg = ''; pushState().then(paint); return; }
     if (b.hasAttribute('data-mail-push-later')) { try { localStorage.setItem(LATER, String(Date.now() + 7 * 864e5)); } catch (x) {} S.pushMsg = ''; paint(); return; }
     if (b.hasAttribute('data-mail-alias-new')) { editAlias({}); return; }
+    if (b.dataset.mailDomainTest) { var tm = b.parentNode.querySelector('.msg'); b.disabled = true; LZ.setMsg(tm, 'Testing\u2026', 'ok');
+      callFn({ action: 'test', provider: b.dataset.mailDomainTest }).then(function (d) { return load().then(paint).then(function () { S.note = d.note; paint(); }); }, function (er) { b.disabled = false; LZ.setMsg(tm, er.message, 'err'); return load().then(paint); }); return; }
     if (b.hasAttribute('data-mail-key-new')) { makeKey(); return; }
     if (b.dataset.mailSignin) { var sp = loginOf(b.dataset.mailSignin); if (!sp) return;
       UI.confirm({ title: 'Make a new sign-in link for ' + sp.name + '?', points: ['Use this when they forgot their password. The link lets them choose a new one.', 'It works once, only for ' + sp.address + '. Send it only to them, on WhatsApp or by phone.', 'Their old password stops working once they choose a new one.'], action: 'Make the link', run: function () {
@@ -317,8 +353,12 @@
     if (b.dataset.mailFile) { var w = window.open('about:blank', '_blank'); b.disabled = true; callFn({ action: 'attachment', id: m.id, attachment: b.dataset.mailFile }).then(function (d) { b.disabled = false; if (w) w.location = d.url; else location.href = d.url; }).catch(function (er) { b.disabled = false; if (w) w.close(); UI.fail(er); }); }
   });
 
+  document.addEventListener('change', function (e) { var t = e.target; if (t && t.name === 'domain' && t.form && t.form.id === 'mail-alias-form') { var at = $('mail-alias-at'); if (at) at.textContent = '@' + t.value; } });
+
   document.addEventListener('submit', function (e) {
-    var f = e.target; if (f.id === 'mail-alias-form') { e.preventDefault(); saveAlias(f); return; } if (f.id !== 'mail-form') return; e.preventDefault();
+    var f = e.target; if (f.id === 'mail-alias-form') { e.preventDefault(); saveAlias(f); return; }
+    if (f.dataset && f.dataset.mailDomainKey) { e.preventDefault(); saveDomainKey(f); return; }
+    if (f.id !== 'mail-form') return; e.preventDefault();
     var msg = f.querySelector('.msg'), btn = f.querySelector('button[type=submit]'), d = S.draft || {}, to = split(f.to.value), cc = split(f.cc.value);
     var fa = f.from_alias ? +f.from_alias.value : (d.alias || (defAlias() || {}).id || null), fromA = aliasOf(fa);
     if (!to.length) { LZ.setMsg(msg, 'Add who it goes to.', 'err'); return; }
@@ -346,8 +386,19 @@
     var members = Array.prototype.map.call(f.querySelectorAll('input[name=member]:checked'), function (x) { return x.value; });
     if (!local || !name) { LZ.setMsg(msg, 'Fill in the address and the sender name.', 'err'); return; }
     btn.disabled = true; LZ.setMsg(msg, 'Saving…', 'ok');
-    rpc('mail_alias_save', { id_: a.id || null, local_: local, name_: name, default_: !!(a.is_default || f.def.checked), members_: members })
-      .then(function () { S.edit = null; S.view = 'aliases'; S.note = local + '@' + S.ctx.domain + ' saved.'; return load(); }).then(paint)
+    var dom = f.domain ? (f.querySelector('input[name=domain]:checked') || {}).value : null;
+    rpc('mail_alias_save', { id_: a.id || null, local_: local, name_: name, default_: !!(a.is_default || f.def.checked), members_: members, domain_: dom || a.domain || null })
+      .then(function () { S.edit = null; S.view = 'aliases'; S.note = local + '@' + (dom || a.domain || S.ctx.domain) + ' saved.'; return load(); }).then(paint)
+      .catch(function (er) { btn.disabled = false; LZ.setMsg(msg, friendly(er), 'err'); });
+  }
+
+  function saveDomainKey(f) {
+    var msg = f.querySelector('.msg'), btn = f.querySelector('button[type=submit]'), p = f.dataset.mailDomainKey, key = f.key.value.trim(), d = domains().filter(function (x) { return x.provider === p; })[0] || {};
+    if (!key) { LZ.setMsg(msg, 'Paste the key first.', 'err'); return; }
+    btn.disabled = true; LZ.setMsg(msg, 'Saving\u2026', 'ok');
+    sb.rpc('integration_set', { provider_: p, key_: key, account_ref_: 'support@' + (d.domain || '') }).then(function (r) { if (r.error) throw r.error; f.key.value = ''; LZ.setMsg(msg, 'Saved. Testing\u2026', 'ok');
+      return callFn({ action: 'test', provider: p }).then(function (t) { S.note = t.note; }, function (er) { S.note = er.message; }); })
+      .then(function () { return load(); }).then(paint)
       .catch(function (er) { btn.disabled = false; LZ.setMsg(msg, friendly(er), 'err'); });
   }
 

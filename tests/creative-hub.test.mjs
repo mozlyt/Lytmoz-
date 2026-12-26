@@ -67,15 +67,14 @@ test("Design Studio asks which sizes, makes one linked design per size and opens
   assert.match(ds, /\/\^tpl\\\.\(\[a-z0-9-\]\+\)\$\//);
 });
 
-test("Creative House home has a Templates section that opens post and website templates", () => {
+test("Creative House home has design and video templates; website templates stay in Website Builder", () => {
   const ch = r("assets/creative-app.js"), wb = r("assets/websites-app.js"), admin = r("admin.html");
   assert.match(ch, /function templatesSec\(\)/);
   assert.match(ch, /data-ch-go="design:tpl\.' \+ esc\(t\.id\)/);
   assert.match(ch, /data-ch-go="design:ready"/);
-  assert.match(ch, /data-ch-go="wb:templates"/);
-  assert.match(ch, /\['webtpl', 'Website templates', '🌐', 'go:wb:templates'\]/);
+  assert.doesNotMatch(ch, /wb:templates|Website templates|LZSiteTemplates/, "website templates stay in Website Builder only");
   assert.match(wb, /sub === 'templates' && window\.LZSiteEditor \? 'tpl'/);
-  for (const v of ["design-core.js?v=2", "design-app.js?v=4", "creative-app.js?v=9", "websites-app.js?v=8", "studio.js?v=12"]) assert.ok(admin.includes("assets/" + v), v);
+  for (const v of ["design-core.js?v=2", "design-app.js?v=4", "creative-app.js?v=10", "websites-app.js?v=8", "studio.js?v=12"]) assert.ok(admin.includes("assets/" + v), v);
 });
 
 test("video templates are finished editor projects with empty places for the person's own photos", () => {

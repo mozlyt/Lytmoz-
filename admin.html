@@ -351,6 +351,11 @@
 </form>
 <div class="card stack"><h2 style="font-size:18px">All subscriptions</h2>
 <div class="table"><table><thead><tr><th>Client</th><th>Plan</th><th>Amount</th><th>Renews</th><th>Status</th><th>Actions</th></tr></thead><tbody id="subs"></tbody></table></div></div>
+<div class="card stack" id="cc-card"><h2 style="font-size:18px">Who clients can message</h2>
+<p class="muted" style="margin:0">Clients can write to the support desk, their account manager and the team on each of their gigs. Nobody else is shown to them. You can still open any client chat from Client chats.</p>
+<h3 style="font-size:15px;margin:6px 0 0">Account managers</h3><div id="cc-managers" class="stack" style="gap:8px"><p class="muted">Loading…</p></div>
+<h3 style="font-size:15px;margin:6px 0 0">Gig teams</h3><div id="cc-teams" class="stack" style="gap:10px"></div>
+<p class="msg" id="cc-msg" role="status" style="margin:0"></p></div>
 </section>
 
 <section data-panel="orgs" class="stack" hidden>
@@ -432,7 +437,7 @@
 <script src="assets/lz-ui.js?v=2"></script>
 <script src="assets/lz-appframe.js?v=17"></script>
 <script src="assets/lz-home.js?v=4"></script>
-<script src="assets/chat.js?v=4"></script>
+<script src="assets/chat.js?v=5"></script>
 <script src="assets/studio.js?v=12"></script>
 <script src="assets/assistant.js?v=4"></script>
 <script src="assets/owner.js?v=7"></script>
@@ -664,7 +669,7 @@
     if (f.dataset.reply) {
       e.preventDefault();
       var open = f.closest('details');
-      sb.from('messages').insert({ client_id: f.dataset.reply, text: fd.text.trim(), from_admin: true, read_by_admin: true }).then(check).then(function () {
+      sb.from('messages').insert({ client_id: f.dataset.reply, text: fd.text.trim(), from_admin: true, read_by_admin: true }).then(check).then(function () { deskNotify(f.dataset.reply);
         f.reset(); loadMessages(); setTimeout(function () { var d = document.querySelector('[data-thread="' + f.dataset.reply + '"]'); if (d) d.open = true; }, 600);
       }).catch(function (err) { flash(f, err.message); });
     }
@@ -679,6 +684,43 @@
     }
   });
 
+  // A support desk reply: email the client a copy with a link back to the portal (the server decides if one is due).
+  function deskNotify(client) { if (client) sb.functions.invoke('mail', { body: { action: 'notify', kind: 'desk', client: client } }).then(function () {}, function () {}); }
+  // Who clients can message: account manager per client, team per gig (owner only).
+  function loadClientContacts() {
+    if (!$('cc-card')) return;
+    sb.rpc('client_contacts_admin').then(check).then(function (d) {
+      var staffOpts = function (sel) { return '<option value="">No one yet</option>' + (d.staff || []).map(function (p) { return '<option value="' + p.id + '"' + (p.id === sel ? ' selected' : '') + '>' + esc(p.name + ' · ' + p.title) + '</option>'; }).join(''); };
+      $('cc-managers').innerHTML = (d.clients || []).length ? d.clients.map(function (c) {
+        return '<label class="row" style="gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span style="min-width:0"><strong>' + esc(c.name || c.email) + '</strong> <span class="muted" style="font-size:13px">' + esc(c.email || '') + '</span></span>' +
+          '<select data-cc-manager="' + c.id + '" style="flex:0 1 260px">' + staffOpts(c.manager) + '</select></label>';
+      }).join('') : '<p class="muted" style="margin:0">No clients yet.</p>';
+      var team = {}; (d.teams || []).forEach(function (t) { (team[t.sub] = team[t.sub] || []).push(t.staff); });
+      var subs = (subsAll || []).filter(function (x) { return x.status !== 'cancelled'; });
+      $('cc-teams').innerHTML = subs.length ? subs.map(function (x) {
+        var on = team[x.id] || [], cl = people[x.client_id];
+        return '<fieldset class="card light stack" style="gap:6px;padding:12px 14px" data-cc-sub="' + x.id + '"><legend style="font-weight:700">' + esc(x.plan) + ' <span class="muted" style="font-weight:400">· ' + esc(cl ? (cl.name || cl.email) : '') + '</span></legend>' +
+          '<div class="row" style="gap:6px 14px;flex-wrap:wrap">' + (d.staff || []).map(function (p) { return '<label class="row" style="gap:6px;align-items:center"><input type="checkbox" value="' + p.id + '"' + (on.indexOf(p.id) >= 0 ? ' checked' : '') + '> ' + esc(p.name) + '</label>'; }).join('') + '</div>' +
+          '<button type="button" class="btn small" style="align-self:flex-start" data-cc-save="' + x.id + '">Save team</button></fieldset>';
+      }).join('') : '<p class="muted" style="margin:0">Gig teams appear here once a client has a gig.</p>';
+    }).catch(function (err) { $('cc-managers').innerHTML = '<p class="msg err" style="margin:0">' + esc(err.message) + '</p>'; });
+  }
+  document.addEventListener('change', function (e) {
+    var m = e.target.closest && e.target.closest('[data-cc-manager]'); if (!m) return;
+    m.disabled = true;
+    sb.rpc('set_account_manager', { client_: m.dataset.ccManager, manager_: m.value || null }).then(check)
+      .then(function () { LZ.setMsg($('cc-msg'), m.value ? 'Account manager saved. The client can now message them.' : 'Account manager removed.', 'ok'); })
+      .catch(function (err) { LZ.setMsg($('cc-msg'), err.message, 'err'); loadClientContacts(); }).then(function () { m.disabled = false; });
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-cc-save]'); if (!b) return;
+    var box = document.querySelector('[data-cc-sub="' + b.dataset.ccSave + '"]');
+    var ids = Array.prototype.map.call(box.querySelectorAll('input:checked'), function (i) { return i.value; });
+    b.disabled = true;
+    sb.rpc('set_gig_team', { sub_: +b.dataset.ccSave, staff_: ids }).then(check)
+      .then(function () { LZ.setMsg($('cc-msg'), 'Gig team saved. The client sees ' + (ids.length || 'no') + (ids.length === 1 ? ' person' : ' people') + ' on this gig.', 'ok'); })
+      .catch(function (err) { LZ.setMsg($('cc-msg'), err.message, 'err'); }).then(function () { b.disabled = false; });
+  });
   // Subscriptions, businesses, activity
   var people = {}, projectsById = {};
   function loadExtra() {
@@ -716,7 +758,7 @@
         var d = a.details || {}, txt = a.action === 'update' ? Object.keys(d).map(function (k) { return esc(k) + ': ' + esc(String(d[k].from)) + ' → ' + esc(String(d[k].to)); }).join('; ') : esc(d.name || d.plan || d.description || d.text || '');
         return '<tr><td class="muted" style="white-space:nowrap">' + when(a.created_at) + '</td><td>' + esc(a.actor ? label(a.actor) : 'System') + '</td><td>' + esc(a.table_name.replace(/_/g, ' ')) + ' ' + (what[a.action] || a.action) + '</td><td class="muted" style="font-size:13px">' + txt.slice(0, 160) + '</td></tr>';
       }).join('') : '<tr><td colspan="4" class="muted">Changes you make will be recorded here.</td></tr>';
-      [loadClientOperations, loadInfra, loadPayments].forEach(function (fn) { try { fn(); } catch (err) { console.error(err); } });
+      [loadClientOperations, loadInfra, loadPayments, loadClientContacts].forEach(function (fn) { try { fn(); } catch (err) { console.error(err); } });
     }).catch(fail);
   }
   document.addEventListener('change', function (e) {
@@ -2059,7 +2101,7 @@
     }
     if (f.id === 'ws-sup-form') {
       e.preventDefault(); var text = f.text.value.trim(); if (!text) return; f.querySelector('button').disabled = true;
-      return void sb.from('messages').insert({ client_id: wsData.sup, text: text, from_admin: true, read_by_admin: true }).then(check).then(function () { wsBlock('support'); }).catch(function (err) { coErr(f, err); });
+      return void sb.from('messages').insert({ client_id: wsData.sup, text: text, from_admin: true, read_by_admin: true }).then(check).then(function () { deskNotify(wsData.sup); wsBlock('support'); }).catch(function (err) { coErr(f, err); });
     }
   });
   document.addEventListener('click', function (e) {

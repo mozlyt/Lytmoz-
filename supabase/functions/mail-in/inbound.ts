@@ -9,6 +9,7 @@ const MAX_HTML = 1_000_000;
 
 export type Addr = { name?: string; address?: string; group?: Addr[] };
 export type Parsed = {
+  headers?: { key?: string; value?: string }[];
   from?: Addr; to?: Addr[]; cc?: Addr[]; subject?: string; messageId?: string; text?: string; html?: string;
   attachments?: { filename?: string | null; mimeType?: string; disposition?: string | null; contentId?: string; related?: boolean; content: ArrayBuffer | Uint8Array | string }[];
 };
@@ -17,6 +18,8 @@ export type Deps = {
   parse: (raw: Uint8Array) => Promise<Parsed>;
   upload: (path: string, bytes: Uint8Array, type: string) => Promise<void>;
   store: (item: Record<string, unknown>) => Promise<number>;
+  // Optional: hands a client's email to their portal conversation (client_mail_bridge). Never blocks storing.
+  bridge?: (to: string, from: string, text: string) => Promise<unknown>;
 };
 
 const EMAIL = /^[^@\s<>,;"]{1,64}@[^@\s<>,;"]{1,190}\.[a-z]{2,}$/i;
@@ -61,6 +64,36 @@ export function htmlToText(h: string): string {
     .replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
     .replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
+// The new part of a reply, without the quoted earlier email ("On ... wrote:", "> ..." lines, "-----Original Message-----").
+export function replyText(text: string): string {
+  const out: string[] = [];
+  for (const line of String(text || "").replace(/\r\n?/g, "\n").split("\n")) {
+    const l = line.trim();
+    if (/^On .{4,200} wrote:$/i.test(l) || /^-{2,}\s*Original Message\s*-{2,}$/i.test(l) || /^From: .+/i.test(l) && out.length > 0
+        || /^_{8,}$/.test(l) || /^Sent from my /i.test(l)) break;
+    if (/^>/.test(l)) continue;
+    out.push(line);
+  }
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 4000);
+}
+
+// Did the sender's own mail server sign this email? Cloudflare Email Routing writes its checks into
+// Authentication-Results / ARC-Authentication-Results. Only a signed email may be posted into a client's portal
+// conversation, so a stranger cannot write there by faking a client's address.
+export function senderVerified(headers: Parsed["headers"], from: string): boolean {
+  const dom = String(from || "").split("@")[1] || "";
+  if (!dom) return false;
+  for (const h of headers || []) {
+    const k = String(h?.key || "").toLowerCase();
+    if (k !== "authentication-results" && k !== "arc-authentication-results") continue;
+    const v = String(h?.value || "").toLowerCase();
+    const dmarc = v.match(/\bdmarc=pass\b[^;]*?header\.from=([a-z0-9.-]+)/);
+    if (dmarc && dmarc[1] === dom) return true;
+    for (const m of v.matchAll(/\bdkim=pass\b[^;]*?header\.(?:d|i)=@?([a-z0-9.-]+)/g)) if (m[1] === dom || dom.endsWith("." + m[1])) return true;
+  }
+  return false;
+}
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
@@ -112,6 +145,14 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     created_at: new Date().toISOString(), attachments: files,
   };
   if (!(item.to as string[]).length) (item.to as string[]).push(rcpt);
-  try { const n = await d.store(item); return json({ ok: true, added: n || 0 }); }
+  let n = 0;
+  try { n = await d.store(item); }
   catch (_) { return json({ error: "Could not save the email" }, 500); }
+  // A client's email also goes into their portal conversation (once: a repeated delivery adds nothing).
+  // The database checks the sender is that client.
+  if (d.bridge && n > 0) {
+    const from = cleanAddr(p.from?.address) || envFrom, said = replyText(text);
+    if (from && said && senderVerified(p.headers, from)) { try { await d.bridge(rcpt, from, said); } catch (_) { /* the email is already safe in the inbox */ } }
+  }
+  return json({ ok: true, added: n || 0 });
 }

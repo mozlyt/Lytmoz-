@@ -14,11 +14,12 @@ export function resendError(d: any, status: number): string {
   return String(m || ("Resend answered " + status)).slice(0, 300);
 }
 
-export type Draft = { from: string; to: string[]; cc: string[]; subject: string; text: string; in_reply_to?: string | null };
+export type Draft = { from: string; to: string[]; cc: string[]; subject: string; text: string; in_reply_to?: string | null; reply_to?: string | null };
 export function sendBody(d: Draft) {
   const b: any = { from: d.from, to: d.to, subject: d.subject, text: d.text };
   if (d.cc && d.cc.length) b.cc = d.cc;
   if (d.in_reply_to) b.headers = { "In-Reply-To": d.in_reply_to, References: d.in_reply_to };
+  if (d.reply_to) b.reply_to = d.reply_to;  // client message emails: a reply goes back into the portal conversation
   return b;
 }
 

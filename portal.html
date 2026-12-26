@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="assets/buttons.css?v=1">
 <style>.bub{max-width:82%;padding:12px 15px;border-radius:16px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word}.bub.me{align-self:flex-end;background:#2A2017;border:1px solid #4A3626}.bub.them{align-self:flex-start;background:#1E1B18;border:1px solid var(--line2)}.bub small{display:block;color:var(--muted);font-size:11px;margin-top:6px}.gig-bill{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;font-weight:600}
 body.hq-light header.top{background:#0E0D0C}
+.gig-team{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}.gig-who{display:flex;justify-content:space-between;align-items:center;gap:10px}.gig-who>span{min-width:0;overflow-wrap:anywhere}.gig-mgr{padding:16px 18px}
 @media (min-width:861px){body.hq-light .wrap.hq>.hq-nav{background:#0E0D0C;border-radius:18px;padding:14px;align-self:flex-start}}
 .gig-upd{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
 .gig-upd li{display:flex;flex-direction:column;gap:2px;font-size:14px;border-left:3px solid var(--accent,#C98A5E);padding-left:10px}
@@ -248,7 +249,7 @@ body.hq-light header.top{background:#0E0D0C}
 </section>
 
 <section data-v="chat" class="stack" hidden>
-<div class="head"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><div><h1 class="serif h">Messages</h1><p class="muted sub">Write to the Lytmoz support team here, and chat with other clients who are online. We also reply on WhatsApp.</p></div></div>
+<div class="head"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><div><h1 class="serif h">Messages</h1><p class="muted sub">Write to Lytmoz support, or chat with your account manager and gig team. When we reply, we also email you, and you can answer straight from that email.</p></div></div>
 <section class="card stack" id="messages-card">
 <div class="row between"><h2 style="font-size:18px">Lytmoz support team</h2><a class="muted" style="font-size:13px" id="wa-link" target="_blank" rel="noopener">Prefer WhatsApp?</a></div>
 <div id="thread" class="stack" style="gap:10px;max-height:460px;overflow-y:auto"></div>
@@ -321,9 +322,7 @@ body.hq-light header.top{background:#0E0D0C}
 <section data-v="privacy" class="stack" hidden>
 <button type="button" class="back" data-go="more"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg>More</button>
 <div class="head"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><div><h1 class="serif h">Privacy &amp; security</h1><p class="muted sub">Your data and your account.</p></div></div>
-<div class="card stack"><h2 style="font-size:18px">Messages and online status</h2>
-<label class="switch"><input type="checkbox" id="chat-vis"><span><strong>Show me in Messages</strong><small>Other clients can find you, start a chat with you and see when you are online. Turn it off to be invisible. You can always chat with Lytmoz.</small></span></label>
-<p class="msg" id="chat-vis-msg" role="status" style="margin:0"></p></div>
+<div class="card stack"><h2 style="font-size:18px">Who can message you</h2><p class="muted" style="margin:0">Only Lytmoz: the support desk, your account manager and the team on your gigs. Other clients cannot find you or message you.</p></div>
 <div class="card stack"><h2 style="font-size:18px">How we treat your data</h2>
 <ul class="checks" style="margin:0"><li>Your projects, files and messages are visible only to you, your team and Lytmoz.</li><li>The websites and systems we build run on accounts registered to you. See <button type="button" class="linkish" data-go="sites">Your accounts</button>.</li><li>We never sell or share your details.</li></ul><a href="/privacy/" target="_blank" rel="noopener" style="font-size:14px;font-weight:600">Read our full privacy policy</a></div>
 <div class="card stack"><h2 style="font-size:18px">Signed in somewhere else?</h2><p class="muted" style="margin:0;font-size:14px">Log out of Lytmoz on every phone and computer at once, including this one.</p><button type="button" class="btn ghost small" id="logout-all" style="align-self:flex-start">Log out everywhere</button></div>
@@ -355,7 +354,7 @@ body.hq-light header.top{background:#0E0D0C}
 <script src="assets/api.js?v=6"></script>
 <script src="assets/lz-ui.js?v=2"></script>
 <script src="assets/sign-pad.js?v=1"></script>
-<script src="assets/chat.js?v=4"></script>
+<script src="assets/chat.js?v=5"></script>
 <script src="assets/gigs.js?v=1"></script>
 <script>
 (function () {
@@ -384,7 +383,7 @@ body.hq-light header.top{background:#0E0D0C}
 
   function renderThread(rows) {
     $('thread').innerHTML = rows.length ? rows.map(function (m) {
-      return '<div class="bub ' + (m.from_admin ? 'them' : 'me') + '">' + esc(m.text) + '<small>' + (m.from_admin ? 'Lytmoz · ' : 'You · ') + when(m.created_at) + '</small></div>';
+      return '<div class="bub ' + (m.from_admin ? 'them' : 'me') + '">' + esc(m.text) + '<small>' + (m.from_admin ? 'Lytmoz · ' : m.via_email ? 'You, by email · ' : 'You · ') + when(m.created_at) + '</small></div>';
     }).join('') : '<p class="muted" style="margin:0">No messages yet. Say hello and tell us what you need.</p>';
     $('thread').scrollTop = $('thread').scrollHeight;
     var last = rows[rows.length - 1]; $('t-msgs').textContent = !last ? 'Say hello' : last.from_admin ? 'New reply' : 'Sent';
@@ -1121,8 +1120,12 @@ body.hq-light header.top{background:#0E0D0C}
     if (!gigRows.length) { box.innerHTML = '<section class="card stack"><h2 style="font-size:18px">No gig yet</h2><p class="muted" style="margin:0">Pick a gig and send your order. Once we confirm it, it shows here with its progress, level and renewal date.</p><div class="row"><a class="btn small" href="/gigs/">Pick a gig</a></div></section>'; return; }
     var ids = gigRows.map(function (r) { return r.project_id; }).filter(Boolean);
     var upd = ids.length ? sb.from('updates').select('*').in('project_id', ids).order('id', { ascending: false }).limit(60).then(check) : Promise.resolve([]);
-    return upd.catch(function () { return []; }).then(function (ups) {
+    var cts = sb.rpc('my_contacts').then(check).catch(function () { return []; });
+    return Promise.all([upd.catch(function () { return []; }), cts]).then(function (got) {
+      var ups = got[0], contacts = got[1] || [];
       var lab = { active: ['Running', 'green'], paused: ['Paused', 'grey'] };
+      var mgr = contacts.filter(function (c) { return c.kind === 'manager'; })[0];
+      var who = function (c) { return esc(c.name) + (c.title ? ' <span class="muted">· ' + esc(c.title) + '</span>' : ''); };
       box.innerHTML = gigRows.map(function (r) {
         var info = gigInfo(r.plan), l = lab[r.status] || [r.status, ''];
         var mine = ups.filter(function (u) { return r.project_id && u.project_id === r.project_id; }).slice(0, 3);
@@ -1135,13 +1138,23 @@ body.hq-light header.top{background:#0E0D0C}
           '<div class="gig-bill"><span>' + money(r.amount_cents, r.currency) + ' / ' + esc(r.billing_interval || 'month') + '</span>' + (r.renews_on && r.status === 'active' ? '<span>Renews ' + day(r.renews_on) + '</span>' : '') + (r.next_amount_from ? '<span>Changes to ' + money(r.next_amount_cents, r.currency) + ' from ' + day(r.next_amount_from) + '</span>' : '') + '</div>' +
           (inc.length ? '<div><strong style="font-size:14px">What this gig includes</strong><ul class="checks" style="margin:8px 0 0">' + inc.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' : '') +
           '<div><strong style="font-size:14px">Latest work</strong>' + (mine.length ? '<ul class="gig-upd">' + mine.map(function (u) { return '<li><span>' + esc(u.text) + '</span><small class="muted">' + when(u.created_at) + '</small></li>'; }).join('') + '</ul>' : '<p class="muted" style="margin:6px 0 0;font-size:14px">Your team posts what they deliver here, like posts made, buyers sent or campaigns sent.</p>') + '</div>' +
+          (function () {
+            var team = contacts.filter(function (c) { return c.kind === 'gig' && c.gig === r.plan; });
+            return team.length ? '<div class="gig-team"><strong style="font-size:14px">Your gig team</strong>' + team.map(function (c) {
+              return '<div class="gig-who"><span>' + who(c) + '</span><button type="button" class="btn small soft" data-chat-with="' + esc(c.id) + '">Message</button></div>'; }).join('') + '</div>' : '';
+          })() + 
           '<div class="row" style="gap:8px">' + (next ? '<button type="button" class="btn small" data-gig-up="' + r.id + '">Move up to ' + esc(next.name) + ' · ' + info.G.cedis(perYear ? info.G.yearly(next.price) : next.price) + (perYear ? '/year' : '/month') + '</button>' : '') +
           (r.project_id ? '<button type="button" class="btn small ghost" data-gig-project="' + r.project_id + '">All progress</button>' : '') +
-          '<button type="button" class="btn small ghost" data-go="chat">Message the team</button></div><p class="msg" role="status" data-gig-msg="' + r.id + '"></p></section>';
+          '<button type="button" class="btn small ghost" data-go="chat">Message the team</button></div><p class="msg" role="status" data-gig-msg="' + r.id + '"></p>' +
+'</section>';
       }).join('');
+      box.insertAdjacentHTML('afterbegin', mgr ? '<section class="card gig-mgr"><div class="gig-who"><span><span class="muted" style="font-size:13px;display:block">Your account manager</span><strong>' + esc(mgr.name) + '</strong></span>' +
+        '<button type="button" class="btn small" data-chat-with="' + esc(mgr.id) + '">Message</button></div></section>' : '');
     });
   }
   document.addEventListener('click', function (e) {
+    var cw = e.target.closest('[data-chat-with]');
+    if (cw) { show('chat'); if (chatUI) chatUI.openWith(cw.dataset.chatWith); setTimeout(function () { var r = $('chat-root'); if (r) r.scrollIntoView({ block: 'start' }); }, 300); return; }
     var up = e.target.closest('[data-gig-up]');
     if (up) {
       var r = gigRows.filter(function (x) { return String(x.id) === up.dataset.gigUp; })[0]; if (!r) return;
@@ -1171,8 +1184,8 @@ body.hq-light header.top{background:#0E0D0C}
   var chatUI = null;
   function load(user) {
     me = user;
-    $('chat-vis').checked = !!me.chat_visible;
-    if (!chatUI && window.LZChat) chatUI = LZChat.mount($('chat-root'), { me: me, onUnread: function (n) { badge('chat', n); }, onVisibility: function () { show('privacy'); $('chat-vis').focus(); } });
+    if ($('chat-vis')) $('chat-vis').checked = !!me.chat_visible;
+    if (!chatUI && window.LZChat) chatUI = LZChat.mount($('chat-root'), { me: me, client: true, onUnread: function (n) { badge('chat', n); }, onVisibility: function () { show('privacy'); $('chat-vis').focus(); } });
     // Services list is set in Lytmoz HQ > Settings
     sb.rpc('public_site').then(function (r) {
       var wa = r.data && r.data.text && r.data.text['org.whatsapp'];

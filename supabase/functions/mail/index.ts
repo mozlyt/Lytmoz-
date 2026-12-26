@@ -27,10 +27,27 @@ Deno.serve(async (req) => {
   if (!auth.startsWith("Bearer ")) return json(req, { error: "Sign in first" }, 401);
   let body: any; try { body = await req.json(); } catch { return json(req, { error: "Bad request" }, 400); }
   const action = String(body?.action || "");
-  if (!["send", "sync", "attachment", "test"].includes(action)) return json(req, { error: "Unknown action" }, 400);
+  if (!["send", "sync", "attachment", "test", "notify"].includes(action)) return json(req, { error: "Unknown action" }, 400);
 
   const asUser = createClient(URL_, ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const admin = createClient(URL_, SERVICE, { auth: { persistSession: false } });
+  // A team member wrote to a client in the portal: email the client a copy with a "Reply in your portal" link.
+  // The database decides whether an email is due (not while the client is in the portal, at most one per conversation
+  // every 10 minutes) and checks the sender's rights. Any staff member may ask, so this runs before the inbox rights check.
+  if (action === "notify") {
+    const kind = body?.kind === "desk" ? "desk" : body?.kind === "chat" ? "chat" : "";
+    const client = typeof body?.client === "string" && /^[0-9a-f-]{36}$/i.test(body.client) ? body.client : null;
+    const thread = Number.isInteger(body?.thread) ? body.thread : null;
+    if (!kind) return json(req, { error: "Unknown conversation" }, 400);
+    const { data: d, error } = await asUser.rpc("client_notify_prepare", { kind_: kind, client_: client, thread_: thread });
+    if (error) return json(req, { error: error.message }, 400);
+    if (!d) return json(req, { ok: true, skipped: true });
+    const { data: key } = await admin.rpc("integration_secret", { provider_: "resend" });
+    if (!key) { await admin.rpc("mail_sent", { id_: d.id, ok_: false, provider_id_: null, error_: "Email is not connected yet." }); return json(req, { ok: true, skipped: true }); }
+    const r = await send(fetch as any, key as string, d);
+    await admin.rpc("mail_sent", { id_: d.id, ok_: r.ok, provider_id_: r.id || null, error_: r.error || null });
+    return r.ok ? json(req, { ok: true, id: d.id }) : json(req, { error: r.error, id: d.id }, 502);
+  }
   const { data: ctx, error: cErr } = await asUser.rpc("mail_context");
   if (cErr || !ctx) return json(req, { error: cErr?.message || "You cannot use Email & Inbox" }, 403);
   const own = ctx.route === "cloudflare";

@@ -10,6 +10,7 @@ const URL_ = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ORIGINS = ["https://lytmoz.com", "https://www.lytmoz.com"];
+const KEYS = ["resend", "resend_mozlyt"]; // Resend keys: the main one, and MOZLYT's for @mozlyt.com mail
 
 function cors(req: Request) {
   const o = req.headers.get("origin") || "";
@@ -70,6 +71,34 @@ Deno.serve(async (req) => {
     if (!ctx.can?.read && !ctx.can?.member) return json(req, { error: "You cannot read the inbox" }, 403);
     return json(req, { ok: true, added: 0, more: false, receiving: true, live: true });
   }
+  // A company domain other than the main one (mozlyt.com) sends with its own Resend key: the owner tests it here.
+  if (action === "test" && typeof body.provider === "string" && body.provider !== "resend") {
+    if (!ctx.can?.owner) return json(req, { error: "Only the owner tests the connection" }, 403);
+    const dom = (Array.isArray(ctx.domains) ? ctx.domains : []).find((x: any) => x && x.provider === body.provider && !x.main);
+    if (!dom) return json(req, { error: "Unknown email domain" }, 400);
+    const { data: k2 } = await admin.rpc("integration_secret", { provider_: dom.provider });
+    if (!k2) return json(req, { error: "Add the " + dom.brand + " Resend key first." }, 400);
+    const t = await test(fetch as any, k2 as string);
+    const has = t.ok && new RegExp("\\b" + String(dom.domain).replace(/\./g, "\\.") + " \\(verified\\)").test(t.note);
+    const note = !t.ok ? t.note : has ? t.note : t.note + " " + dom.domain + " is not verified in this Resend account yet.";
+    await admin.rpc("mail_domain_key_tested", { provider_: dom.provider, ok_: has, note_: note.slice(0, 300) });
+    return has ? json(req, { ok: true, note }) : json(req, { error: note }, 400);
+  }
+  // Sending picks the key of the From address's domain (mail_new says which); everything else uses the main key.
+  if (action === "send") {
+    const str = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
+    const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 25).map((x) => str(x, 300)) : []);
+    const { data: d, error } = await asUser.rpc("mail_new", { to_: list(body.to), cc_: list(body.cc), subject_: str(body.subject, 300), body_: str(body.text, 100000),
+      reply_to_id_: Number.isInteger(body.reply_to) ? body.reply_to : null, from_alias_: Number.isInteger(body.from_alias) ? body.from_alias : null });
+    if (error || !d) return json(req, { error: error?.message || "Could not send" }, 400);
+    const prov = KEYS.includes(d.provider) ? d.provider : "resend";
+    const { data: sk } = await admin.rpc("integration_secret", { provider_: prov });
+    if (!sk) { await admin.rpc("mail_sent", { id_: d.id, ok_: false, provider_id_: null, error_: "Email is not connected yet." }); return json(req, { error: "Email is not connected yet.", id: d.id }, 400); }
+    const r = await send(fetch as any, sk as string, d);
+    await admin.rpc("mail_sent", { id_: d.id, ok_: r.ok, provider_id_: r.id || null, error_: r.error || null });
+    return r.ok ? json(req, { ok: true, id: d.id }) : json(req, { error: r.error, id: d.id }, 502);
+  }
+
   const { data: key } = await admin.rpc("integration_secret", { provider_: "resend" });
   if (!key) return json(req, { error: "Email is not connected yet. The owner adds the Resend key in Settings, AI & Integrations." }, 400);
 
@@ -78,17 +107,6 @@ Deno.serve(async (req) => {
     const t = await test(fetch as any, key as string);
     await admin.from("integrations").update({ status: t.ok ? "ok" : "failed", status_note: t.note.slice(0, 300), checked_at: new Date().toISOString() }).eq("provider", "resend");
     return t.ok ? json(req, { ok: true, note: t.note }) : json(req, { error: t.note }, 400);
-  }
-
-  if (action === "send") {
-    const str = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
-    const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 25).map((x) => str(x, 300)) : []);
-    const { data: d, error } = await asUser.rpc("mail_new", { to_: list(body.to), cc_: list(body.cc), subject_: str(body.subject, 300), body_: str(body.text, 100000),
-      reply_to_id_: Number.isInteger(body.reply_to) ? body.reply_to : null, from_alias_: Number.isInteger(body.from_alias) ? body.from_alias : null });
-    if (error || !d) return json(req, { error: error?.message || "Could not send" }, 400);
-    const r = await send(fetch as any, key as string, d);
-    await admin.rpc("mail_sent", { id_: d.id, ok_: r.ok, provider_id_: r.id || null, error_: r.error || null });
-    return r.ok ? json(req, { ok: true, id: d.id }) : json(req, { error: r.error, id: d.id }, 502);
   }
 
   if (!ctx.can?.read && !ctx.can?.member) return json(req, { error: "You cannot read the inbox" }, 403);

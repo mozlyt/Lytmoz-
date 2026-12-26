@@ -44,5 +44,5 @@ test('AI & Integrations offers Gemini, its model and its prices', () => {
   assert.match(js, /gemini: 'Gemini'/);
   assert.match(js, /gemini_model: f\.gm\.value\.trim\(\)/);
   assert.match(js, /gemini_in_cents: c\(f\.gin\.value\), gemini_out_cents: c\(f\.gout\.value\)/);
-  assert.match(html, /assets\/studio\.js\?v=11/);
+  assert.match(html, /assets\/studio\.js\?v=12/);
 });

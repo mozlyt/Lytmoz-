@@ -85,7 +85,7 @@
       return '<div class="ca-box"><p style="margin:0 0 8px">AI writes the script, then the scenes become a video with pictures, voices and captions.</p>' +
         '<div class="ch-row"><button type="button" class="ch-btn p" data-ch-tool="drama">🎬 Drama script</button><button type="button" class="ch-btn" data-ch-tool="board">✏️ Whiteboard script</button>' +
         '<button type="button" class="ch-btn" data-ch-tool="blog">📰 Blog article</button><button type="button" class="ch-btn" data-ch-tool="camp">📣 Campaign plan</button></div>' +
-        (e.text ? '' : '<p class="ch-muted" style="margin:8px 0 0">Writing needs a text AI. ' + (S.feed.owner ? 'Add a free Gemini key in AI Studio → AI &amp; Integrations.' : 'Ask the owner to add a free Gemini key.') + '</p>') + '</div>';
+        (e.text ? '' : '<p class="ch-muted" style="margin:8px 0 0">Writing needs a text AI. ' + (S.feed.owner ? 'Add a free Gemini key in Creative Hub → AI &amp; Integrations.' : 'Ask the owner to add a free Gemini key.') + '</p>') + '</div>';
     }
     if (S.tab === 'edit') {
       return '<div class="ca-box"><p style="margin:0 0 8px">Change a photo you already have: crop, light, colour, filters, retouch, and cut the product out of its background. It runs on this phone for free.</p>' +

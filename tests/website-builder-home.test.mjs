@@ -23,10 +23,10 @@ test("Start cards use real flows and say plainly what is not built", async () =>
   assert.doesNotMatch(js, /pf_publish', \{ pid: id/);
 });
 
-test("The old panel heading hides only on the home screen", async () => {
+test("The old panel heading hides on the home, template and editor screens", async () => {
   const js = await read("../assets/websites-app.js");
   const admin = await read("../admin.html");
   assert.match(admin, /data-panel="wb" class="stack" hidden><div class="head" id="wb-head">/);
   assert.match(admin, /assets\/websites-app\.js\?v=\d+/);
-  assert.match(js, /hd\.hidden = W\.view === 'list' && !W\.err/);
+  assert.match(js, /hd\.hidden = \(W\.view === 'list' \|\| W\.view === 'tpl' \|\| W\.view === 'edit'\) && !W\.err/);
 });

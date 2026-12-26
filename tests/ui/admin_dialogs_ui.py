@@ -66,7 +66,7 @@ async def main():
       ok(who+"room: names the person and the room", 'Organization Room' in t and 'Stop Kofi Boateng posting' in t, t)
       await pg.click("[data-lz-ok]"); await w(pg,600)
       ok(who+"room: recorded", await ev("__W.some(x=>x[1]==='org_mute'&&x[2].includes('\"on_\":true'))"))
-      # ---- owner screens and AI Studio ----
+      # ---- owner screens and Creative Hub ----
       await inject(pg,'<button data-own-act="approve" data-kind="payment" data-id="1">own</button><button data-own-unenrol="f1">unenrol</button><button data-ai-del>del</button>')
       await tap(pg,"[data-own-act]"); await w(pg); t=await ev(DLG)
       ok(who+"owner approvals: confirming a payment asks first, named for the owner screen", 'Owner Approvals' in t and 'Confirm this payment?' in t, t)
@@ -79,9 +79,9 @@ async def main():
       await tap(pg,"[data-own-unenrol]"); await w(pg); await pg.click("[data-lz-ok]"); await w(pg,500)
       ok(who+"sign-in security: confirming calls the same removal as before", await ev("__UNENROL")==1)
       await tap(pg,"[data-ai-del]"); await w(pg); t=await ev(DLG)
-      ok(who+"AI Studio: deleting a prototype says it cannot be undone", 'AI Studio' in t and 'Delete this prototype?' in t and 'This cannot be undone.' in t, t)
+      ok(who+"Creative Hub: deleting a prototype says it cannot be undone", 'Creative Hub' in t and 'Delete this prototype?' in t and 'This cannot be undone.' in t, t)
       await pg.click("[data-lz-cancel]"); await w(pg)
-      ok(who+"AI Studio: Cancel deletes nothing", not await ev("__W.some(x=>x[1]==='ai_build_delete')"))
+      ok(who+"Creative Hub: Cancel deletes nothing", not await ev("__W.some(x=>x[1]==='ai_build_delete')"))
       # ---- sign-out errors are Lytmoz notifications (only the pop-up line changed) ----
       await ev("(()=>{LZ.signOut=function(){return Promise.reject(new Error('Failed to fetch'))}})()")
       await ev("document.getElementById('logout').click()"); await w(pg,500)

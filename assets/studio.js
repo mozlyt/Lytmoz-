@@ -1,9 +1,9 @@
-// AI Studio for Lytmoz HQ: connect services (owner); website prototypes are started in Website Builder (App 22, 23 Dec 2026),
+// Creative Hub (formerly AI Studio) for Lytmoz HQ: connect services (owner); website prototypes are started in Website Builder (App 22, 23 Dec 2026),
 // preview them safely, revise them, approve them and hand them to a builder as a task.
 // API keys are sent once to the database (stored encrypted in Vault) and never come back to the browser.
 (function () {
   var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc;
-  var UIs = LZ.ui.for('AI Studio', 'bolt');
+  var UIs = LZ.ui.for('Creative Hub', 'bolt');
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
   var $ = function (id) { return document.getElementById(id); };
   var S = { access: null, builds: [], view: 'list', id: null, poll: null, people: null, projects: null, width: 'phone' };
@@ -17,7 +17,7 @@
     { key: 'resend', name: 'Resend (company email)', icon: 'inbox', what: 'Free: sends and receives the company email in Email & Inbox (100 emails a day, 3,000 a month).', where: 'https://resend.com/api-keys', how: 'Resend → API Keys → Create API key with Full access, so HQ can also read received mail.', ref: 'Sending address, for example Lytmoz <hello@lytmoz.com>' },
     { key: 'cloudflare', name: 'Cloudflare', icon: 'web', what: 'Pages hosting and client domains.', where: 'https://dash.cloudflare.com/profile/api-tokens', how: 'Cloudflare → My Profile → API Tokens → Create token with Cloudflare Pages: Edit (and DNS: Edit for domains).', ref: 'Account ID (on the right side of your Cloudflare overview page)' }
   ];
-  var AI_NAME = { anthropic: 'Claude', openai: 'OpenAI', gemini: 'Gemini' };
+  var AI_NAME = { anthropic: 'Claude', openai: 'OpenAI', gemini: 'Gemini', template: 'Ready-made template', manual: 'Changed by hand' };
   var STATUS = { queued: ['Waiting', ''], running: ['Being made…', 'blue'], ready: ['Ready to review', 'green'], failed: ['Failed', 'red'], approved: ['Approved', 'green'] };
 
   function mailFn(body) { // Resend's Test goes to the mail function, which reads the key from Vault

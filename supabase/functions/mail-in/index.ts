@@ -24,4 +24,8 @@ Deno.serve((req) => handle(req, {
     if (error) throw error;
     return Number(data) || 0;
   },
+  bridge: async (to, from, text) => {
+    const { error } = await admin.rpc("client_mail_bridge", { to_: to, from_: from, text_: text });
+    if (error) throw error;
+  },
 }));

@@ -66,8 +66,14 @@
     }).then(function (res) {
       if (res && res.ok === false) throw new Error(res.error);
       P.state = 'on'; P.busy = false; say('Alerts are on. Tap Send a test alert to check.', 'ok');
+      welcome();
     }).catch(function (err) { P.busy = false; say(err && err.message ? err.message : '', 'err'); })
       .then(function () { return { state: P.state, msg: P.msg, kind: P.kind }; });
+  }
+  // A first branded alert straight after the phone allows them, so the person sees what HQ's alerts look like.
+  function welcome() {
+    return reg().then(function (r) { return r.showNotification('Phone alerts are on', { body: 'Lytmoz HQ will tell you here when something needs you.',
+      icon: '/assets/hq-192.png', badge: '/assets/hq-badge-96.png', tag: 'hq-welcome', data: { link: '' } }); }).catch(function () {});
   }
   function turnOff() {
     P.busy = true; say('');

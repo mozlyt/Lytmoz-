@@ -119,7 +119,7 @@
     if (Array.isArray(r) && r.length && r.every(function (x) { return x && typeof x === 'object' && 'body' in x; })) {
       return '<div class="card stack" style="gap:8px"><strong>Conversation</strong>' + r.map(function (m) {
         var us = m.from_admin || m.from_us || m.outgoing;
-        return '<div style="align-self:' + (us ? 'flex-end' : 'flex-start') + ';max-width:85%;padding:8px 12px;border-radius:12px;background:' + (us ? 'var(--copper-soft,rgba(201,138,84,.18))' : 'var(--panel2,rgba(255,255,255,.05))') + '"><div style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(m.body) + '</div><small class="muted">' + (us ? 'Support' : 'Customer') + ' · ' + when(m.created_at) + '</small></div>';
+        return '<div style="align-self:' + (us ? 'flex-end' : 'flex-start') + ';max-width:85%;padding:8px 12px;border-radius:12px;background:' + (us ? 'var(--copper-soft,rgba(201,138,84,.18))' : 'var(--panel2,rgba(255,255,255,.05))') + '"><div style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(m.body) + '</div><small class="muted">' + (us ? (m.from_ai ? 'AI assistant' : 'Support') : 'Customer') + ' · ' + when(m.created_at) + '</small></div>';
       }).join('') + '</div>';
     }
     return '<p class="msg ok">Done. ' + esc(typeof r === 'object' ? Object.keys(r).map(function (k) { return words(k) + ': ' + show(r[k]); }).join(' · ') : String(r)) + '</p>';

@@ -311,9 +311,13 @@
     close: function (b) { return UI.ask({ title: 'Close this application?', fields: [{ name: 'how', label: 'Outcome', type: 'select', options: [['rejected', 'Not hired'], ['withdrawn', 'Candidate withdrew']], value: 'rejected' }, { name: 'note', label: 'Why (kept with the record)', type: 'textarea', required: true, min: 3, maxlength: 500 }],
         action: 'Close', run: function (v) { return rpc('rc_stage', { cand_: Number(b.dataset.id), stage_: v.how, note_: v.note }); }, done: 'Application closed. Personal details are removed after 12 months.', after: refresh }); },
     offer: function (b) { var c = cand(b.dataset.id); if (!c) return;
+      return rpc('prg_for_candidate', { cand_: c.id }).catch(function () { return null; }).then(function (pg) { return ACT.offerForm(c, pg); }); },
+    offerForm: function (c, pg) {
       var months = [0, 1, 2, 3, 4, 5, 6].map(function (n) { return [String(n), n === 0 ? 'No probation' : n + (n === 1 ? ' month' : ' months')]; });
+      var rg = pg && pg.range, money = function (n) { return Number(n).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+      var rangeLine = rg ? 'Pay range for ' + pg.position + ': ' + rg.currency + ' ' + money(rg.min) + ' to ' + money(rg.max) + ' a month.' + (pg.owner ? ' As the owner, you can offer outside it.' : ' Offers outside it need the owner.') : null;
       return UI.ask({ title: 'Offer letter for ' + c.name, body: 'HQ writes the letter from the job (' + c.job + ') and these terms, signed by you. You then send the private link by WhatsApp or email.',
-        points: ['They accept by typing their name on the letter, which marks them hired.', 'Their staff invitation comes after they accept.'],
+        points: (rangeLine ? [rangeLine] : []).concat(['They accept by typing their name on the letter, which marks them hired.', 'Their staff invitation comes after they accept.']),
         fields: [{ name: 'pay', label: 'Pay', type: 'number', required: true, min: 1, inputmode: 'decimal', placeholder: '2500' },
           { name: 'cur', label: 'Currency', type: 'select', options: [['GHS', 'GHS (cedis)'], ['USD', 'USD'], ['NGN', 'NGN']], value: 'GHS' },
           { name: 'freq', label: 'Paid', type: 'select', options: [['monthly', 'Per month'], ['weekly', 'Per week'], ['daily', 'Per day'], ['hourly', 'Per hour']], value: 'monthly' },

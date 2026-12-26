@@ -157,11 +157,21 @@
     var src = null, sw = 0, sh = 0;
     if (c.type === 'photo') { src = BITMAPS[c.path]; if (src) { sw = src.width; sh = src.height; } }
     else { var v = this.vids[c.id]; if (v && v.el.readyState >= 2) { src = v.el; sw = v.el.videoWidth; sh = v.el.videoHeight; } }
-    if (!src || !sw) { x.fillStyle = '#2a2420'; x.fillRect(0, 0, W, Hh); return; }
+    if (!src || !sw) { x.fillStyle = '#2a2420'; x.fillRect(0, 0, W, Hh); if (c.slot) this.slot(x, c.slot, W, Hh); return; }
     var r = VC.fitRect(sw, sh, W, Hh, c.fit), m = VC.motionAt(c.motion, a.local / len);
     if (c.fit === 'contain' && (r.w < W - 1 || r.h < Hh - 1)) this.back(x, src, sw, sh, W, Hh);
     var w = r.w * m.s, h = r.h * m.s;
     x.drawImage(src, (W - w) / 2 + m.x * W, (Hh - h) / 2 + m.y * Hh, w, h);
+  };
+  // An empty place from a template: a dashed frame that says what goes here.
+  Player.prototype.slot = function (x, name, W, Hh) {
+    x.save(); x.globalAlpha = 1; x.strokeStyle = 'rgba(255,255,255,.45)'; x.lineWidth = Math.max(2, W * 0.006); x.setLineDash([W * 0.03, W * 0.02]);
+    rr(x, W * 0.07, Hh * 0.07, W * 0.86, Hh * 0.86, W * 0.04); x.stroke(); x.setLineDash([]);
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(255,255,255,.85)';
+    var sz = Math.round(Math.min(W, Hh) * 0.06); x.font = '700 ' + sz + 'px ' + FONT;
+    x.fillText('+ Add your photo or video', W / 2, Hh / 2 - sz * 0.8, W * 0.8);
+    x.font = '600 ' + Math.round(sz * 0.8) + 'px ' + FONT; x.fillStyle = '#D9956A'; x.fillText(name, W / 2, Hh / 2 + sz * 0.6, W * 0.8);
+    x.restore();
   };
   // Behind a picture that does not fill the frame: a soft blurred copy, or a plain colour.
   Player.prototype.back = function (x, src, sw, sh, W, Hh) {
@@ -176,12 +186,19 @@
     var dark = luminance(c.bg) < 0.5, k = Math.min(1, local / 0.5);
     x.save(); x.globalAlpha *= k; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillStyle = dark ? '#ffffff' : '#1B1714';
-    var big = Math.round(W * 0.085), lines = wrapPx(x, c.text || '', W * 0.84, '800 ' + big + 'px ' + FONT), y = Hh / 2 - (lines.length - 1) * big * 0.6 - (c.sub ? big * 0.5 : 0);
-    x.font = '800 ' + big + 'px ' + FONT; lines.forEach(function (l, i) { x.fillText(l, W / 2, y + i * big * 1.2 + (1 - k) * 20); });
+    // looks (26 Dec 2026): plain is centred; big is huge capitals; bar sits left beside a copper bar; frame adds a border
+    var look = c.look || 'plain', S0 = Math.min(W, Hh * 0.75), bar = look === 'bar', X0 = bar ? W * 0.14 : W / 2, mw = W * (bar ? 0.76 : 0.84);
+    var big = Math.round(S0 * (look === 'big' ? 0.13 : 0.085)), words = look === 'big' ? String(c.text || '').toUpperCase() : (c.text || '');
+    var lines = wrapPx(x, words, mw, '800 ' + big + 'px ' + FONT), y = Hh / 2 - (lines.length - 1) * big * 0.6 - (c.sub ? big * 0.5 : 0);
+    if (bar) x.textAlign = 'left';
+    x.font = '800 ' + big + 'px ' + FONT; lines.forEach(function (l, i) { x.fillText(l, X0, y + i * big * 1.2 + (1 - k) * 20); });
+    var sm = Math.round(S0 * 0.045), subs = c.sub ? wrapPx(x, c.sub, mw * 0.95, '600 ' + sm + 'px ' + FONT) : [];
     if (c.sub) {
-      var sm = Math.round(W * 0.045); x.font = '600 ' + sm + 'px ' + FONT; x.fillStyle = dark ? '#D9956A' : '#9C5A2C';
-      wrapPx(x, c.sub, W * 0.8, x.font).forEach(function (l, i) { x.fillText(l, W / 2, y + lines.length * big * 1.2 + sm * 0.4 + i * sm * 1.3); });
+      x.font = '600 ' + sm + 'px ' + FONT; x.fillStyle = dark ? '#D9956A' : '#9C5A2C';
+      subs.forEach(function (l, i) { x.fillText(l, X0, y + lines.length * big * 1.2 + sm * 0.4 + i * sm * 1.3); });
     }
+    if (bar) { x.fillStyle = '#D9956A'; x.fillRect(W * 0.07, y - big * 0.6, Math.max(4, W * 0.022), lines.length * big * 1.2 + (subs.length ? sm * 0.4 + subs.length * sm * 1.3 : 0)); }
+    if (look === 'frame') { x.strokeStyle = dark ? '#D9956A' : '#1B1714'; x.lineWidth = Math.max(3, S0 * 0.012); var fm = S0 * 0.06; x.strokeRect(fm, fm, W - 2 * fm, Hh - 2 * fm); }
     x.restore();
   };
   // A whiteboard scene: the heading is written, then each drawing is drawn, with a marker that moves along.
@@ -382,6 +399,7 @@
     var p = host.p, o = host.out || {}, ro = !p.can_edit, vid = p.video_path && H.url(p.video_path), cap = p.data.caption || '';
     var h = '<div class="ch-card"><h4>' + (n ? '<span class="ch-n">' + n + '</span>' : '') + 'Make the video</h4>' +
       '<p class="ch-muted" style="margin:0 0 6px">It records in real time with the sound, so a 30-second video takes 30 seconds. Keep this screen open while it records.</p>' +
+      (function () { var e = (p.data.clips || []).filter(function (c) { return c.slot && !c.path; }).length; return e ? '<p class="ch-muted" style="margin:0 0 6px;color:#9C5A2C">' + e + ' empty place' + (e === 1 ? '' : 's') + ' from the template still say "Add your photo or video". Add your photos there in Clips, or delete those places, before you make the video.</p>' : ''; })() +
       (o.busy ? '<div class="ch-bar"><i id="cv-prog"></i></div><div class="ch-row"><span class="ch-muted"><span class="cv-rec"></span>Recording…</span><button type="button" class="ch-btn" data-cv-out="stop">Stop</button></div>'
         : (ro ? '' : '<div class="ch-row"><button type="button" class="ch-btn rec" data-cv-out="make">● Make the video (' + VC.clock(host.player ? host.player.length() : 0) + ')</button></div>')) + '</div>';
     if ((o.blob) || vid) {
@@ -587,7 +605,7 @@
       var len = VC.clipLength(c), w = Math.round(Math.max(46, Math.min(150, len * 16))), bg = '', ico = '';
       if (c.type === 'photo' && c.path && H.url(c.path)) bg = 'background-image:url(&quot;' + esc(H.url(c.path)) + '&quot;)';
       else if (c.type === 'video' && THUMBS[c.path]) bg = 'background-image:url(&quot;' + THUMBS[c.path] + '&quot;)';
-      else ico = c.type === 'title' ? 'Aa' : c.type === 'video' ? '🎞️' : c.type === 'board' ? '✏️' : '🖼️';
+      else ico = c.type === 'title' ? 'Aa' : c.type === 'video' ? '🎞️' : c.type === 'board' ? '✏️' : c.slot ? '＋' : '🖼️';
       if (c.type === 'title') bg = 'background:' + esc(c.bg);
       return '<button type="button" class="cv-clip" data-cv-sel="' + i + '" aria-pressed="' + (V.sel === i) + '" style="width:' + w + 'px;' + bg + '" aria-label="Clip ' + (i + 1) + '">' + (ico ? '<b' + (c.type === 'title' ? ' style="color:#fff"' : '') + '>' + ico + '</b>' : '') + '<span>' + len.toFixed(1) + ' s</span></button>';
     }).join('') + (ro ? '' : '<button type="button" class="cv-add" data-cv-tab="clips" data-cv="add-menu" aria-label="Add clips">+</button>');
@@ -607,7 +625,8 @@
       '<button type="button" class="ch-btn p" data-cv="pick-video">🎞️ Video</button><button type="button" class="ch-btn" data-cv="pick-photos">🖼️ Photos</button><button type="button" class="ch-btn" data-cv="add-title">Aa Title card</button></div>' +
       '<p class="ch-muted" style="margin:6px 0 0">Videos up to 50 MB (MP4 or WebM). New clips go after the one you picked.</p>' + busyNote() + '</div>';
     if (!c) return add + '<p class="ch-muted">No clips yet.</p>';
-    var len = VC.clipLength(c), h = '<div class="ch-card"><h4>Clip ' + (V.sel + 1) + ' of ' + d.clips.length + ' · ' + (c.type === 'video' ? 'video' : c.type === 'title' ? 'title card' : c.type) + '</h4>';
+    var len = VC.clipLength(c), h = '<div class="ch-card"><h4>Clip ' + (V.sel + 1) + ' of ' + d.clips.length + ' · ' + (c.type === 'video' ? 'video' : c.type === 'title' ? 'title card' : c.slot ? 'empty place' : c.type) + '</h4>';
+    if (c.slot && !c.path) h += '<p class="ch-muted" style="margin:0 0 6px">This place is for: <b>' + esc(c.slot) + '</b></p>' + (ro ? '' : '<div class="ch-row" style="margin-bottom:8px"><button type="button" class="ch-btn p" data-cv="slot-photo">🖼️ Add a photo here</button><button type="button" class="ch-btn" data-cv="slot-video">🎞️ Add a video here</button></div>');
     if (c.type === 'video') {
       h += slider('data-cv-clip', 'in', 'Start at', 0, Math.max(0.1, c.dur - 0.3).toFixed(2), 0.05, c.in, c.in.toFixed(1) + ' s') +
         slider('data-cv-clip', 'out', 'End at', 0.3, c.dur.toFixed(2), 0.05, c.out, c.out.toFixed(1) + ' s') +
@@ -618,6 +637,7 @@
     }
     if (c.type === 'title') h += '<label for="cv-tt">Words</label><input id="cv-tt" data-cv-clipt="text" value="' + esc(c.text) + '" placeholder="For example: New in East Legon"' + (ro ? ' disabled' : '') + '>' +
       '<input data-cv-clipt="sub" value="' + esc(c.sub) + '" placeholder="Smaller line (optional)" style="margin-top:6px"' + (ro ? ' disabled' : '') + '>' +
+      '<label>Look</label>' + chips('data-cv-clipset', 'look', VC.TITLE_LOOKS, c.look || 'plain') +
       '<label>Colour</label>' + chips('data-cv-clipset', 'bg', [['#1B1714', 'Ink'], ['#D9956A', 'Copper'], ['#F4EFE7', 'Cream'], ['#ffffff', 'White'], ['#25508f', 'Blue'], ['#1f6b42', 'Green']], c.bg);
     if (c.type === 'photo' || c.type === 'video') h += '<label>Frame</label>' + chips('data-cv-clipset', 'fit', VC.FITS, c.fit) + '<label>Movement</label>' + chips('data-cv-clipset', 'motion', VC.MOTIONS, c.motion);
     h += '<label>Start</label>' + chips('data-cv-clipset', 'fade', [['0', 'Cut'], ['1', 'Fade in']], c.fade ? '1' : '0');
@@ -692,6 +712,14 @@
     Array.prototype.splice.apply(d.clips, [at, 0].concat(list.map(VC.normClip)));
     V.sel = at + list.length - 1; V.dirty = true;
   }
+  // A template's empty place takes the first photo or video chosen for it, keeping its length, movement and fade.
+  function fillSlot(nc) {
+    var d = D(), i = V.replaceAt, old = d.clips[i]; V.replaceAt = null;
+    if (i == null || !old || !old.slot || old.path) return false;
+    if (nc.type === 'photo') { nc.len = old.len; nc.motion = old.motion; }
+    nc.fade = old.fade; nc.id = old.id;
+    d.clips[i] = VC.normClip(nc); V.sel = i; V.dirty = true; return true;
+  }
   function setBusy(t) { V.busy = t; paintPanel(); }
   function pickVideo(file) {
     if (!file) return;
@@ -702,7 +730,8 @@
     var meta;
     return videoMeta(b).then(function (m) { meta = m; return H.upload('video', b); }).then(function (path) {
       BLOBS[path] = b; if (meta.thumb) THUMBS[path] = meta.thumb;
-      addClips([{ type: 'video', path: path, name: file.name, dur: meta.dur, in: 0, out: meta.dur, fit: meta.w > meta.h && D().format === '9:16' ? 'contain' : 'cover' }]);
+      var vc = { type: 'video', path: path, name: file.name, dur: meta.dur, in: 0, out: meta.dur, fit: meta.w > meta.h && D().format === '9:16' ? 'contain' : 'cover' };
+      if (!fillSlot(vc)) addClips([vc]);
       return save(true);
     }).then(function () { V.busy = null; paint(); }).catch(function (e) { if (V) { V.busy = null; paintPanel(); } H.toast('fail', e); });
   }
@@ -717,7 +746,7 @@
         return shrink(f).then(function (b) { return H.upload('photo', b).then(function (path) { BLOBS[path] = b; paths.push(path); }); });
       });
     }, Promise.resolve()).then(function () {
-      addClips(VC.slideshow(paths, VC.PHOTO_SECONDS)); return save(true);
+      var shows = VC.slideshow(paths, VC.PHOTO_SECONDS); if (fillSlot(shows[0])) shows = shows.slice(1); if (shows.length) addClips(shows); return save(true);
     }).then(function () { V.busy = null; paint(); }).catch(function (e) { if (paths.length) { addClips(VC.slideshow(paths, VC.PHOTO_SECONDS)); save(true).catch(function () {}); } if (V) { V.busy = null; paint(); } H.toast('fail', e); });
   }
   // Photos are made at most 2000 pixels on the long side before they are stored: plenty for a 720p video.
@@ -761,8 +790,10 @@
       case 'save': return save().catch(function (e) { H.toast('fail', e); });
       case 'play': return playToggle();
       case 'add-menu': V.tab = 'clips'; paint(); return;
-      case 'pick-video': return $('cv-video').click();
-      case 'pick-photos': return $('cv-photos').click();
+      case 'pick-video': V.replaceAt = null; return $('cv-video').click();
+      case 'pick-photos': V.replaceAt = null; return $('cv-photos').click();
+      case 'slot-video': V.replaceAt = V.sel; return $('cv-video').click();
+      case 'slot-photo': V.replaceAt = V.sel; return $('cv-photos').click();
       case 'pick-music': return $('cv-music').click();
       case 'add-title': addClips([{ type: 'title', text: V.p.title, len: 3, bg: '#1B1714' }]); paint(); return;
       case 'split': { var a = VC.at(d.clips, pl.t); if (!a) return; var n = VC.split(d.clips, a.index, a.local); if (n === d.clips) return H.toast('ok', 'Move the player inside a clip, away from its ends, then split.'); d.clips = n; V.sel = a.index + 1; paintStrip(); paintPanel(); return reload(); }

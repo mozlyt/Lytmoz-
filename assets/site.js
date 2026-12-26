@@ -3,6 +3,7 @@
   var btn = document.getElementById('lz-menu-btn');
   var menu = document.getElementById('lz-menu');
   var label = document.getElementById('lz-menu-label');
+  if (btn && menu && label) (function () {
   function setMenu(open) {
     menu.hidden = !open;
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -18,8 +19,10 @@
   document.addEventListener('click', function (e) {
     if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) setMenu(false);
   });
+  })();
 
-  // Earnings calculator
+  // Earnings calculator (custom systems page)
+  if (document.getElementById('lz-monthly')) (function () {
   var state = { d: 200, f: 10 };
   var fmt = function (n) { return '$' + n.toLocaleString('en-US'); };
   function render() {
@@ -38,13 +41,15 @@
     });
   });
   render();
+  })();
 
   // Consultation form
   var cfg = window.LYTMOZ || {};
   var form = document.getElementById('lz-form');
   var msg = document.getElementById('lz-form-msg');
+  if (!form || !msg) return;
   function waLink(d) {
-    var t = 'Hello Lytmoz, I’d like a free consultation.\n\nName: ' + d.name +
+    var t = 'Hello Lytmoz, I’d like help choosing a gig.\n\nName: ' + d.name +
       (d.website ? '\nWebsite: ' + d.website : '') + '\nWhatsApp: ' + d.whatsapp + '\n\n' + d.message;
     return 'https://wa.me/' + (cfg.whatsapp || '233538729743') + '?text=' + encodeURIComponent(t);
   }
@@ -55,7 +60,7 @@
     fd.forEach(function (v, k) { d[k] = String(v).trim(); });
     if (!d.name || !d.whatsapp || !d.message) {
       msg.style.color = '#9A3412';
-      msg.textContent = 'Please add your name, WhatsApp number and a few words about your idea or business.';
+      msg.textContent = 'Please add your name, WhatsApp number and a few words about your business.';
       return;
     }
     var submit = form.querySelector('button[type="submit"]');

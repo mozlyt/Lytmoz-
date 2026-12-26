@@ -11,4 +11,5 @@ Deno.serve((req) => handle(req, {
   secret: async (business) => { const { data } = await admin.rpc("bz_secret", { business_: business }); return (data as string) || null; },
   sync: async (business, part, items) => { const { data, error } = await admin.rpc("wr_sync", { business_: business, part_: part, items_: items, complete_: true }); if (error) throw error; return Number(data) || 0; },
   fetch: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(15_000) }),
+  orderUpdates: async (business, items) => { const { data, error } = await admin.rpc("ou_queue", { business_: business, items_: items }); if (error) throw error; return Number(data) || 0; },
 }));

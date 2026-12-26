@@ -1,6 +1,6 @@
 // Tests for supabase/functions/campaign-send/campaign.ts with a pretend Resend (no network).
 // Run: node --experimental-strip-types --no-warnings tests/edge/campaign_send_test.mjs
-import { sendAll, sendOne, readEvents, payload, bodyHtml, emailHtml, resendError } from "../../supabase/functions/campaign-send/campaign.ts";
+import { sendAll, sendOne, readEvents, payload, bodyHtml, emailHtml, resendError, sendOrders, byProvider } from "../../supabase/functions/campaign-send/campaign.ts";
 let pass = 0, fail = 0;
 const ok = (name, cond, info = "") => { if (cond) pass++; else { fail++; console.log("FAIL", name, info); } };
 function net(routes, log = []) {
@@ -72,5 +72,20 @@ ok("org escaped", emailHtml({ ...it(1), org: "<b>A</b>" }).includes("&lt;b&gt;A&
   ok("stops when busy", r.length === 0 && log.length === 1); }
 { const log = []; await readEvents(net({}, log), "k", [{ send_id: 1, provider_id: "a/b" }]); ok("id is escaped in the address", log[0].m.endsWith("/emails/a%2Fb")); }
 ok("rate message", /next round/.test(resendError({}, 429)));
+
+// brand kits and order updates (27 Dec 2026)
+{ const p = payload({ ...it(1), html: "<!doctype html><html>MOZLYT kit</html>" });
+  ok("the brand kit's email is sent as written", p.html === "<!doctype html><html>MOZLYT kit</html>");
+  ok("anything else falls back to the plain layout", payload({ ...it(1), html: "<script>x</script>" }).html.includes("agreed to hear from")); }
+{ const m = byProvider([{ provider: "resend_mozlyt", n: 1 }, { n: 2 }, { provider: "resend", n: 3 }, { provider: "bad key!", n: 4 }]);
+  ok("grouped by key", m.get("resend_mozlyt").length === 1 && m.get("resend").length === 3); }
+{ const log = []; const f = net({ ["POST " + A + "/emails"]: (init) => JSON.parse(init.body).to[0] === "bad@x.com" ? { status: 422, body: { message: "Invalid to" } } : { body: { id: "o1" } } }, log);
+  const r = await sendOrders(f, "re_m", [{ update_id: 5, to: "ama@x.com", from: "MOZLYT Support <support@mozlyt.com>", subject: "We have your order #2", text: "t", html: "<!doctype html>h" },
+    { update_id: 6, to: "bad@x.com", from: "MOZLYT Support <support@mozlyt.com>", subject: "s", text: "t", html: "h" }]);
+  ok("order update sent with its guard key", r[0].ok && r[0].provider_id === "o1" && log[0].init.headers["Idempotency-Key"] === "ou-5");
+  ok("order update body", JSON.parse(log[0].init.body).html === "<!doctype html>h" && JSON.parse(log[0].init.body).from.includes("support@mozlyt.com"));
+  ok("a refused address fails without retry", !r[1].ok && !r[1].retry && /Invalid/.test(r[1].error)); }
+{ const r = await sendOrders(net({ ["POST " + A + "/emails"]: "down" }), "k", [{ update_id: 9, to: "a@x.com", from: "f", subject: "s", text: "t", html: "h" }]);
+  ok("Resend down: try again later", !r[0].ok && r[0].retry); }
 
 console.log(pass + " passed, " + fail + " failed"); if (fail) process.exit(1);

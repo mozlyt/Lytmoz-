@@ -2,12 +2,16 @@
 // HQ checks the business's hook key, reads that part's latest list through the business's door, and keeps the Work
 // Router's cards in step (wr_sync). The database then gives each new card to the franchise's manager and sends the
 // phone alert (fm_route). Nothing in the call is trusted beyond "look at this part again": the list comes from the door.
+// For customer orders it also hands the list to ou_queue, which emails buyers about new stages when switched on.
 export type Deps = {
   hookOk: (business: string, key: string) => Promise<boolean>;
   part: (business: string, part: string) => Promise<{ door_url: string; door_public_key: string | null; fn: string; name: string } | null>;
   secret: (business: string) => Promise<string | null>;
   sync: (business: string, part: string, items: unknown[]) => Promise<number>;
   fetch: (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; status: number; json(): Promise<any> }>;
+  // Order updates for buyers: the database queues an email for each new stage of an order (only when the owner has
+  // switched them on for that business). A failure here never stops the cards from syncing.
+  orderUpdates?: (business: string, items: unknown[]) => Promise<number>;
 };
 const NAME = /^[a-z][a-z0-9_]{1,62}$/;
 function json(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }); }
@@ -34,5 +38,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
   let data: any = null; try { data = await r.json(); } catch { data = null; }
   if (!r.ok || !Array.isArray(data)) return json({ error: (data && data.message) || p.name + " did not answer." }, 502);
   const n = await d.sync(business, part, data);
-  return json({ ok: true, items: n });
+  let updates = 0;
+  if (part === "orders" && d.orderUpdates) { try { updates = await d.orderUpdates(business, data); } catch { updates = 0; } }
+  return json({ ok: true, items: n, order_updates: updates });
 }

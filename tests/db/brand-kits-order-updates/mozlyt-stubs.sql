@@ -1,0 +1,17 @@
+create schema if not exists vault; create schema if not exists net;
+do $$ begin create role anon; create role authenticated; exception when duplicate_object then null; end $$;
+create table vault.decrypted_secrets(id uuid primary key, decrypted_secret text);
+create table net.calls(url text, body jsonb, at timestamptz default now());
+create or replace function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns bigint language sql as $$ insert into net.calls(url, body) values (url, body) returning 1::bigint $$;
+create table public.profiles(id uuid primary key, full_name text, store_name text, franchise_country text);
+create table public.orders(id bigint generated always as identity primary key, created_at timestamptz default now(), seller_id uuid, source text default 'mozlyt-shop', customer_name text, customer_phone text, customer_email text, address text, notes text, items jsonb, total numeric, status text default 'new', payment_ref text, paid boolean default false, customer_id uuid, franchise_id uuid, delivery_method text, delivery_fee numeric, delivery_weight numeric);
+create table public.deliveries(id bigint generated always as identity primary key, order_id bigint, status text, picked_at timestamptz, out_at timestamptz, delivered_at timestamptz, franchise_id uuid);
+create table public.lytmoz_work_hook(id int primary key, url text, enabled boolean, updated_at timestamptz);
+create table public.lytmoz_chat_hook(id int primary key, key_secret uuid);
+insert into vault.decrypted_secrets values ('00000000-0000-0000-0000-0000000000aa','hookkey');
+insert into public.lytmoz_chat_hook values (1,'00000000-0000-0000-0000-0000000000aa');
+insert into public.lytmoz_work_hook values (1,'https://hq/functions/v1/biz-hook',true,now());
+insert into public.profiles values ('00000000-0000-0000-0000-0000000000f1','Kojo','MOZLYT NG','NG');
+insert into public.orders(customer_name, customer_phone, customer_email, address, items, total, status) values ('Ama Mensah','0240000000','ama@example.com','East Legon','[{"qty":1,"name":"Massage gun","price":450},{"qty":"x","name":"Oil"}]',450,'paid');
+insert into public.orders(customer_name, items, total, franchise_id) values ('Ngozi','[]',9000,'00000000-0000-0000-0000-0000000000f1');
+insert into public.deliveries(order_id, status) values (1,'picked_up');

@@ -64,6 +64,6 @@ test('the sending functions are closed to browsers', () => {
   assert.match(sql, /revoke all on public\.email_marketing_settings from anon, authenticated/);
 });
 test('HQ loads the new screen', () => {
-  assert.match(admin, /assets\/email-marketing-app\.js\?v=2/);
+  assert.match(admin, /assets\/email-marketing-app\.js\?v=[2-9]/);
   assert.match(app, /H\(\)\.page\(/); assert.match(app, /LZHome\b|H\(\)\.head\('emailmarketing'/);
 });

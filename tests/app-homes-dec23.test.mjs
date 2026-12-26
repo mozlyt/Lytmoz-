@@ -46,7 +46,7 @@ test("Second set: Invoicing, Approvals, Social Media and Time Off open on the cr
   const admin = await read("../admin.html");
   assert.ok(admin.includes('<div id="pay-home"></div>'));
   assert.match(admin, /if \(tab === 'payments'\) \{ payView = 'home'; payPaint\(\); \}/);
-  for (const v of ["approvals-app.js?v=4", "social-media-app.js?v=3", "timeoff.js?v=4"]) assert.ok(admin.includes("assets/" + v), v);
+  for (const v of ["approvals-app.js?v=4", "social-media-app.js?v=4", "timeoff.js?v=4"]) assert.ok(admin.includes("assets/" + v), v);
   const av = await read("../assets/approvals-app.js");
   for (const s of ["Waiting for me", "Ask for approval", "My requests", "data-av-home"]) assert.ok(av.includes(s), s);
   const sm = await read("../assets/social-media-app.js");

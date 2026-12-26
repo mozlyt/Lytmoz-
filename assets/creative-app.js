@@ -20,8 +20,8 @@
   // [key, name, emoji, where it goes: 'go:<hq tab>' | 'new:<kind>' | 'soon' | 'paid']
   var GROUPS = [
     ['Photo & design', 'Like Adobe', [['photo', 'Photo editor', '🖼️', 'new:photo'], ['layers', 'Layers & text', '🧩', 'go:design'], ['cut', 'Cut-out', '✂️', 'new:photo:cut'], ['heal', 'Retouch & heal', '🩹', 'new:photo:retouch'],
-      ['post', 'Post templates', '🎨', 'go:design:ready'], ['webtpl', 'Website templates', '🌐', 'go:wb:templates'], ['logo', 'Logo maker', '🅻', 'soon'], ['mock', 'Mockups', '📱', 'new:photo:mockup'], ['print', 'Print & cards', '🖨️', 'go:design']]],
-    ['Video', 'Like CapCut', [['video', 'Video editor', '🎞️', 'new:video'], ['captions', 'Auto captions', '💬', 'new:video:captions'], ['slides', 'Photo slideshow', '🖼️', 'new:video:add-photos'], ['vo', 'Voice-over', '🔊', 'new:video:sound'],
+      ['post', 'Design templates', '🎨', 'go:design:ready'], ['webtpl', 'Website templates', '🌐', 'go:wb:templates'], ['logo', 'Logo maker', '🅻', 'soon'], ['mock', 'Mockups', '📱', 'new:photo:mockup'], ['print', 'Print & cards', '🖨️', 'go:design']]],
+    ['Video', 'Like CapCut', [['video', 'Video editor', '🎞️', 'new:video'], ['vtpl', 'Video templates', '🎬', 'view:vtemplates'], ['captions', 'Auto captions', '💬', 'new:video:captions'], ['slides', 'Photo slideshow', '🖼️', 'new:video:add-photos'], ['vo', 'Voice-over', '🔊', 'new:video:sound'],
       ['music', 'Music & sound', '🎵', 'new:video:sound'], ['resize', 'Resize video', '↔️', 'new:video:shape'], ['drama', 'Drama studio', '🎬', 'new:drama'], ['board', 'Whiteboard', '✏️', 'new:whiteboard']]],
     ['AI Create', 'Like Higgsfield', [['aipic', 'AI picture', '🖼️', 'view:ai'], ['aiedit', 'AI photo edit', '🪄', 'soon'], ['aivoice', 'AI voice', '🗣️', 'view:ai:voice'], ['aiscript', 'AI script', '📝', 'new:drama'],
       ['aivideo', 'AI video', '🎥', 'paid'], ['avatar', 'Talking avatar', '🧑', 'paid'], ['aimusic', 'AI music', '🎶', 'paid'], ['upscale', 'Upscale', '🔍', 'paid']]],
@@ -82,6 +82,7 @@
       '.ch-doors{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.ch-door{border:0;border-radius:18px;padding:13px;color:#fff;text-align:left;font:inherit;min-height:96px;cursor:pointer}' +
       '.ch-door b{display:block;font-size:14px;margin-bottom:4px}.ch-door small{font-size:11.5px;opacity:.88;line-height:1.35}' +
       '.ch-tpls{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scroll-snap-type:x mandatory}.ch-tpl{flex:none;width:118px;scroll-snap-align:start;background:#fff;border:1px solid var(--ch-line);border-radius:14px;padding:6px;text-align:left;font:inherit;color:var(--ch-ink);cursor:pointer}' +
+      '.ch-tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;margin-top:8px}.ch-tgrid .ch-tpl{width:auto}.ch-tpl .cv{position:relative}.ch-tpl .cv i{position:absolute;right:5px;bottom:5px;background:rgba(0,0,0,.6);color:#fff;font-style:normal;font-size:10.5px;border-radius:6px;padding:1px 5px}' +
       '.ch-tpl .cv{height:124px;display:flex;align-items:center;justify-content:center;background:#efe6da;border-radius:10px;margin-bottom:5px}.ch-tpl canvas{max-width:100%;max-height:118px;border-radius:6px}.ch-tpl b{display:block;font-size:12px;line-height:1.25}.ch-tpl small{color:var(--ch-muted);font-size:11px}' +
       '.ch-sec{display:flex;justify-content:space-between;align-items:baseline;margin:14px 2px 6px}.ch-sec b{font-size:14.5px}.ch-sec small{color:var(--ch-muted);font-size:11.5px}' +
       '.ch-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.ch-t{position:relative;background:#fff;border:1px solid var(--ch-line);border-radius:14px;padding:9px 3px 8px;text-align:center;font:inherit;font-size:11.5px;line-height:1.2;color:var(--ch-ink);min-height:76px;cursor:pointer}' +
@@ -133,7 +134,7 @@
     if (S.view === 'scenes' && S.p && window.LZCreativeScenes) return window.LZCreativeScenes.paint();
     if (S.view === 'words' && S.p && window.LZCreativeWords) return window.LZCreativeWords.paint();
     if (S.view === 'ai' && window.LZCreativeAI) return window.LZCreativeAI.paint();
-    r.innerHTML = wrap(S.view === 'projects' ? projects() : S.view === 'approvals' ? approvals() : S.view === 'menu' ? menu() : home());
+    r.innerHTML = wrap(S.view === 'vtemplates' ? vtemplates() : S.view === 'projects' ? projects() : S.view === 'approvals' ? approvals() : S.view === 'menu' ? menu() : home());
     drawTemplates();
     var covers = (S.list.projects || []).map(function (p) { return p.cover_path; }).filter(Boolean).slice(0, 60);
     signed(covers).then(function () {
@@ -161,20 +162,42 @@
         return '<div class="ch-sec"><b>' + esc(g[0]) + '</b><small>' + esc(g[1]) + '</small></div><div class="ch-grid">' + g[2].filter(usable).map(tile).join('') + '</div>';
       }).join('') + (recent ? '<div class="ch-sec"><b>Recent</b><small><button type="button" class="ch-chip" data-ch-view="projects">See all</button></small></div>' + recent : ''));
   }
-  // Templates (26 Dec 2026): ready-made post designs that work in any size, and website templates
+  // Templates (26 Dec 2026): ready-made designs (any size) and ready-made videos, right on the home
+  function vtCard(t) {
+    var f = (window.LZVideoCore && LZVideoCore.FORMATS[t.format]) || [720, 1280], k = 112 / Math.max(f[0], f[1]);
+    return '<button type="button" class="ch-tpl" data-ch-vtpl="' + esc(t.id) + '"><span class="cv"><canvas data-ch-vthumb="' + esc(t.id) + '" width="' + Math.round(f[0] * k) + '" height="' + Math.round(f[1] * k) + '" aria-hidden="true"></canvas><i>▶ ' + t.seconds + ' s</i></span><b>' + esc(t.name) + '</b><small>' + esc(t.kind + ' · ' + t.format) + '</small></button>';
+  }
+  function dtCard(t) {
+    var k = 120 / Math.max(t.w, t.h);
+    return '<button type="button" class="ch-tpl" data-ch-go="design:tpl.' + esc(t.id) + '"><span class="cv"><canvas data-ch-tthumb="' + esc(t.id) + '" width="' + Math.round(t.w * k) + '" height="' + Math.round(t.h * k) + '" aria-hidden="true"></canvas></span><b>' + esc(t.name) + '</b><small>' + esc(t.kind) + '</small></button>';
+  }
   function templatesSec() {
-    var P = window.LZPostTemplates, C = window.LZDesignCore; if (!P || !C) return '';
-    var n = P.TEMPLATES.length, nw = window.LZSiteTemplates ? window.LZSiteTemplates.TEMPLATES.length : 0;
-    return '<div class="ch-sec"><b>Templates</b><small>One design, many sizes</small></div>' +
-      '<div class="ch-tpls">' + P.TEMPLATES.slice(0, 8).map(function (t) {
-        var k = 120 / Math.max(t.w, t.h);
-        return '<button type="button" class="ch-tpl" data-ch-go="design:tpl.' + esc(t.id) + '"><span class="cv"><canvas data-ch-tthumb="' + esc(t.id) + '" width="' + Math.round(t.w * k) + '" height="' + Math.round(t.h * k) + '" aria-hidden="true"></canvas></span><b>' + esc(t.name) + '</b><small>' + esc(t.kind) + '</small></button>';
-      }).join('') + '</div>' +
-      '<div class="ch-row" style="margin-top:8px"><button type="button" class="ch-btn" data-ch-go="design:ready">All ' + n + ' post &amp; flyer templates</button>' +
-      (nw ? '<button type="button" class="ch-btn" data-ch-go="wb:templates">' + nw + ' website templates</button>' : '') + '</div>';
+    var P = window.LZPostTemplates, C = window.LZDesignCore, VT = window.LZVideoTemplates, h = '';
+    if (VT && usable(['v', '', '', 'new:video'])) h += '<div class="ch-sec"><b>Video templates</b><small><button type="button" class="ch-chip" data-ch-view="vtemplates">All ' + VT.TEMPLATES.length + '</button></small></div>' +
+      '<div class="ch-tpls">' + VT.TEMPLATES.slice(0, 8).map(vtCard).join('') + '</div>';
+    if (P && C) h += '<div class="ch-sec"><b>Design templates</b><small>One design, many sizes</small></div>' +
+      '<div class="ch-tpls">' + P.TEMPLATES.slice(0, 8).map(dtCard).join('') + '</div>' +
+      '<div class="ch-row" style="margin-top:8px"><button type="button" class="ch-btn" data-ch-go="design:ready">All ' + P.TEMPLATES.length + ' design templates</button>' +
+      (window.LZSiteTemplates ? '<button type="button" class="ch-btn" data-ch-go="wb:templates">' + window.LZSiteTemplates.TEMPLATES.length + ' website templates</button>' : '') + '</div>';
+    return h;
+  }
+  // every video template, by kind
+  function vtemplates() {
+    var VT = window.LZVideoTemplates; if (!VT) return '<p class="ch-muted">The video templates did not load. Refresh the page.</p>';
+    var kinds = ['All'].concat(VT.KINDS), list = VT.TEMPLATES.filter(function (t) { return !S.vkind || S.vkind === 'All' || t.kind === S.vkind; });
+    return '<div class="ch-top"><h3>Video templates</h3><button type="button" class="ch-btn" data-ch-view="home">Back</button></div>' +
+      '<p class="ch-muted" style="margin:6px 0">Finished videos with the words written. Pick one, then tap each empty place to add your own photo or video, and change the words.</p>' +
+      '<div class="ch-tabs">' + kinds.map(function (k) { return '<button type="button" class="ch-chip" data-ch-vkind="' + esc(k) + '" aria-pressed="' + ((S.vkind || 'All') === k) + '">' + esc(k) + '</button>'; }).join('') + '</div>' +
+      '<div class="ch-tgrid">' + list.map(vtCard).join('') + '</div>';
+  }
+  function useVideoTemplate(id) {
+    var VT = window.LZVideoTemplates, t = VT && VT.get(id); if (!t) return;
+    return newFrom('video', t.name, VT.data(id), 'clips');
   }
   function drawTemplates() {
-    var P = window.LZPostTemplates, C = window.LZDesignCore, cs = document.querySelectorAll('#creative-root [data-ch-tthumb]'); if (!P || !C || !cs.length) return;
+    var P = window.LZPostTemplates, C = window.LZDesignCore, VT = window.LZVideoTemplates;
+    if (VT) document.querySelectorAll('#creative-root [data-ch-vthumb]').forEach(function (c) { VT.drawStill(c.getContext('2d'), c.dataset.chVthumb, 0, c.width, c.height); });
+    var cs = document.querySelectorAll('#creative-root [data-ch-tthumb]'); if (!P || !C || !cs.length) return;
     if (!$('ds-fonts')) { var l = document.createElement('link'); l.id = 'ds-fonts'; l.rel = 'stylesheet'; l.href = C.FONT_CSS; document.head.appendChild(l); }
     var fams = {}; P.TEMPLATES.slice(0, 8).forEach(function (t) { P.fonts(P.doc(t.id)).forEach(function (f) { fams[f] = 1; }); });
     var paintAll = function () { document.querySelectorAll('#creative-root [data-ch-tthumb]').forEach(function (c) { var t = P.get(c.dataset.chTthumb); if (!t) return; var x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); C.drawPage(x, P.doc(t.id).pages[0], t.w, t.h, c.width / t.w, {}, {}); }); };
@@ -484,9 +507,11 @@
   function inRoot(t) { return t.closest && t.closest('#creative-root'); }
   document.addEventListener('click', function (ev) {
     var t = ev.target; if (!inRoot(t)) return;
-    var b = t.closest('[data-ch],[data-ch-view],[data-ch-tool],[data-ch-brand],[data-ch-open],[data-ch-set],[data-ch-go],[data-ch-restore]');
+    var b = t.closest('[data-ch-vtpl],[data-ch-vkind],[data-ch],[data-ch-view],[data-ch-tool],[data-ch-brand],[data-ch-open],[data-ch-set],[data-ch-go],[data-ch-restore]');
     if (!b || b.disabled) return;
-    if (b.dataset.chView) { S.view = b.dataset.chView; return paint(); }
+    if (b.dataset.chVtpl) { b.disabled = true; return Promise.resolve(useVideoTemplate(b.dataset.chVtpl)).then(function () { b.disabled = false; }); }
+    if (b.dataset.chVkind) { S.vkind = b.dataset.chVkind; return paint(); }
+    if (b.dataset.chView) { S.view = b.dataset.chView; paint(); if (S.view === 'vtemplates') { var rt = root(); if (rt && rt.getBoundingClientRect().top < 0) window.scrollTo(0, Math.max(0, rt.getBoundingClientRect().top + window.pageYOffset - 70)); } return; }
     if (b.dataset.chTool) return useTool(b.dataset.chTool);
     if (b.dataset.chBrand) { S.brand = b.dataset.chBrand; return paint(); }
     if (b.dataset.chOpen) return openProject(+b.dataset.chOpen);

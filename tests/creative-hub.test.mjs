@@ -77,3 +77,39 @@ test("Creative House home has a Templates section that opens post and website te
   assert.match(wb, /sub === 'templates' && window\.LZSiteEditor \? 'tpl'/);
   for (const v of ["design-core.js?v=2", "design-app.js?v=4", "creative-app.js?v=9", "websites-app.js?v=8", "studio.js?v=12"]) assert.ok(admin.includes("assets/" + v), v);
 });
+
+test("video templates are finished editor projects with empty places for the person's own photos", () => {
+  const VC = require("../assets/creative-video-core.js"), VT = require("../assets/video-templates.js");
+  assert.ok(VT.TEMPLATES.length >= 15, "plenty of video templates");
+  const formats = new Set();
+  for (const t of VT.TEMPLATES) {
+    const d = VT.data(t.id); formats.add(d.format);
+    assert.deepEqual(VC.normVideo(d), d, t.id + " is already in the editor's own format");
+    assert.ok(d.clips.length >= 3 && d.clips.length <= VC.MAX_CLIPS, t.id);
+    assert.ok(d.clips.some((c) => c.slot), t.id + " has a place for a photo or video");
+    assert.ok(d.clips.every((c) => !c.path), t.id + " names no files, so nothing outside is loaded");
+    assert.ok(d.clips.every((c) => c.type !== "title" || (c.text && VC.TITLE_LOOKS.some((l) => l[0] === c.look))), t.id);
+    const len = VC.total(d.clips); assert.ok(len >= 8 && len <= 60, t.id + " runs " + len + " s");
+    for (const x of d.texts) assert.ok(x.start >= 0 && x.end <= len + 0.01 && x.end > x.start, t.id + " words sit inside the video");
+    assert.ok(JSON.stringify(d).length < 20000);
+  }
+  assert.ok(formats.has("9:16") && formats.has("1:1") && formats.has("16:9"), "Reels, square and YouTube shapes");
+  // a slot keeps its label only while it is empty
+  assert.equal(VC.normClip({ type: "photo", slot: "Dish 1" }).slot, "Dish 1");
+  assert.equal(VC.normClip({ type: "photo", slot: "Dish 1", path: "x/y.jpg" }).slot, undefined);
+  assert.equal(VC.normClip({ type: "title", text: "Hi", look: "nope" }).look, "plain");
+});
+
+test("the video editor fills an empty place with the chosen photo or video and draws the new title looks", () => {
+  const v = r("assets/creative-video.js"), ch = r("assets/creative-app.js"), admin = r("admin.html");
+  assert.match(v, /function fillSlot\(nc\)/);
+  assert.match(v, /case 'slot-photo': V\.replaceAt = V\.sel/);
+  assert.match(v, /case 'slot-video': V\.replaceAt = V\.sel/);
+  assert.match(v, /case 'pick-photos': V\.replaceAt = null/);
+  assert.match(v, /Player\.prototype\.slot = function/);
+  assert.match(v, /chips\('data-cv-clipset', 'look', VC\.TITLE_LOOKS/);
+  assert.match(ch, /function vtemplates\(\)/);
+  assert.match(ch, /newFrom\('video', t\.name, VT\.data\(id\), 'clips'\)/);
+  assert.ok(ch.includes("['vtpl', 'Video templates', '🎬', 'view:vtemplates']"));
+  assert.ok(admin.indexOf("assets/creative-video-core.js?v=2") < admin.indexOf("assets/video-templates.js?v=1") && admin.indexOf("assets/video-templates.js?v=1") < admin.indexOf("assets/creative-video.js?v=2"));
+});

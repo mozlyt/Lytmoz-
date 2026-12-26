@@ -51,6 +51,6 @@ test("Design Studio shows them as Ready-made and saves a copy as the person's ow
   assert.match(ds, /\['ready', 'Ready-made'\]/);
   assert.match(ds, /rpc\('design_save', \{ id_: null, kind_: 'design', title_: \(fs\.length > 1 \|\| !own \? t\.name/);
   assert.match(ds, /\(d\.template_id \|\| doc\.ready\) && hasBlanks\(doc\)/);
-  assert.match(ch, /\['post', 'Post templates', '🎨', 'go:design:ready'\]/);
+  assert.ok(ch.includes("['post', 'Design templates', '🎨', 'go:design:ready']"));
   assert.ok(admin.indexOf("assets/design-core.js") < admin.indexOf("assets/post-templates.js") && admin.indexOf("assets/post-templates.js") < admin.indexOf("assets/design-app.js"));
 });

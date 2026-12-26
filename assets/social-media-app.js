@@ -13,12 +13,15 @@
  function paintPics(){var ps=(S.pics||[]).map(function(x){return x.thumb_path;}).filter(Boolean);if(!ps.length)return;sb.storage.from('hq-design').createSignedUrls(ps,3600).then(function(r){var u={};(r.data||[]).forEach(function(x){if(x.signedUrl)u[x.path]=x.signedUrl;});document.querySelectorAll('[data-sm-pic]').forEach(function(el){var v=u[el.dataset.smPic];if(v){var i=document.createElement('img');i.src=v;i.alt='';i.style.cssText='height:56px;border-radius:8px;display:block;margin-top:6px';el.appendChild(i);}});}).catch(function(){});}
  function root(){return document.getElementById('sm-root');}
  function isHome(){return S.home&&S.post===null&&S.channel===null&&!S.error&&!!S.data&&!!window.LZHome;}
- function paint(){var e=root();if(window.LZHome)window.LZHome.head('socialmedia',!isHome());if(e){e.innerHTML=render();paintPics();}}
+ function paint(){var e=root();if(window.LZHome)window.LZHome.head('socialmedia',!isHome());if(e){e.innerHTML=render();paintPics();work();}}
+ // Requests from franchises (connected businesses, kind "Posts, videos and campaigns"): the shared Work Router screen, shown on the home only to people with the job.
+ function work(){var el=document.getElementById('sm-cw');if(el&&window.LZWork)window.LZWork.mount(el,59,{quiet:true,title:'Requests from franchises'});}
  // ---------- home (cream design, 23 Dec 2026) ----------
  function home(){var H=window.LZHome,d=S.data,x=d.stats||{},can=d.can_manage,ps=(d.posts||[]).slice().sort(function(a,b){return String(b.updated_at||b.scheduled_for||'').localeCompare(String(a.updated_at||a.scheduled_for||''));}),ch=d.channels||[];
   var tone=function(v){return v==='approved'||v==='published'?'green':v==='review'?'amber':v==='scheduled'?'blue':'';};
   return H.page({title:'Social Media',action:can?(ch.length?{label:'New post',attrs:'data-sm-new-post'}:{label:'Add channel',attrs:'data-sm-new-channel'}):null,
    lead:'Plan posts for each channel and get them checked before they go out.',
+   top:'<div id="sm-cw" class="stack" style="gap:10px;margin-bottom:14px"></div>',
    starts:(can?[{attrs:'data-sm-new-post',icon:'plus',title:'Write a post',help:'Draft the words, pick the channel and the day.'}]:[])
     .concat([{attrs:'data-sm-tab="posts"',icon:'list',title:'Content calendar',help:'Every planned post with its day and status.',count:x.scheduled||0},
      {attrs:'data-sm-tab="channels"',icon:'chat',title:'Channels',help:'Your Facebook, Instagram, TikTok and other pages.',count:ch.length}])

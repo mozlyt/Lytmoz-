@@ -6,7 +6,7 @@
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('Email & Inbox', 'inbox'), $ = function (id) { return document.getElementById(id); };
-  var S = { ctx: null, error: null, view: 'home', rows: null, cur: null, conv: null, msgs: null, convs: null, counts: null, show: 'open', draft: null, syncing: false, synced: 0, note: '', alias: null, edit: null, staff: null, newKey: null, logins: null, link: null, push: null, pushBusy: false, pushMsg: '', pushKind: '' };
+  var S = { ai: null, aiErr: null, ctx: null, error: null, view: 'home', rows: null, cur: null, conv: null, msgs: null, convs: null, counts: null, show: 'open', draft: null, syncing: false, synced: 0, note: '', alias: null, edit: null, staff: null, newKey: null, logins: null, link: null, push: null, pushBusy: false, pushMsg: '', pushKind: '' };
   var WORKER_CODE = '/cloudflare/hq-mail-worker.js';
   var LIST_COLS = 'id, direction, mailbox, from_addr, from_name, to_addrs, cc_addrs, subject, body_text, is_read, archived, status, error, attachments, created_at, sent_at, in_reply_to, alias_id, conv_id';
 
@@ -335,8 +335,48 @@
   }
   // Live chats from connected businesses (the MOZLYT website's chat), the same work Helpdesk shows. Opening one and
   // replying goes through the business's own door, so the reply lands in the customer's chat on that website.
-  function chatsView() { return '<p class="muted" style="margin:0;font-size:13.5px">Chats customers start on the MOZLYT website. Open one to read it; your reply shows in their chat there.</p><div id="mail-chats"><p class="muted">Loading chats\u2026</p></div>'; }
-  function chats() { var el = $('mail-chats'); if (el && window.LZWork) LZWork.mount(el, 15, { title: 'Live chats' }); }
+  function chatsView() { return '<div id="mail-chat-ai"></div><p class="muted" style="margin:0;font-size:13.5px">Chats customers start on the MOZLYT website. Open one to read it; your reply shows in their chat there.</p><div id="mail-chats"><p class="muted">Loading chats\u2026</p></div>'; }
+  function chats() { var el = $('mail-chats'); if (el && window.LZWork) LZWork.mount(el, 15, { title: 'Live chats' }); loadAi(); }
+
+  // The live chat assistant: HQ's AI answers customers on its own and passes hard chats to a person (chat-ai function).
+  function loadAi() { return rpc('chat_ai_context').then(function (a) { S.ai = a; S.aiErr = null; }, function (e) { S.ai = /42501|cannot see/i.test(e && e.message || '') ? false : null; S.aiErr = S.ai === false ? null : friendly(e); }).then(paintAi); }
+  function paintAi() { var el = $('mail-chat-ai'); if (el) el.innerHTML = aiCard(); }
+  function aiCard() {
+    var a = S.ai; if (S.aiErr) return '<p class="msg err" style="margin:0 0 10px">' + esc(S.aiErr) + '</p>';
+    if (a === false) return ''; if (!a) return '<div class="card" style="margin-bottom:10px"><p class="muted" style="margin:0">Loading the chat assistant\u2026</p></div>';
+    var who = a.hand_to_name || 'the owner', staff = a.staff || [];
+    var head = '<div class="row" style="justify-content:space-between;align-items:center;gap:8px"><strong>AI answers chats</strong>' + (a.enabled ? '<span class="pill green">On</span>' : '<span class="pill">Off</span>') + '</div>' +
+      '<p style="margin:0;font-size:14px;line-height:1.5">' + (a.enabled ? 'The assistant answers customers straight away from your products, delivery rates and notes, and passes a chat to ' + esc(who) + ' when it cannot help.'
+        : 'When it is on, the assistant answers customers straight away and passes hard chats to a person. It never promises discounts, takes payments or makes things up.') + '</p>' +
+      (a.enabled ? '<small class="muted">' + (a.today || 0) + ' assistant ' + ((a.today || 0) === 1 ? 'reply' : 'replies') + ' in the last 24 hours.</small>' : '');
+    var handed = (a.handed || []).length ? '<div class="stack" style="gap:8px;border-top:1px solid var(--line);padding-top:10px"><strong>Waiting for a person (' + a.handed.length + ')</strong>' + a.handed.map(function (h) {
+      return '<div class="stack" style="gap:4px"><span style="overflow-wrap:anywhere"><b>' + esc(h.name) + '</b> <small class="muted">\u00b7 ' + esc(when(h.at)) + (h.to ? ' \u00b7 passed to ' + esc(h.to) : '') + '</small></span>' +
+        (h.reason ? '<small class="muted" style="overflow-wrap:anywhere">' + esc(h.reason) + '</small>' : '') +
+        '<button type="button" class="btn small ghost" style="align-self:flex-start" data-chat-ai-release="' + esc(h.customer) + '">Let the AI answer again</button></div>'; }).join('') +
+      '<small class="muted">The assistant stays out of these chats until you let it answer again. Reply to the customer in the chat below.</small></div>' : '';
+    var form = a.manage ? '<form id="chat-ai-form" class="stack" style="gap:10px;border-top:1px solid var(--line);padding-top:10px" autocomplete="off">' +
+      '<label style="display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:10px;font-weight:600;text-align:left;margin:0"><input type="checkbox" name="on"' + (a.enabled ? ' checked' : '') + (a.ready ? '' : ' disabled') + ' style="width:22px;height:22px;margin:0;flex:none"> Let the AI answer customers</label>' +
+      (a.ready ? '' : '<small class="muted">Not connected to the MOZLYT website yet.</small>') +
+      '<fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px"><legend style="font-weight:600;margin-bottom:6px">Who gets the chats it passes on</legend>' +
+      staff.map(function (p) { return '<label style="display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:10px;font-weight:400;text-align:left;margin:0"><input type="radio" name="hand" value="' + esc(p.id) + '"' + (a.hand_to === p.id ? ' checked' : '') + ' style="width:20px;height:20px;margin:0;flex:none"> ' + esc(p.name) + '</label>'; }).join('') +
+      (a.hand_to ? '' : '<small class="muted">Until you pick someone, they come to you.</small>') + '</fieldset>' +
+      '<label>What the assistant should know <span class="muted" style="font-weight:400">\u00b7 optional</span><textarea name="notes" rows="5" maxlength="4000" placeholder="Opening hours, your WhatsApp number, how customers pay, delivery days, return rules\u2026">' + esc(a.notes || '') + '</textarea></label>' +
+      '<small class="muted">It already knows your shop\u2019s products, prices and delivery rates. It only says what is written here or in the shop.</small>' +
+      '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><button class="btn small" type="submit">Save</button><p class="msg" role="status" style="margin:0"></p></div></form>'
+      : '<small class="muted">Chats it passes on go to ' + esc(who) + '. The owner changes this.</small>';
+    var recent = (a.recent || []).length ? '<details style="border-top:1px solid var(--line);padding-top:10px"><summary style="cursor:pointer;font-weight:600">Recent assistant replies</summary><div class="stack" style="gap:10px;margin-top:8px">' + a.recent.map(function (r) {
+      return '<div class="stack" style="gap:3px"><small class="muted">' + esc(r.name) + ' \u00b7 ' + esc(when(r.at)) + (r.handed ? ' \u00b7 <span class="pill amber">Passed to a person</span>' : '') + '</small>' +
+        '<span style="overflow-wrap:anywhere;font-size:14px"><b>Customer:</b> ' + esc(r.asked) + '</span><span style="overflow-wrap:anywhere;font-size:14px"><b>Assistant:</b> ' + esc(r.answer) + '</span></div>'; }).join('') + '</div></details>' : '';
+    return '<section class="card stack" style="gap:10px;margin-bottom:10px">' + head + handed + form + recent + '</section>';
+  }
+  function saveAi(f) {
+    var msg = f.querySelector('.msg'), btn = f.querySelector('button[type=submit]'), on = !!f.on.checked, hand = (f.querySelector('input[name=hand]:checked') || {}).value || null, notes = f.notes.value;
+    var go = function () { btn.disabled = true; LZ.setMsg(msg, 'Saving\u2026', 'ok');
+      return rpc('chat_ai_save', { enabled_: on, hand_to_: hand, notes_: notes }).then(function () { return loadAi(); }).then(function () { var m = document.querySelector('#chat-ai-form .msg'); if (m) LZ.setMsg(m, on ? 'Saved. The assistant answers new chat messages.' : 'Saved. The assistant is off.', 'ok'); })
+        .catch(function (er) { btn.disabled = false; LZ.setMsg(msg, friendly(er), 'err'); throw er; }); };
+    if (on && !(S.ai && S.ai.enabled)) { UI.confirm({ title: 'Let the AI answer your customers?', points: ['It replies in the MOZLYT live chat straight away, as MOZLYT\u2019s virtual assistant.', 'It answers only from your products, delivery rates and notes, and passes hard chats to a person.', 'You can switch it off here at any time.'], action: 'Switch it on', run: go, done: 'The assistant is on.' }); return; }
+    go().catch(function () {});
+  }
 
   function aliasForm() {
     var a = S.edit || {}, c = S.ctx, chosen = (a.members || []).map(function (p) { return p.id; });
@@ -384,9 +424,10 @@
   function quote(m) { return '\n\nOn ' + new Date(m.created_at).toLocaleString() + ', ' + (m.from_name || m.from_addr) + ' wrote:\n' + String(m.body_text || '').split('\n').slice(0, 200).map(function (l) { return '> ' + l; }).join('\n'); }
 
   document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-mail-view],[data-mail-write],[data-mail-open],[data-mail-home],[data-mail-back],[data-mail-sync],[data-mail-reply],[data-mail-archive],[data-mail-unread],[data-mail-file],[data-mail-retry],[data-mail-retry-load],[data-mail-alias],[data-mail-alias-new],[data-mail-alias-edit],[data-mail-alias-remove],[data-mail-key-new],[data-mail-key-copy],[data-mail-key-done],[data-mail-signin],[data-mail-left],[data-mail-link-copy],[data-mail-link-done],[data-mail-push-on],[data-mail-push-check],[data-mail-push-later],[data-mail-domain-test],[data-mail-conv],[data-mail-show],[data-mail-take],[data-mail-status],[data-mail-conv-unread],[data-mail-conv-reply]');
+    var b = e.target.closest('[data-mail-view],[data-mail-write],[data-mail-open],[data-mail-home],[data-mail-back],[data-mail-sync],[data-mail-reply],[data-mail-archive],[data-mail-unread],[data-mail-file],[data-mail-retry],[data-mail-retry-load],[data-mail-alias],[data-mail-alias-new],[data-mail-alias-edit],[data-mail-alias-remove],[data-mail-key-new],[data-mail-key-copy],[data-mail-key-done],[data-mail-signin],[data-mail-left],[data-mail-link-copy],[data-mail-link-done],[data-mail-push-on],[data-mail-push-check],[data-mail-push-later],[data-mail-domain-test],[data-mail-conv],[data-mail-show],[data-mail-take],[data-mail-status],[data-mail-conv-unread],[data-mail-conv-reply],[data-chat-ai-release]');
     if (!b || !root() || !root().contains(b) && !b.closest('[data-panel="mail"]')) return;
     if (b.dataset.mailView) { S.view = b.dataset.mailView; S.cur = null; S.conv = null; S.msgs = null; S.note = ''; S.edit = null; if (S.view === 'aliases') { S.link = null; load().then(loadLogins).then(paint); return; } if (S.view === 'chats') { paint(); chats(); return; } list().then(paint); if (S.view === 'inbox') sync(false); return; }
+    if (b.dataset.chatAiRelease) { b.disabled = true; rpc('chat_ai_release', { customer_: b.dataset.chatAiRelease }).then(loadAi).catch(function (er) { b.disabled = false; UI.fail(er); }); return; }
     if (b.dataset.mailShow) { S.show = b.dataset.mailShow; S.conv = null; S.msgs = null; S.cur = null; S.note = ''; list().then(paint); return; }
     if (b.dataset.mailConv) { openConv(+b.dataset.mailConv); return; }
     if (b.dataset.mailAlias) { var k = b.dataset.mailAlias; S.alias = k === 'all' ? null : k === 'other' ? 'other' : +k; if (!/^(inbox|sent)$/.test(S.view)) S.view = rd() ? 'inbox' : 'sent'; S.cur = null; S.conv = null; S.msgs = null; S.note = ''; list().then(paint); return; }
@@ -447,6 +488,7 @@
 
   document.addEventListener('submit', function (e) {
     var f = e.target; if (f.id === 'mail-alias-form') { e.preventDefault(); saveAlias(f); return; }
+    if (f.id === 'chat-ai-form') { e.preventDefault(); saveAi(f); return; }
     if (f.dataset && f.dataset.mailDomainKey) { e.preventDefault(); saveDomainKey(f); return; }
     if (f.id !== 'mail-form') return; e.preventDefault();
     var msg = f.querySelector('.msg'), btn = f.querySelector('button[type=submit]'), d = S.draft || {}, to = split(f.to.value), cc = split(f.cc.value);

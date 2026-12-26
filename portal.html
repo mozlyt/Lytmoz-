@@ -12,6 +12,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/app.css?v=34">
 <style>.bub{max-width:82%;padding:12px 15px;border-radius:16px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word}.bub.me{align-self:flex-end;background:#2A2017;border:1px solid #4A3626}.bub.them{align-self:flex-start;background:#1E1B18;border:1px solid var(--line2)}.bub small{display:block;color:var(--muted);font-size:11px;margin-top:6px}.gig-bill{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;font-weight:600}
+body.hq-light header.top{background:#0E0D0C}
+@media (min-width:861px){body.hq-light .wrap.hq>.hq-nav{background:#0E0D0C;border-radius:18px;padding:14px;align-self:flex-start}}
 .gig-upd{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
 .gig-upd li{display:flex;flex-direction:column;gap:2px;font-size:14px;border-left:3px solid var(--accent,#C98A5E);padding-left:10px}
 </style>
@@ -23,6 +25,7 @@
 <meta name="apple-mobile-web-app-title" content="Lytmoz">
 </head>
 <body>
+<script src="assets/hq-light.js?v=1"></script>
 
 <main id="login" class="login" hidden>
 <div class="card stack">
@@ -172,6 +175,7 @@
 <div class="head"><svg class="ic" aria-hidden="true"><use href="#i-gigs"/></svg><div><h1 class="serif h">My gigs</h1><p class="muted sub">The services Lytmoz runs for you, what we have delivered, and when each one renews.</p></div></div>
 <div id="gig-list" class="stack"></div>
 <section class="card stack"><h2 style="font-size:18px">Add a gig</h2><p class="muted" style="margin:0;font-size:14px">Want more buyers, a WhatsApp desk, ads or a website? Every gig starts from GH₵50 a month, monthly or yearly with 2 months free.</p><div class="row"><a class="btn small" href="/gigs/">Open the gig menu</a><button type="button" class="btn small ghost" data-go="chat">Ask which gig fits</button></div></section>
+<section class="card stack"><h2 style="font-size:18px">Stopping a gig</h2><p class="muted" style="margin:0;font-size:14px">Stop a monthly gig anytime by telling us at least 7 days before your next bill. A yearly plan can be refunded only within its first 14 days. To stop one, message the team.</p><div class="row"><button type="button" class="btn small ghost" data-go="chat">Message the team</button></div></section>
 </section>
 
 <section data-v="services" class="stack" hidden>
@@ -210,7 +214,7 @@
 
 <section class="card stack"><h2 style="font-size:18px">How billing works</h2>
 <ol class="steps-list">
-<li><strong>Gigs renew on their own date.</strong> Each monthly or yearly gig gets a renewal invoice here before its next payment date.</li>
+<li><strong>Gigs renew on their own date.</strong> Each monthly or yearly gig gets a renewal invoice here before its next payment date. Stop a monthly gig anytime by telling us at least 7 days before your next bill. A yearly plan can be refunded only within its first 14 days.</li>
 <li><strong>Agree bigger work.</strong> For a custom system we send a proposal with the price and timeline first.</li>
 <li><strong>Get your invoice.</strong> It appears here, usually a deposit to start, then the balance at launch.</li>
 <li><strong>Pay your way.</strong> Online by card or Mobile Money, or by a direct Mobile Money or bank transfer. You can pay part of an invoice, such as your deposit.</li>

@@ -1,18 +1,34 @@
 // Lytmoz app helper: makes the Client HQ and HQ open fast and survive weak data.
-// Pages: network first, saved copy if offline. Static files: saved copy first.
-// Database and login requests are never stored.
+// Pages: network first, but if the network takes more than 4 seconds the saved copy opens (and the new one is saved for
+// next time). Static files: saved copy first. Database and login requests are never stored.
+// Older copies of a file (an earlier ?v= or an earlier HQ code file) are cleared, so the phone keeps one copy of each.
 // Phone alerts: a push from HQ's push-send function shows as a notification; tapping it opens the HQ screen it names.
 // The small top-bar icon (badge) is a one-colour Lytmoz mark, because Android draws badges as one-colour shapes.
-const CACHE = 'lytmoz-app-v35';
-const SHELL = ['/portal.html', '/admin.html', '/config.js?v=4', '/assets/api.js?v=4', '/assets/chat.js?v=3', '/assets/app.css?v=28',
+const CACHE = 'lytmoz-app-v36';
+const SHELL = ['/portal.html', '/admin.html',
   '/assets/favicon.svg', '/assets/icon-192.png', '/assets/hq-192.png', '/assets/hq-badge-96.png', '/offline.html'];
+const PAGE_WAIT = 4000;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(tidy).then(() => self.clients.claim()));
 });
+// One copy per file: keep the newest of /x.js?v=1, /x.js?v=2 … and of /assets/page/admin-<code>.js.
+function sameFile(u) { const m = /^(\/assets\/page\/[a-z0-9-]+?)-[0-9a-f]{12}\.js$/.exec(u.pathname); return m ? m[1] : u.search ? u.origin + u.pathname : ''; }
+function tidy() {
+  return caches.open(CACHE).then((c) => c.keys().then((reqs) => {
+    const seen = new Map(), gone = [];
+    reqs.slice().reverse().forEach((r) => { // cache order is the order stored, so walk from the newest
+      const k = sameFile(new URL(r.url)); if (!k) return;
+      const n = (seen.get(k) || 0) + 1; seen.set(k, n);
+      if (n > (k.indexOf('/assets/page/') === 0 ? 2 : 1)) gone.push(r); // HQ's code file: keep the one before too, for a saved page
+    });
+    return Promise.all(gone.map((r) => c.delete(r)));
+  })).catch(() => {});
+}
+let tidyT = 0;
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -22,9 +38,19 @@ self.addEventListener('fetch', (e) => {
   const isStatic = url.origin === location.origin || url.hostname === 'cdn.jsdelivr.net' || url.hostname.includes('fonts.g');
   if (!isStatic) return;
   if (isPage) {
-    e.respondWith(fetch(req).then((res) => {
-      const copy = res.clone(); caches.open(CACHE).then((c) => c.put(url.pathname, copy)); return res;
-    }).catch(() => caches.match(url.pathname).then((r) => r || caches.match('/offline.html'))));
+    const net = fetch(req).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(url.pathname, copy)); }
+      return res;
+    });
+    e.waitUntil(net.catch(() => {}));
+    e.respondWith(new Promise((resolve) => {
+      let done = false;
+      const fallback = () => caches.match(url.pathname).then((r) => r || caches.match('/offline.html'));
+      const t = setTimeout(() => caches.match(url.pathname).then((r) => { if (r && !done) { done = true; resolve(r); } }), PAGE_WAIT);
+      net.then((res) => { clearTimeout(t); if (!done) { done = true; resolve(res); } },
+        () => { clearTimeout(t); if (!done) { done = true; resolve(fallback()); } });
+    }));
+    clearTimeout(tidyT); tidyT = setTimeout(tidy, 20000);
     return;
   }
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {

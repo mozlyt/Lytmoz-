@@ -34,7 +34,10 @@ test('portal shows the team, has no client-to-client switch, and HQ sends the em
   assert.ok(admin.includes("sb.rpc('client_contacts_admin')") && admin.includes("sb.rpc('set_gig_team'"));
 });
 
-test('bridge edge checks pass', () => {
+// Needs Node 22.6 or newer to read TypeScript; CI on Node 20 skips it. Run by hand:
+// node --experimental-strip-types --no-warnings tests/edge/client_bridge_test.mjs
+const [maj, min] = process.versions.node.split('.').map(Number);
+test('bridge edge checks pass', { skip: maj < 22 || (maj === 22 && min < 6) ? 'needs Node 22.6+' : false }, () => {
   const out = execFileSync(process.execPath, ['--experimental-strip-types', '--no-warnings', new URL('./edge/client_bridge_test.mjs', import.meta.url).pathname], { encoding: 'utf8' });
   assert.match(out, / 0 failed/);
 });

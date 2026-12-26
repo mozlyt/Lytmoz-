@@ -151,6 +151,9 @@ test("When Gemini is busy, the AI retries once and then tries other free Gemini 
   assert.match(ts, /const tries = \[model, model, \.\.\.GEMINI_FALLBACKS\.filter/);
   assert.match(ts, /if \(i < 2 && !err\.busy\) throw e;/);
   assert.match(ts, /high demand\|overloaded/);
+  // each try has its own time limit, so one slow Gemini model can't use up the whole wait
+  assert.match(ts, /AbortSignal\.any\(\[signal, own\]\)/);
+  assert.match(ts, /if \(own\.aborted\) \{ if \(i === 0\) i\+\+; continue; \}/);
 });
 
 test("Owner app Phase 1: database guards and screens stay owner-only and append-only", async () => {

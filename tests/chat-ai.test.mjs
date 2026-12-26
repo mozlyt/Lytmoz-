@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const sql = read('supabase/migrations/20261226230000_chat_ai.sql'), door = read('supabase/bridges/mozlyt/chat-ai.sql'), fn = read('supabase/functions/chat-ai/index.ts'), app = read('assets/mail-app.js');
-const L = await import('../supabase/functions/chat-ai/logic.ts');
+const hasTs = !!process.features.typescript;
+const L = hasTs ? await import('../supabase/functions/chat-ai/logic.ts') : null;
+const ts = { skip: !hasTs && 'needs Node with TypeScript support' };
 
 const U = '11111111-2222-3333-4444-555555555555';
 const msg = (id, body, admin = false, ai = false, at = '2026-12-26T10:00:00Z') => ({ id, from_admin: admin, from_ai: ai, body, created_at: at });
@@ -26,7 +28,7 @@ function deps(over = {}) {
 }
 const call = (d, body = { user: U, id: 5 }, key = 'good-key-'.padEnd(48, 'x')) => L.handle(new Request('https://x/chat-ai', { method: 'POST', headers: { 'x-chat-key': key, 'content-type': 'application/json' }, body: JSON.stringify(body) }), d);
 
-test('answers a product question from the catalogue, introducing itself the first time', async () => {
+test('answers a product question from the catalogue, introducing itself the first time', ts, async () => {
   const { d, log } = deps();
   const r = await call(d); assert.equal(r.status, 200);
   assert.equal(log.replies.length, 1);
@@ -38,7 +40,7 @@ test('answers a product question from the catalogue, introducing itself the firs
   assert.equal(log.done[0][4], false);
 });
 
-test('a wrong key, a bad body or the assistant switched off does nothing', async () => {
+test('a wrong key, a bad body or the assistant switched off does nothing', ts, async () => {
   const { d, log } = deps();
   assert.equal((await call(d, { user: U, id: 5 }, 'wrong')).status, 401);
   assert.equal((await call(d, { user: 'x', id: 5 })).status, 400);
@@ -47,7 +49,7 @@ test('a wrong key, a bad body or the assistant switched off does nothing', async
   assert.equal(log.replies.length + off.log.replies.length, 0);
 });
 
-test('stays out when the message was already answered or a person from the team is in the chat', async () => {
+test('stays out when the message was already answered or a person from the team is in the chat', ts, async () => {
   const a = deps({ peek: async () => ({ name: '', messages: [msg(5, 'hi'), msg(6, 'Hello!', true)] }) });
   assert.deepEqual(await (await call(a.d)).json(), { skipped: 'answered' });
   const b = deps({ peek: async () => ({ name: '', messages: [msg(4, 'Kofi here', true, false, '2026-12-26T09:00:00Z'), msg(5, 'ok and the price?')] }) });
@@ -57,7 +59,7 @@ test('stays out when the message was already answered or a person from the team 
   assert.equal(a.log.replies.length + b.log.replies.length, 0);
 });
 
-test('hands over without asking the AI when the customer wants a person, money went wrong, or the chat is long', async () => {
+test('hands over without asking the AI when the customer wants a person, money went wrong, or the chat is long', ts, async () => {
   for (const [text, today] of [['Can I talk to a real person please', 0], ['I paid but my order never arrived, I want a refund', 0], ['and the colour?', 8]]) {
     const { d, log } = deps({ peek: async () => ({ name: 'Yaw', messages: [msg(5, text)] }), begin: async () => ({ go: true, notes: '', replies_today: today }) });
     await call(d);
@@ -67,7 +69,7 @@ test('hands over without asking the AI when the customer wants a person, money w
   }
 });
 
-test('hands over when the AI says so, fails or answers in a form it cannot read', async () => {
+test('hands over when the AI says so, fails or answers in a form it cannot read', ts, async () => {
   const a = deps({ ai: async () => ({ text: '{"reply":"Let me check with the team.","handover":true,"reason":"Asks about bulk wholesale terms"}', model: 'm' }) });
   await call(a.d); assert.equal(a.log.done[0][4], true); assert.equal(a.log.done[0][5], 'Asks about bulk wholesale terms');
   const b = deps({ ai: async () => { throw new Error('Gemini: busy'); } });
@@ -76,7 +78,7 @@ test('hands over when the AI says so, fails or answers in a form it cannot read'
   await call(c.d); assert.equal(c.log.done[0][4], true);
 });
 
-test('cleans the reply: no outside links, no card numbers, no markdown; a newer message wins', async () => {
+test('cleans the reply: no outside links, no card numbers, no markdown; a newer message wins', ts, async () => {
   assert.equal(L.clean('**Buy** here https://evil.example/pay or https://mozlyt.com/shop.html'), 'Buy here or https://mozlyt.com/shop.html');
   assert.equal(L.clean('Card 4111 1111 1111 1111 ok'), 'Card ok');
   const { d, log } = deps({ reply: async () => ({ sent: false }) });

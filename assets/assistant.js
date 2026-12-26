@@ -40,7 +40,7 @@
       return '<div class="ai-msg ' + (m.role === 'user' ? 'me' : 'bot') + (m.err ? ' err' : '') + '">' + (m.role === 'user' ? esc(m.content).replace(/\n/g, '<br>') : fmt(m.content)) +
         (m.role === 'assistant' && !m.err ? '<button type="button" class="ai-copy" data-ai-copy-i="' + i + '">Copy</button>' : '') + '</div>';
     }).join('') + (A.busy ? '<div class="ai-msg bot ai-typing"><span></span><span></span><span></span></div>' : '')
-      : '<div class="ai-empty"><strong>How can I help with your work today?</strong>' + ['Plan my tasks for today', 'Write a polite WhatsApp reply to a client asking for an update', 'Explain how to put a website on Cloudflare Pages', 'Check this HTML for mistakes'].map(function (q) { return '<button type="button" data-ai-q="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') + '</div>';
+      : '<div class="ai-empty"><strong>How can I help with your work today?</strong>' + (A.owner ? ['What needs me today?'] : []).concat(['Plan my tasks for today', 'Write a polite WhatsApp reply to a client asking for an update', 'Explain how to put a website on Cloudflare Pages', 'Check this HTML for mistakes']).map(function (q) { return '<button type="button" data-ai-q="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') + '</div>';
     log.scrollTop = log.scrollHeight;
   }
   function show(on) {
@@ -130,11 +130,13 @@
     return sb.auth.getUser().then(function (r) {
       A.uid = r.data.user && r.data.user.id; if (!A.uid) return;
       return sb.rpc('ai_access').then(function (res) {
-        var a = res.data || {}; A.ok = !!a.chat;
+        var a = res.data || {}; A.ok = !!a.chat; A.owner = !!a.owner;
         if (!A.ok) { var f = $('ai-fab'); if (f) f.hidden = true; return; }
         mount(); restore(); $('ai-fab').hidden = false; placeFab();
       });
     }).catch(function () {});
   }
-  window.LZAssist = { start: start };
+  // ask(q): opens the chat and asks q (the Owner's desk uses it for "What needs me today?"). False when Ask AI is off.
+  function ask(q) { if (!A.ok || !$('ai-panel')) return false; show(true); send(q); return true; }
+  window.LZAssist = { start: start, ask: ask };
 })();

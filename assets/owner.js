@@ -52,7 +52,7 @@
 
   // ---------- shell ----------
   function open(page) {
-    O.page = PAGES.some(function (p) { return p[0] === page; }) ? page : 'dash';
+    O.page = PAGES.some(function (p) { return p[0] === page; }) ? page : PAGES[0][0]; // the first tab (the Owner's desk) opens by default
     var box = $('owner-view'); if (!box) return;
     $('owner-tabs').innerHTML = PAGES.map(function (p) { return '<button type="button" class="own-tab" data-go="owner:' + p[0] + '" aria-current="' + (O.page === p[0] ? 'page' : 'false') + '">' + ICN(p[1]) + '<span>' + p[2] + (p[0] === 'approvals' && O.waiting ? ' <b class="own-n">' + O.waiting + '</b>' : '') + '</span></button>'; }).join('');
     box.innerHTML = '<p class="muted">Loading…</p>';
@@ -308,10 +308,11 @@
   function start() {
     return sb.auth.getUser().then(function (r) { O.uid = r.data.user && r.data.user.id; return loadInbox(); }).catch(function () {});
   }
-  // Lets another file add an Owner page: the tab goes before "Monthly report".
-  function addPage(id, icon, label, page) {
+  // Lets another file add an Owner page: the tab goes before "Monthly report", or first when first is true
+  // (the Owner's desk, 27 Dec 2026, which is then the page the Owner app opens on).
+  function addPage(id, icon, label, page, first) {
     if (EXT[id]) return; EXT[id] = page;
-    var at = PAGES.map(function (p) { return p[0]; }).indexOf('report');
+    var at = first ? 0 : PAGES.map(function (p) { return p[0]; }).indexOf('report');
     PAGES.splice(at < 0 ? PAGES.length : at, 0, [id, icon, label]);
   }
   function addDash(d) { DASH.push(d); }

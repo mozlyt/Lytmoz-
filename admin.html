@@ -9,6 +9,8 @@
 <link rel="icon" href="/assets/favicon.svg?v=3" type="image/svg+xml">
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/hq-180.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/app.css?v=76">
 <link rel="manifest" href="/hq.webmanifest">
@@ -445,11 +447,20 @@
 <script src="assets/owner-ctl.js?v=2"></script>
 <script src="assets/owner-desk.js?v=1"></script>
 <script src="assets/timeoff.js?v=4"></script>
+<script src="assets/push-alerts.js?v=3"></script>
+<script src="assets/crm-app.js?v=3"></script>
+<script src="assets/lz-layout.js?v=1"></script>
+<script src="assets/governance.js?v=8"></script>
+<script src="assets/admin-code.js?v=1"></script>
+<!-- HQ opens faster (26 Dec 2026): the home screen needs only the scripts above. The apps' own code below loads in the
+     background once HQ is on screen (same order, so each app still finds what it needs), and an app opened sooner waits
+     for it. Add a new app's script inside this template, not above it, unless the home screen or sign-in needs it. -->
+<style>body.lz-later-wait::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;z-index:9999;background:linear-gradient(90deg,transparent,var(--copper,#C98A5E),transparent);background-size:50% 100%;background-repeat:no-repeat;animation:lzLater 1s linear infinite}@keyframes lzLater{from{background-position:-50% 0}to{background-position:150% 0}}body.lz-later-wait [data-panel]:not([hidden]){opacity:.55;transition:opacity .2s}</style>
+<template id="lz-later">
 <script src="assets/employees-contracts-app.js?v=2"></script>
 <script src="assets/attendance-shifts-app.js?v=1"></script>
 <script src="assets/learning-skills-app.js?v=1"></script>
 <script src="assets/notifications-center-app.js?v=2"></script>
-<script src="assets/push-alerts.js?v=3"></script>
 <script src="assets/fixed-assets-app.js?v=1"></script>
 <script src="assets/service-contracts-app.js?v=2"></script>
 <script src="assets/email-marketing-app.js?v=3"></script>
@@ -459,13 +470,9 @@
 <script src="assets/surveys-feedback-app.js?v=2"></script>
 <script src="assets/mail-app.js?v=8"></script>
 <script src="assets/loyalty-gift-cards-app.js?v=1"></script>
-<script src="assets/crm-app.js?v=3"></script>
 <script src="assets/product-lifecycle-app.js?v=1"></script>
 <script src="assets/repairs-returns-app.js?v=1"></script>
 <script src="assets/shipping-delivery-app.js?v=1"></script>
-<script src="assets/lz-layout.js?v=1"></script>
-<script src="assets/governance.js?v=8"></script>
-<script src="assets/admin-code.js?v=1"></script>
 <script src="assets/projects-app.js?v=4"></script>
 <script src="assets/timesheets-app.js?v=2"></script>
 <script src="assets/planning-app.js?v=2"></script>
@@ -526,6 +533,38 @@
 <script src="assets/blog-app.js?v=2"></script>
 <script src="assets/esg-app.js?v=1"></script>
 <script src="assets/equity-app.js?v=1"></script>
+</template>
+<script>
+window.LZLazy = (function () {
+  var api = { done: false, ready: ready }, p = null;
+  function ready() {
+    if (p) return p;
+    var t = document.getElementById('lz-later'), list = t ? [].slice.call(t.content.querySelectorAll('script[src]')) : [];
+    document.body.classList.add('lz-later-loading');
+    p = new Promise(function (done) {
+      var left = list.length; if (!left) return done();
+      list.forEach(function (s) {
+        var x = document.createElement('script'); x.src = s.getAttribute('src'); x.async = false; // run in the listed order
+        x.onload = x.onerror = function () { if (--left === 0) done(); };
+        document.body.appendChild(x);
+      });
+    }).then(function () { api.done = true; document.body.classList.remove('lz-later-loading'); });
+    return p;
+  }
+  // A staff member who taps an app in the menu before its code is here gets that app opened as soon as it arrives.
+  var lastTap = null;
+  document.addEventListener('click', function (e) {
+    if (api.done || !document.body.classList.contains('staff-mode')) return;
+    var b = e.target.closest && e.target.closest('.nav-i[data-tab]'); if (!b) return;
+    lastTap = b; ready().then(function () {
+      if (lastTap !== b) return; lastTap = null;
+      var sec = document.querySelector('[data-panel="' + b.dataset.tab + '"]'); if (sec && !sec.hidden) b.click();
+    });
+  }, true);
+  window.addEventListener('load', function () { setTimeout(ready, 3000); }); // at the latest a moment after the page has loaded
+  return api;
+})();
+</script>
 <script>
 (function () {
   var WORK_DOMAIN = 'lytmoz.com', WORK_RE = /@lytmoz\.com$/i; // staff work addresses (HQ's own inbox)
@@ -545,6 +584,10 @@
     if (p.role === 'admin') return Promise.resolve('owner');
     return sb.rpc('my_org_role').then(function (r) { return r.data || null; }, function () { return null; });
   }
+  var staffDone = {};
+  function staffEntries() { // each app's own entry in a staff member's menu, once per sign-in
+    ['LZProjects', 'LZHelpdesk', 'LZWebsites', 'LZWork', 'LZShop'].forEach(function (n) { if (!staffDone[n] && window[n] && window[n].staffEntry) { staffDone[n] = 1; window[n].staffEntry(); } });
+  }
   function showApp(p, role) {
     var savedNav = navSaved(); // the screen this tab was on before a refresh (or a fresh sign-in in the same tab)
     co.me = p; co.role = role || 'owner';
@@ -562,11 +605,8 @@
       if (!navResume(savedNav, false)) { try { history.replaceState(navSnap(), ''); } catch (x) {} }
       if (window.LZStudio) LZStudio.start();
       if (window.LZAssist) LZAssist.start();
-      if (window.LZProjects) LZProjects.staffEntry();
-      if (window.LZHelpdesk) LZHelpdesk.staffEntry();
-      if (window.LZWebsites) LZWebsites.staffEntry();
-      if (window.LZWork) LZWork.staffEntry();
-      if (window.LZShop) LZShop.staffEntry();
+      staffDone = {}; staffEntries(); // the apps whose code is still arriving add their menu entries when it is here
+      if (window.LZLazy && !LZLazy.done) LZLazy.ready().then(staffEntries);
       return;
     }
     document.body.classList.remove('staff-mode', 'is-head');
@@ -585,6 +625,7 @@
     $('today').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
     load();
     if (!navResume(savedNav, true)) { navReplaceNext = !!savedNav; goTo('home'); }
+    setTimeout(function () { if (window.LZLazy) LZLazy.ready(); }, 300); // the apps' code, once the home screen is up
   }
   function fail(e) { console.error(e); if (/JWT|session/i.test(e.message)) showLogin(); }
 
@@ -3298,6 +3339,9 @@
     var x = e.target.closest('.hq-nav .ws-b[data-go], [data-panel="notifications"] [data-go], #wsx-myday [data-go], #wsx-needs [data-go], #ws-view [data-ws-open][data-go]'); if (!x) return;
     e.preventDefault(); goTo(x.dataset.go);
   });
+  // Apps whose code loads after the home screen (the "lz-later" list): opening one before it has arrived waits for it.
+  var LATER_TABS = {};
+  'ap appraisals attendance audit av backup barcode blog budget cal creative cx datacleaning dataio datastorage design documents ec email emailmarketing employees equity esg events expenses fixedassets fleet forum fs hd hqstudio inventory kb kitchen learning loyalty mail maintenance manufacturing marketingautomation meetings money monitor notifications partners payroll pl plm pos pt purchase recruitment repairsreturns security servicecontracts shippingdelivery shopfloor sign sl socialmedia surveys td ts wb whatsapp workflow'.split(' ').forEach(function (t) { LATER_TABS[t] = 1; });
   function goTo(key) {
     var sk = key.split(':')[0]; if (sk === 'files' || sk === 'quality' || sk === 'requests') markSeen(sk);
     var p = key.split(':'), tab = p[0] === 'co' ? 'company' : p[0] === 'set' ? 'settings' : p[0], sub = p[1];
@@ -3314,6 +3358,17 @@
     if (tab === 'payments') { payView = 'home'; payPaint(); }
     if (tab === 'help') renderHelp();
     if (tab === 'home') renderHome(sub);
+    if (window.LZLazy && !LZLazy.done && LATER_TABS[tab]) { // this app's code is still arriving (it loads after the home screen): open it the moment it is here
+      document.body.classList.add('lz-later-wait');
+      LZLazy.ready().then(function () { document.body.classList.remove('lz-later-wait'); if (hqKey === key) openApp(tab, sub); });
+    } else openApp(tab, sub);
+    if (tab === 'menu') renderMenuEditor();
+    if (tab === 'chat' && hqChat) hqChat.refresh();
+    if (tab === 'staffchat') mountOwnerStaffChat();
+    markNav(key); ddClose(); sideOpen(false, true); navPush();
+    if (tab !== 'reports' || !sub) window.scrollTo(0, 0);
+  }
+  function openApp(tab, sub) { // each app's own screen code (assets/*-app.js)
     if (tab === 'owner' && window.LZOwner) LZOwner.open(sub);
     if (tab === 'cal' && window.LZCalendar) { if (!calendarMount) calendarMount = LZCalendar.mount($('cal-root'), { supabase: sb, userId: co.me.id }); else calendarMount.refresh(); }
     if (tab === 'ap' && window.LZAppointments) LZAppointments.open(sub);
@@ -3384,12 +3439,8 @@
     if ((tab === 'inventory' || tab === 'pos' || tab === 'expenses' || tab === 'money') && window.LZStockMoney) LZStockMoney.open(tab, sub);
     if (tab === 'studio' && window.LZStudio) LZStudio.open(sub ? 'build:' + sub : null);
     if (tab === 'email') { if (window.LZEmailLog) LZEmailLog.open(); else renderEmail(); }
-    if (tab === 'menu') renderMenuEditor();
-    if (tab === 'chat' && hqChat) hqChat.refresh();
-    if (tab === 'staffchat') mountOwnerStaffChat();
-    markNav(key); ddClose(); sideOpen(false, true); navPush();
-    if (tab !== 'reports' || !sub) window.scrollTo(0, 0);
   }
+
 
   // ===== Phone back button: every screen you open is one step back, like any app =====
   var navLock = false, navReplaceNext = false, navIgnorePop = false;

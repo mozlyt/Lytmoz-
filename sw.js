@@ -3,7 +3,7 @@
 // Database and login requests are never stored.
 // Phone alerts: a push from HQ's push-send function shows as a notification; tapping it opens the HQ screen it names.
 // The small top-bar icon (badge) is a one-colour Lytmoz mark, because Android draws badges as one-colour shapes.
-const CACHE = 'lytmoz-app-v32';
+const CACHE = 'lytmoz-app-v33';
 const SHELL = ['/portal.html', '/admin.html', '/config.js?v=4', '/assets/api.js?v=4', '/assets/chat.js?v=3', '/assets/app.css?v=28',
   '/assets/favicon.svg', '/assets/icon-192.png', '/assets/hq-192.png', '/assets/hq-badge-96.png', '/offline.html'];
 

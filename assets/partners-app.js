@@ -1,10 +1,12 @@
 // App 79 — Partners & Franchises: franchises, distributors, resellers, marketers and affiliates, who sits under whom,
 // agreements, and a commission ledger decided by someone other than the person who recorded it.
 // A partner can be linked to an HQ seller, so their Point of Sale sales and cash held show on the partner record.
+// Franchises tab (26 Dec 2026): franchises of connected businesses (MOZLYT), one page each, with the manager who gets
+// their requests and stock orders (fm_franchises, fm_set_manager; the list itself comes through the biz-bridge door).
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('Partners & Franchises', 'biz'), F = function () { return LZ.frame; };
-  var S = { data: null, error: null, tab: null };
+  var S = { data: null, error: null, tab: null, fr: null, frId: null, frMsg: null };
   var KINDS = { franchise: 'Franchise', distributor: 'Distributor', reseller: 'Reseller', marketer: 'Marketer', affiliate: 'Affiliate' };
   function rpc(fn, args) { return sb.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
   function friendly(e) { var m = e && e.message || 'Something went wrong.'; if (/schema cache|PGRST202|Could not find the function/i.test(m)) return 'Partners & Franchises needs its database update before it can be used.'; return m; }
@@ -12,7 +14,14 @@
   function money(cur, n) { return (cur || 'GHS') + ' ' + (Number(n) || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function cedi(n) { return money('GH₵', n).replace('GH₵ ', 'GH₵'); }
   function totals(o) { var k = Object.keys(o || {}); return k.length ? k.map(function (c) { return money(c, o[c]); }).join(' · ') : '—'; }
-  function load() { return rpc('partners_context').then(function (d) { S.data = d; S.error = null; }, function (e) { S.error = friendly(e); }); }
+  function load() { return Promise.all([rpc('partners_context'), rpc('fm_franchises').catch(function () { return null; })]).then(function (r) { S.data = r[0]; S.fr = r[1]; S.error = null; }, function (e) { S.error = friendly(e); }); }
+  function bridge(body) { // the connected business's door, through HQ's biz-bridge (the database decides who may)
+    return sb.auth.getSession().then(function (s) {
+      var h = { 'Content-Type': 'application/json', apikey: LZ.cfg.supabaseKey }; if (s.data.session) h.Authorization = 'Bearer ' + s.data.session.access_token;
+      return fetch(LZ.cfg.supabaseUrl + '/functions/v1/biz-bridge', { method: 'POST', headers: h, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'The business did not answer.'); return d; }); });
+    });
+  }
   function open(sub) { if (sub && /^[a-z]+$/.test(sub)) S.tab = sub; var r = root(); if (r) r.innerHTML = '<p class="muted">Loading partners…</p>'; load().then(paint); }
   function refresh() { if (LZ.frame && LZ.frame.refreshNeeds) LZ.frame.refreshNeeds(); return load().then(paint); }
   function paint() { var r = root(); if (r) r.innerHTML = render(); }
@@ -49,6 +58,47 @@
     return (S.data.can_manage ? '<div class="row lzf-actions">' + btn('data-pf-act="edit"', '+ Add partner', true) + '</div>' : '') +
       fr.table('pf-network', cols, rows, { search: 'Search name, code or territory', filters: [{ k: 'kind_key', label: 'Kind', options: Object.keys(KINDS).map(function (k) { return [k, KINDS[k]]; }) }, { k: 'status_key', label: 'Status', options: [['prospect', 'Prospect'], ['active', 'Active'], ['paused', 'Paused'], ['closed', 'Closed']] }], empty: 'No partners yet. Add your first franchise, distributor or marketer.', share: 'partners' });
   }
+
+  // ---------- Franchises (connected businesses) ----------
+  var REGION = (function () { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch (x) { return null; } })();
+  function flag(cc) { return /^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint.apply(null, cc.split('').map(function (c) { return 0x1F1E6 + c.charCodeAt(0) - 65; })) : ''; }
+  function country(cc) { if (!cc) return 'Country not set'; var n = REGION ? REGION.of(cc) : cc; return (flag(cc) + ' ' + (n || cc)).trim(); }
+  function frs() { return (S.fr && S.fr.franchises) || []; }
+  function fr1(id) { return frs().filter(function (f) { return String(f.id) === String(id); })[0]; }
+  function franchises() {
+    var fr = F(), list = frs(), pick = S.fr && S.fr.can_pick, refresh = S.fr && (S.fr.businesses || []).some(function (b) { return b.can_refresh; });
+    var open = list.reduce(function (n, f) { return n + (f.work || []).length; }, 0), none = list.filter(function (f) { return !f.manager_id && f.status !== 'closed'; });
+    var head = fr.kpis([{ label: 'Franchises', value: list.length }, { label: 'Open requests', value: open, tone: open ? 'warn' : '' }, { label: 'Without a manager', value: none.length, tone: none.length ? 'warn' : 'good' }]);
+    var msg = S.frMsg ? '<p class="msg ' + (S.frMsg[1] || 'ok') + '">' + esc(S.frMsg[0]) + '</p>' : '';
+    var acts = refresh ? '<div class="row lzf-actions">' + btn('data-pf-act="frsync"', 'Refresh from MOZLYT') + '</div>' : '';
+    var rows = list.map(function (f) {
+      var w = (f.work || []).length;
+      return '<button type="button" class="card" data-pf-fr="' + f.id + '" style="text-align:left;color:var(--text);font:inherit;width:100%;display:flex;flex-direction:column;gap:4px;cursor:pointer;padding:12px 14px">' +
+        '<span class="row between" style="gap:8px;flex-wrap:wrap"><strong style="min-width:0;overflow-wrap:anywhere">' + esc(f.name) + '</strong><span>' + pill(f.status) + (w ? ' <span class="pill amber">' + w + ' open</span>' : '') + '</span></span>' +
+        '<small class="muted">' + esc(country(f.country)) + ' · ' + esc(f.business_name || '') + '</small>' +
+        '<small>' + (f.manager ? 'Manager: <b>' + esc(f.manager) + '</b>' : '<span style="color:var(--warn,#b7791f)">No manager yet: requests come to the owner</span>') + '</small></button>';
+    }).join('');
+    return msg + head + acts + '<div class="stack" style="gap:8px">' + (rows || '<p class="muted">No franchise is connected yet.' + (refresh ? ' Tap Refresh from MOZLYT.' : '') + '</p>') + '</div>' +
+      '<p class="muted" style="font-size:13px">' + (pick ? 'Open a franchise to pick its manager. ' : '') + 'A franchise\'s marketing requests go to Social Media and its stock orders to Sales, straight to its manager with a phone alert.</p>';
+  }
+  function franchisePage(f) {
+    var fr = F(), pick = S.fr && S.fr.can_pick, w = f.work || [];
+    var msg = S.frMsg ? '<p class="msg ' + (S.frMsg[1] || 'ok') + '">' + esc(S.frMsg[0]) + '</p>' : '';
+    var back = '<button type="button" class="btn small ghost" data-pf-frback>← All franchises</button>';
+    var top = '<div class="card stack" style="gap:6px"><div class="row between" style="gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:20px">' + esc(f.name) + '</h3>' + pill(f.status) + '</div>' +
+      '<div>' + esc(country(f.country)) + '</div><small class="muted">' + esc([f.business_name, f.code, f.contact, f.phone].filter(Boolean).join(' · ')) + '</small></div>';
+    var miss = (f.jobs_missing || []).length ? '<p class="msg err" style="margin:0">' + esc(f.manager) + ' does not have the job ' + (f.jobs_missing || []).map(function (j) { return '"' + j + '"'; }).join(' and ') + ' yet, so that work still comes to the owner. Give it to them in Position Catalogue.</p>' : '';
+    var mgr = '<div class="card stack" style="gap:8px"><strong>Manager</strong>' +
+      (f.manager ? '<div style="font-size:18px">' + esc(f.manager) + '</div><small class="muted">Gets this franchise\'s requests and stock orders, with a phone alert. The franchise sees this name on its dashboard.</small>'
+                 : '<div>No manager yet</div><small class="muted">Until you pick one, this franchise\'s requests come to the owner.</small>') + miss +
+      (pick ? '<div class="row" style="gap:8px;flex-wrap:wrap">' + btn('data-pf-act="frmgr" data-id="' + f.id + '"', f.manager ? 'Change manager' : 'Pick a manager', true) + (f.manager ? ' ' + btn('data-pf-act="frclear" data-id="' + f.id + '"', 'Remove manager') : '') + '</div>' : '') + '</div>';
+    var work = w.length ? w.map(function (c) {
+      return '<div class="card stack" style="gap:4px;padding:12px 14px"><div class="row between" style="gap:8px;flex-wrap:wrap"><strong style="min-width:0;overflow-wrap:anywhere">' + esc(c.title) + '</strong>' +
+        (c.status ? pill(c.status) : '') + '</div><small class="muted">' + esc(c.label) + ' · in ' + esc(c.app) + ' · ' + esc(c.assignee ? 'with ' + c.assignee : 'not taken yet') + (c.overdue ? ' · overdue' : '') + '</small>' +
+        (c.link ? '<div>' + btn('data-go="' + esc(c.link) + '"', 'Open in ' + c.app) + '</div>' : '') + '</div>';
+    }).join('') : '<p class="muted">Nothing open from this franchise.</p>';
+    return msg + '<div class="row">' + back + '</div>' + top + mgr + '<h3 style="margin:8px 0 0">Open requests</h3><div class="stack" style="gap:8px">' + work + '</div>';
+  }
   function decideBtns(c) {
     if (c.can_decide) return btn('data-pf-act="approve" data-id="' + c.id + '"', 'Approve', true) + ' ' + btn('data-pf-act="void" data-id="' + c.id + '"', 'Void');
     if (c.can_pay) return btn('data-pf-act="paid" data-id="' + c.id + '"', 'Mark paid', true) + ' ' + btn('data-pf-act="void" data-id="' + c.id + '"', 'Void');
@@ -70,12 +120,30 @@
     if (!S.data) return '<p class="muted">Loading…</p>';
     var fr = F(), v = fr.viewFor(S.data.can_manage || S.data.can_commission);
     var waiting = (S.data.commissions || []).filter(function (c) { return c.can_decide || c.can_pay; }).length;
-    var tabs = (v === 'overseer' ? [['overview', 'Overview']] : []).concat([['network', 'Partners'], ['commissions', 'Commissions', waiting]]);
-    if (!S.tab || !tabs.some(function (t) { return t[0] === S.tab; })) S.tab = tabs[0][0];
-    var body = S.tab === 'overview' ? overview() : S.tab === 'commissions' ? commissions() : network();
+    var frOpen = frs().reduce(function (n, f) { return n + (f.work || []).length; }, 0);
+    var tabs = (v === 'overseer' ? [['overview', 'Overview']] : []).concat(S.fr ? [['franchises', 'Franchises', frOpen]] : []).concat([['network', 'Partners'], ['commissions', 'Commissions', waiting]]);
+    if (!S.tab || !tabs.some(function (t) { return t[0] === S.tab; })) S.tab = frs().length ? 'franchises' : tabs[0][0];
+    var body = S.tab === 'overview' ? overview() : S.tab === 'franchises' ? (S.frId && fr1(S.frId) ? franchisePage(fr1(S.frId)) : franchises()) : S.tab === 'commissions' ? commissions() : network();
     return '<div class="lzf">' + fr.tabs(tabs, S.tab, 'data-pf-tab') + body + '<details class="muted" style="font-size:13px"><summary>What this app does and does not do</summary><p>Partners & Franchises keeps the partner network, agreements and a commission ledger. Commissions are evidence: someone other than the recorder approves them, and only a person who approves payments marks them paid. It does not send money, create partner logins or sign agreements.</p></details></div>';
   }
+  function setManager(f, who) { // HQ first; then the franchise's dashboard shows the name (a failure there is said, not hidden)
+    return rpc('fm_set_manager', { partner_id_: f.id, person_: who }).then(function (r) {
+      var said = (r.moved ? r.moved + ' open item' + (r.moved > 1 ? 's' : '') + ' moved to them. ' : '');
+      return bridge({ business: r.business, part: 'franchises', action: 'manager', item: r.ref, args: { p_franchise: r.ref, p_name: r.manager || '' } })
+        .then(function () { S.frMsg = [(who ? 'Manager saved. ' : 'Manager removed. ') + said + f.name + ' sees it on its dashboard.', 'ok']; },
+              function () { S.frMsg = [(who ? 'Manager saved in HQ. ' : 'Manager removed in HQ. ') + said + 'The franchise dashboard was not updated yet. Save again later.', 'err']; })
+        .then(refresh);
+    });
+  }
   var ACT = {
+    frsync: function () { var b = ((S.fr && S.fr.businesses) || []).filter(function (x) { return x.can_refresh; });
+      return Promise.all(b.map(function (x) { return bridge({ business: x.business, part: x.part, action: 'list', args: {} }); })).then(function () { S.frMsg = ['Franchise list is up to date.', 'ok']; return refresh(); }, function (e) { S.frMsg = [friendly(e), 'err']; paint(); }); },
+    frmgr: function (b) { var f = fr1(b.dataset.id); if (!f) return;
+      return UI.ask({ title: 'Manager for ' + f.name, body: 'Their requests and stock orders go straight to this person, with a phone alert. Open ones move to them now.', fields: [
+        { name: 'who', label: 'Manager', type: 'select', options: ((S.fr && S.fr.people) || []).map(function (p) { return [p.id, p.name + (p.owner ? ' (owner)' : '')]; }), value: f.manager_id || '' }],
+        action: 'Save manager', run: function (v) { return setManager(f, v.who || null); } }); },
+    frclear: function (b) { var f = fr1(b.dataset.id); if (!f) return;
+      return UI.confirm({ title: 'Remove ' + (f.manager || 'the manager') + ' as manager?', points: ['New requests from ' + f.name + ' then come to the owner.', 'Work they already hold stays with them.'], action: 'Remove manager', run: function () { return setManager(f, null); } }); },
     edit: function (b) {
       var p = b.dataset.id ? partner(b.dataset.id) : null, others = (S.data.partners || []).filter(function (x) { return !p || x.id !== p.id; });
       return UI.ask({ title: p ? 'Edit ' + p.name : 'Add a partner', fields: [
@@ -112,8 +180,10 @@
     void: function (b) { return UI.ask({ title: 'Void this commission?', danger: true, fields: [{ name: 'note', label: 'Why? (the recorder sees this)', type: 'textarea', required: true, min: 3, maxlength: 500 }], action: 'Void', cancel: 'Back', run: function (v) { return rpc('partners_commission_decide', { commission_id_: Number(b.dataset.id), decision_: 'void', note_: v.note }); }, done: 'Commission voided.', after: refresh }); }
   };
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-pf-tab],[data-pf-act],[data-pf-retry]'); if (!b || !b.closest('[data-panel="partners"]')) return;
-    if (b.dataset.pfTab) { S.tab = b.dataset.pfTab; paint(); return; }
+    var b = e.target.closest && e.target.closest('[data-pf-tab],[data-pf-act],[data-pf-retry],[data-pf-fr],[data-pf-frback]'); if (!b || !b.closest('[data-panel="partners"]')) return;
+    if (b.dataset.pfTab) { S.tab = b.dataset.pfTab; S.frId = null; S.frMsg = null; paint(); return; }
+    if (b.dataset.pfFr) { S.frId = b.dataset.pfFr; S.frMsg = null; paint(); window.scrollTo(0, 0); return; }
+    if (b.dataset.pfFrback !== undefined) { S.frId = null; S.frMsg = null; paint(); return; }
     if (b.dataset.pfRetry !== undefined) { open(S.tab); return; }
     var f = ACT[b.dataset.pfAct]; if (f) { e.preventDefault(); f(b); }
   });

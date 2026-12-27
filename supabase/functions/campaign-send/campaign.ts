@@ -3,7 +3,10 @@
 export type Fetch = (url: string, init?: any) => Promise<{ ok: boolean; status: number; json: () => Promise<any> }>;
 export const API = "https://api.resend.com";
 
-export type Item = { send_id: number; to: string; from: string; subject: string; preview?: string | null; body: string; text: string; unsubscribe: string; org: string };
+export type Item = { send_id: number; to: string; from: string; subject: string; preview?: string | null; body: string; text: string; unsubscribe: string; org: string;
+  html?: string; provider?: string };
+// An order update for a buyer (the database writes the whole email in the company's brand kit).
+export type OrderItem = { update_id: number; to: string; from: string; subject: string; text: string; html: string; provider?: string };
 export type Result = { send_id: number; ok: boolean; provider_id?: string; retry?: boolean; error?: string };
 
 function headers(key: string, idem?: string) {
@@ -36,8 +39,32 @@ export function emailHtml(it: Item) {
     '<p style="max-width:560px;font-size:12px;color:#7d6f60;line-height:1.5;margin:16px auto 0">You get this email because you agreed to hear from ' + esc(it.org) +
     '.<br><a href="' + esc(it.unsubscribe) + '" style="color:#7d6f60">Unsubscribe</a></p></td></tr></table></body></html>';
 }
+// The database now writes each campaign email in its company's brand kit (it.html); the plain layout is the fallback.
 export function payload(it: Item) {
-  return { from: it.from, to: [it.to], subject: it.subject, text: it.text, html: emailHtml(it), headers: { "List-Unsubscribe": "<" + it.unsubscribe + ">" } };
+  const html = typeof it.html === "string" && it.html.startsWith("<!doctype html>") ? it.html : emailHtml(it);
+  return { from: it.from, to: [it.to], subject: it.subject, text: it.text, html, headers: { "List-Unsubscribe": "<" + it.unsubscribe + ">" } };
+}
+
+// Groups the items by the Resend key that sends them ("resend" when none is named).
+export function byProvider<T extends { provider?: string }>(items: T[]): Map<string, T[]> {
+  const m = new Map<string, T[]>();
+  for (const it of items) { const p = /^[a-z_]{2,40}$/.test(String(it.provider || "")) ? String(it.provider) : "resend"; if (!m.has(p)) m.set(p, []); m.get(p)!.push(it); }
+  return m;
+}
+
+// Order updates go one by one (there are few), each with its own guard so a retry never sends it twice.
+export async function sendOrders(f: Fetch, key: string, items: OrderItem[], pause = (_ms: number) => Promise.resolve()) {
+  const out: { update_id: number; ok: boolean; provider_id?: string; retry?: boolean; error?: string }[] = [];
+  for (const it of items) {
+    if (out.length) await pause(600);
+    let r;
+    try { r = await f(API + "/emails", { method: "POST", headers: headers(key, "ou-" + it.update_id), body: JSON.stringify({ from: it.from, to: [it.to], subject: it.subject, text: it.text, html: it.html }) }); }
+    catch (_) { out.push({ update_id: it.update_id, ok: false, retry: true, error: "Could not reach Resend." }); continue; }
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j?.id) out.push({ update_id: it.update_id, ok: true, provider_id: String(j.id) });
+    else out.push({ update_id: it.update_id, ok: false, retry: retryable(r.status), error: resendError(j, r.status) });
+  }
+  return out;
 }
 
 export async function sendOne(f: Fetch, key: string, it: Item): Promise<Result> {

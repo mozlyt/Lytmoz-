@@ -26,5 +26,5 @@ test('the screens tell the owner a self-approval is recorded', () => {
   for (const f of ['purchase-app', 'partners-app', 'workflow-app']) assert.match(read('assets/' + f + '.js'), /self_approval \? \[?'Nobody else can approve this, so your approval is written to the security log\.'/, f);
   assert.match(read('assets/budgets-app.js'), /S\.data\.sole_reviewer&&p\.created_by===S\.data\.me/);
   const admin = read('admin.html');
-  for (const s of ['budgets-app.js?v=3', 'partners-app.js?v=2', 'workflow-app.js?v=2', 'purchase-app.js?v=3']) assert.ok(admin.includes('assets/' + s), s);
+  for (const s of ['budgets-app.js?v=3', 'partners-app.js?v=3', 'workflow-app.js?v=2', 'purchase-app.js?v=3']) assert.ok(admin.includes('assets/' + s), s);
 });

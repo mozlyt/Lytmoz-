@@ -40,7 +40,7 @@
       return '<div class="ai-msg ' + (m.role === 'user' ? 'me' : 'bot') + (m.err ? ' err' : '') + '">' + (m.role === 'user' ? esc(m.content).replace(/\n/g, '<br>') : fmt(m.content)) +
         (m.role === 'assistant' && !m.err ? '<button type="button" class="ai-copy" data-ai-copy-i="' + i + '">Copy</button>' : '') + '</div>';
     }).join('') + (A.busy ? '<div class="ai-msg bot ai-typing"><span></span><span></span><span></span></div>' : '')
-      : '<div class="ai-empty"><strong>How can I help with your work today?</strong>' + ['Plan my tasks for today', 'Write a polite WhatsApp reply to a client asking for an update', 'Explain how to put a website on Cloudflare Pages', 'Check this HTML for mistakes'].map(function (q) { return '<button type="button" data-ai-q="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') + '</div>';
+      : '<div class="ai-empty"><strong>How can I help with your work today?</strong>' + (A.owner ? ['What needs me today?'] : []).concat(['Plan my tasks for today', 'Write a polite WhatsApp reply to a client asking for an update', 'Explain how to put a website on Cloudflare Pages', 'Check this HTML for mistakes']).map(function (q) { return '<button type="button" data-ai-q="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') + '</div>';
     log.scrollTop = log.scrollHeight;
   }
   function show(on) {
@@ -69,10 +69,23 @@
   var POS_KEY = 'lz-ai-fab-pos', drag = null, dragged = false;
   function moveFab(x, y) {
     var f = $('ai-fab'); if (!f) return null;
-    var m = 8, w = f.offsetWidth, h = f.offsetHeight;
-    x = Math.max(m, Math.min(x, innerWidth - w - m)); y = Math.max(m, Math.min(y, innerHeight - h - m));
+    var m = 8, w = f.offsetWidth, h = f.offsetHeight, top = fabTop() + m;
+    if (top > innerHeight - h - m) top = m;
+    x = Math.max(m, Math.min(x, innerWidth - w - m)); y = Math.max(top, Math.min(y, innerHeight - h - m));
     f.style.left = x + 'px'; f.style.top = y + 'px'; f.style.right = 'auto'; f.style.bottom = 'auto';
     return { x: x, y: y, w: w, h: h };
+  }
+  // Never over the top bar (name and Log out) or the phone menu bar, which stays at the top of the screen: the button
+  // keeps below where they sit when the page is at its top (27 Dec 2026).
+  var navRest = 0;
+  function fabTop() {
+    var y = window.scrollY || 0, t = 0, hd = document.querySelector('header.top'), nv = document.querySelector('.hq-nav'), ns;
+    if (hd && hd.offsetHeight && getComputedStyle(hd).display !== 'none') t = hd.getBoundingClientRect().bottom + y;
+    if (nv && nv.offsetHeight && (ns = getComputedStyle(nv)).display !== 'none' && ns.position === 'sticky' && ns.flexDirection === 'row') {
+      if (y < 2) navRest = nv.getBoundingClientRect().bottom;
+      t = Math.max(t + nv.offsetHeight, navRest);
+    }
+    return t;
   }
   function placeFab() {
     var f = $('ai-fab'), p = null; if (!f || f.hidden || !f.offsetWidth) return;
@@ -130,11 +143,13 @@
     return sb.auth.getUser().then(function (r) {
       A.uid = r.data.user && r.data.user.id; if (!A.uid) return;
       return sb.rpc('ai_access').then(function (res) {
-        var a = res.data || {}; A.ok = !!a.chat;
+        var a = res.data || {}; A.ok = !!a.chat; A.owner = !!a.owner;
         if (!A.ok) { var f = $('ai-fab'); if (f) f.hidden = true; return; }
-        mount(); restore(); $('ai-fab').hidden = false; placeFab();
+        mount(); restore(); $('ai-fab').hidden = false; placeFab(); setTimeout(placeFab, 1500); setTimeout(placeFab, 4000);
       });
     }).catch(function () {});
   }
-  window.LZAssist = { start: start };
+  // ask(q): opens the chat and asks q (the Owner's desk uses it for "What needs me today?"). False when Ask AI is off.
+  function ask(q) { if (!A.ok || !$('ai-panel')) return false; show(true); send(q); return true; }
+  window.LZAssist = { start: start, ask: ask };
 })();

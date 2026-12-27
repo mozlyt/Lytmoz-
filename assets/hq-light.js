@@ -17,6 +17,11 @@
     'body.hq-light .hq-main>.hq-bar,body.hq-light .hq-main>.dd{' + DARK_VARS + ';color:var(--text)}',
     'body.hq-light .hq-main>.hq-bar{border-radius:0 0 18px 18px}',
     'body.hq-light .lz-dlg-wrap{background:rgba(27,23,20,.45)}',
+    // Staff top bar (name, position, Log out) sits on the cream page, so it uses dark text (27 Dec 2026).
+    'body.hq-light header.top{' + LIGHT_VARS + ';color:var(--text);background:#F4EFE7}',
+    'body.hq-light header.top .brand span{color:#1B1714}body.hq-light header.top .brand .tag{color:#6E655C;border-color:#D8CCBC}',
+    'body.hq-light header.top #who{color:#3B332C;font-weight:600}',
+    'body.hq-light header.top .btn.ghost{background:#fff;color:#1B1714;border:1px solid #C9B8A4}body.hq-light header.top .btn.ghost:hover{border-color:#A8673A}',
     P + ' input,' + P + ' select,' + P + ' textarea{color-scheme:light}',
     P + ' .btn{background:#E2A97F;color:#2A170A}' + P + ' .btn:hover{background:#D99A6C;color:#2A170A}',
     P + ' .btn.ghost{background:#fff;color:#1B1714;border:1px solid #D8CCBC}' + P + ' .btn.ghost:hover{border-color:#C98A5E}',

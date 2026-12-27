@@ -286,3 +286,24 @@ Checks:
   draft, updated); a 7-day campaign planned for four platforms, a post picture made, a caption written again, a
   disease claim flagged, and two posts put in the calendar twice (two drafts, updated), with TikTok and WhatsApp left
   out because they have no channel. No screen scrolls sideways.
+## Franchise managers (26 Dec 2026)
+
+On throw-away local databases only (PostgreSQL 16, run as the `postgres` user):
+
+```sh
+createdb fm_hq; P="psql -q -d fm_hq -v ON_ERROR_STOP=1"
+$P -f tests/db/fixtures/franchise_managers_standin.sql -f supabase/proposals/connections-foundation.sql
+$P -v v1="$(git show <commit before this change>:supabase/bridges/mozlyt/description.json)" -f tests/db/fixtures/franchise_managers_live_state.sql
+$P -f supabase/migrations/20261227010000_franchise_managers.sql
+psql -d fm_hq -At -f tests/db/franchise_managers_test.sql          # 47 checks, rolled back
+
+createdb fm_mz; P="psql -q -d fm_mz -v ON_ERROR_STOP=1"            # roles anon and authenticated must exist
+$P -f tests/bridge/mozlyt_copy_schema.sql -f supabase/bridges/mozlyt/door.sql -f tests/bridge/mozlyt_franchise_desk_copy.sql \
+   -f supabase/bridges/mozlyt/chat-ai.sql -f supabase/bridges/mozlyt/franchise-desk.sql
+psql -d fm_mz -At -f tests/bridge/mozlyt_franchise_desk_test.sql   # 39 checks, rolled back
+psql -d fm_mz -At -f tests/bridge/mozlyt_door_test.sql             # the old door checks still pass (50)
+
+node --experimental-strip-types --no-warnings tests/edge/biz_hook_test.mjs   # 11 checks; writes rows into fm_hq and fm_mz
+```
+
+Browser pictures use `tests/ui/franchise-stub.js` on top of owner, gs, wave3, partners-data and work stubs.

@@ -114,16 +114,23 @@ async function callAI(provider: string, model: string, key: string, system: stri
     return { text, inT: d.usage?.input_tokens || 0, outT: d.usage?.output_tokens || 0, cut: d.stop_reason === "max_tokens", model };
   }
   if (provider === "gemini") {
-    // When Google says a model is busy ("high demand", 429/503), wait a moment and try the same model once more,
-    // then try the other free Gemini models in turn. Paid AIs are never used as a fallback.
+    // When Google says a model is busy ("high demand", 429/503) or it doesn't answer in time, try again, then try
+    // the other free Gemini models in turn. Each try gets its own share of the time, so one slow model can't use
+    // it all up. Paid AIs are never used as a fallback.
+    const deadline = Date.now() + timeoutMs;
+    const share = Math.round(timeoutMs * 0.35);
     const tries = [model, model, ...GEMINI_FALLBACKS.filter((m) => m !== model)];
     for (let i = 0; i < tries.length; i++) {
       if (i === 1) await new Promise((res) => setTimeout(res, 2000));
+      const left = deadline - Date.now();
+      if (left < 3000) break;
+      const own = AbortSignal.timeout(Math.min(share, left - 1000));
       try {
-        return { ...(await geminiOnce(tries[i], key, system, msgs, maxOut, signal)), model: tries[i] };
+        return { ...(await geminiOnce(tries[i], key, system, msgs, maxOut, AbortSignal.any([signal, own]))), model: tries[i] };
       } catch (e) {
         const err = e as GeminiError;
-        if (err.name === "TimeoutError" || err.name === "AbortError") throw e;
+        if (signal.aborted) throw e;                    // the whole request ran out of time
+        if (own.aborted) { if (i === 0) i++; continue; } // this model is too slow right now: skip its retry, try the next one
         // A real problem with the chosen model (a bad key, a bad request) is shown as it is.
         // A fallback model that is busy or missing is skipped.
         if (i < 2 && !err.busy) throw e;
@@ -161,6 +168,27 @@ async function testProvider(provider: string, key: string, ref: string | null): 
     return ok(r, (d) => "Token is " + (d?.result?.status || "active") + ".");
   }
   throw new Error("Unknown service");
+}
+
+// The Owner's desk (27 Dec 2026): owner_desk() as plain lines, so Ask AI answers "what needs me today?" from the same
+// live counts the desk shows. Only counts and the owner's own note go in; no customer names, emails or messages.
+function ownerDeskText(d: any): string {
+  const n = (x: unknown) => Number(x || 0);
+  const ticks: string[] = Array.isArray(d?.ticks) ? d.ticks : [];
+  const done = (k: string) => ticks.includes(k) ? " (ticked done today)" : "";
+  const late = (o: any) => n(o?.overdue) ? ", " + n(o.overdue) + " overdue" : "";
+  const quote = (t: unknown) => '"' + String(t || "").replace(/\s+/g, " ").slice(0, 500) + '"';
+  const lines = [
+    "What needs the owner today (live from HQ at " + String(d?.as_of || "").slice(11, 16) + " Accra time, " + String(d?.day || "") + "). The morning routine, in order:",
+    "1. Bell and Approvals: " + n(d?.approvals) + " waiting for the owner's decision; " + n(d?.bell?.unread) + " unread alerts (" + n(d?.bell?.urgent) + " high priority). Open Owner, Approvals, and the bell." + done("bell"),
+    "2. Sales: " + n(d?.sales?.open) + " MOZLYT customer orders open" + late(d?.sales) + " (overdue after 4 hours). Open Sales." + done("sales"),
+    "3. Appointments: " + n(d?.bookings?.open) + " MOZLYT bookings need a person" + late(d?.bookings) + " (overdue after 1 hour). Open Appointments." + done("bookings"),
+    "4. Email & Inbox: " + n(d?.mail?.open) + " open email conversations (" + n(d?.mail?.open_nobody) + " not taken by anyone, " + n(d?.mail?.unread) + " unread emails); " + n(d?.chats?.open) + " MOZLYT live chats waiting" + late(d?.chats) + "; " + n(d?.mail?.handed) + " chats the AI handed to a person. Open Email & Inbox." + done("inbox"),
+    "5. Partners & Franchises: " + n(d?.franchise?.open) + " franchise requests open" + late(d?.franchise) + ". Open Partners & Franchises." + done("franchise"),
+    "Evening: " + n(d?.evening?.since_morning) + " alerts since this morning (" + n(d?.evening?.unread) + " unread)" + done("evening_bell") + "; note for tomorrow: " + (d?.note ? quote(d.note) : "not written yet") + done("tomorrow") + ".",
+  ];
+  if (d?.last_note?.note) lines.push("The owner's note from " + String(d.last_note.day) + " for today: " + quote(d.last_note.note));
+  return lines.join("\n");
 }
 
 Deno.serve(async (req) => {
@@ -223,15 +251,17 @@ Deno.serve(async (req) => {
     const { data: tasks } = await asUser.from("work_items").select("title, instructions, status, due_on").eq("assignee", u.user.id)
       .in("status", ["assigned", "in_progress", "returned"]).order("due_on", { ascending: true, nullsFirst: false }).limit(8);
     const taskText = (tasks || []).map((t: any) => "- " + t.title + " (" + t.status.replace("_", " ") + (t.due_on ? ", due " + t.due_on : "") + ")" + (t.instructions ? ": " + String(t.instructions).slice(0, 300) : "")).join("\n");
+    let deskText = "";
+    if (access.owner) { const { data: desk, error: deskErr } = await asUser.rpc("owner_desk"); if (!deskErr && desk) deskText = ownerDeskText(desk); }
     const system = `You are the Lytmoz work assistant inside Lytmoz HQ. Lytmoz is a web, app and business-systems agency in Accra, Ghana. Lytmoz builds client sites with one GitHub repository per client, Cloudflare Pages hosting and Supabase as the backend.
 You are talking with ${me?.name || "a Lytmoz team member"}${access.owner ? " (the owner)" : ""}. Today is ${new Date().toISOString().slice(0, 10)}.
-${taskText ? "Their open tasks:\n" + taskText : "They have no open tasks right now."}
+${taskText ? "Their open tasks:\n" + taskText : "They have no open tasks right now."}${deskText ? "\n" + deskText : ""}
 Help them do their work well: plan tasks, write and improve client messages, proposals and website copy, explain technical steps, review and write code (HTML, CSS, JavaScript, SQL), and think through problems.
 Rules:
 - Never invent facts about clients, prices, deadlines or Lytmoz policies. If you do not know, say so and suggest asking their manager or the owner.
 - Never ask for, store or repeat passwords, API keys, card numbers or Mobile Money PINs. If someone pastes one, tell them to remove it and change it.
 - You cannot send messages, change HQ data or open websites. Give the steps or the text instead.
-- Keep answers clear, practical and short unless asked for detail. Use simple English suitable for Ghana.`;
+- Keep answers clear, practical and short unless asked for detail. Use simple English suitable for Ghana.${deskText ? "\n- When the owner asks what needs them today (in any words), answer from \"What needs the owner today\": go through the routine in order, give each count, say what is overdue first, name the HQ app to open, and say plainly when a step is all clear or already ticked. Never invent counts; if a count may have changed, suggest tapping Refresh on the Owner's desk." : ""}`;
     try {
       const r = await callAI(prov, modelFor(cs, prov), key as string, system, msgs, 2000, 60_000);
       const cost = costCents(cs, prov, r.inT, r.outT);

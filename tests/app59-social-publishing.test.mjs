@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const sql = read('../supabase/migrations/20261226140000_app59_social_publishing.sql');
+const sql = read('../supabase/migrations/20261227060000_app59_social_publishing.sql');
 const app = read('../assets/social-media-app.js');
 const fn = read('../supabase/functions/social-publish/index.ts');
 const meta = read('../supabase/functions/social-publish/meta.ts');

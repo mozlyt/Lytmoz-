@@ -1,46 +1,576 @@
 {
   "name": "MOZLYT",
-  "about": "Written from the MOZLYT door (supabase/bridges/mozlyt/door.sql) the way Studio will draft it: each part, the kind of work it is, how to list it and what may be done.",
-  "summary": { "fn": "lytmoz_summary" },
+  "about": "Written from the MOZLYT door (supabase/bridges/mozlyt/door.sql, franchise-desk.sql and orders-bookings-desk.sql) the way Studio will draft it: each part, the kind of work it is, how to list it and what may be done.",
+  "summary": {
+    "fn": "lytmoz_summary"
+  },
   "parts": [
     {
-      "key": "orders", "label": "Customer orders", "kind": "orders", "target_minutes": 240,
-      "list": { "fn": "lytmoz_orders", "args": { "p_status": { "type": "choice", "choices": ["new", "confirmed", "paid", "delivered", "cancelled"], "optional": true, "label": "Status" } } },
-      "item": { "id": "id", "title": "customer_name", "status": "status", "at": "created_at", "amount": "total",
-                "open": { "field": "status", "in": ["new", "confirmed", "paid"] },
-                "show": [["customer_phone", "Phone"], ["address", "Address"], ["delivery_method", "Delivery"], ["seller", "Seller"], ["franchise", "Franchise"], ["payment_ref", "Payment reference"], ["notes", "Notes"]] },
-      "summary": ["orders_new", "orders_open"],
+      "key": "orders",
+      "label": "Customer orders",
+      "kind": "orders",
+      "target_minutes": 240,
+      "list": {
+        "fn": "lytmoz_orders",
+        "args": {
+          "p_status": {
+            "type": "choice",
+            "choices": [
+              "new",
+              "confirmed",
+              "paid",
+              "delivered",
+              "cancelled"
+            ],
+            "optional": true,
+            "label": "Status"
+          }
+        }
+      },
+      "item": {
+        "id": "id",
+        "title": "customer_name",
+        "status": "status",
+        "at": "created_at",
+        "amount": "total",
+        "open": {
+          "field": "status",
+          "in": [
+            "new",
+            "confirmed",
+            "paid"
+          ]
+        },
+        "show": [
+          [
+            "customer_phone",
+            "Phone"
+          ],
+          [
+            "address",
+            "Address"
+          ],
+          [
+            "delivery_method",
+            "Delivery"
+          ],
+          [
+            "seller",
+            "Seller"
+          ],
+          [
+            "franchise",
+            "Franchise"
+          ],
+          [
+            "payment_ref",
+            "Payment reference"
+          ],
+          [
+            "notes",
+            "Notes"
+          ]
+        ]
+      },
+      "summary": [
+        "orders_new",
+        "orders_open"
+      ],
       "actions": [
-        { "key": "set", "label": "Update the order", "fn": "lytmoz_order_set", "changes": true,
-          "args": { "p_id": { "type": "int", "from": "id" },
-                    "p_status": { "type": "choice", "choices": ["confirmed", "paid", "delivered", "cancelled"], "label": "Move to" },
-                    "p_note": { "type": "text", "max": 500, "optional": true, "label": "Note (a reason is needed to cancel)" } } }
+        {
+          "key": "set",
+          "label": "Update the order",
+          "fn": "lytmoz_order_set",
+          "changes": true,
+          "args": {
+            "p_id": {
+              "type": "int",
+              "from": "id"
+            },
+            "p_status": {
+              "type": "choice",
+              "choices": [
+                "confirmed",
+                "paid",
+                "delivered",
+                "cancelled"
+              ],
+              "label": "Move to"
+            },
+            "p_note": {
+              "type": "text",
+              "max": 500,
+              "optional": true,
+              "label": "Note (a reason is needed to cancel)"
+            }
+          }
+        }
       ]
     },
     {
-      "key": "stock_orders", "label": "Franchise stock orders", "kind": "business_orders", "target_minutes": 1440,
-      "list": { "fn": "lytmoz_stock_orders", "args": { "p_status": { "type": "choice", "choices": ["pending", "confirmed", "rejected"], "optional": true, "label": "Status" } } },
-      "item": { "id": "id", "title": "franchise", "status": "status", "at": "created_at", "amount": "amount",
-                "open": { "field": "status", "in": ["pending"] },
-                "show": [["reference", "Reference"], ["country", "Country"], ["lines", "Lines"], ["pieces", "Pieces"], ["note", "Note"]] },
-      "summary": ["stock_orders_pending"],
+      "key": "bookings",
+      "label": "MOZLYT bookings",
+      "kind": "bookings",
+      "target_minutes": 60,
+      "list": {
+        "fn": "lytmoz_bookings",
+        "args": {
+          "p_status": {
+            "type": "choice",
+            "choices": [
+              "new",
+              "confirmed",
+              "done",
+              "cancelled"
+            ],
+            "optional": true,
+            "label": "Status"
+          }
+        }
+      },
+      "item": {
+        "id": "id",
+        "title": "title",
+        "status": "status",
+        "at": "created_at",
+        "amount": "price",
+        "open": {
+          "field": "needs_person",
+          "in": [
+            "true"
+          ]
+        },
+        "show": [
+          [
+            "needs",
+            "Needs"
+          ],
+          [
+            "when",
+            "When"
+          ],
+          [
+            "place",
+            "Where"
+          ],
+          [
+            "customer_phone",
+            "Phone"
+          ],
+          [
+            "team",
+            "Team"
+          ],
+          [
+            "therapists",
+            "Therapists"
+          ],
+          [
+            "free_therapists",
+            "Free therapists to call"
+          ],
+          [
+            "guests",
+            "Guests"
+          ],
+          [
+            "franchise",
+            "Franchise"
+          ],
+          [
+            "notes",
+            "Customer's notes"
+          ],
+          [
+            "note",
+            "Notes so far"
+          ]
+        ]
+      },
       "actions": [
-        { "key": "decide", "label": "Confirm or reject", "fn": "lytmoz_stock_order_decide", "changes": true,
-          "args": { "p_id": { "type": "int", "from": "id" },
-                    "p_confirm": { "type": "bool", "label": "Confirm (credits the franchise's capital)" },
-                    "p_note": { "type": "text", "max": 500, "optional": true, "label": "Note (a reason is needed to reject)" } } }
+        {
+          "key": "retry",
+          "label": "Offer it to therapists again",
+          "fn": "lytmoz_booking_retry",
+          "changes": true,
+          "args": {
+            "p_id": {
+              "type": "int",
+              "from": "id"
+            }
+          }
+        },
+        {
+          "key": "add",
+          "label": "Add a therapist",
+          "fn": "lytmoz_booking_add",
+          "changes": true,
+          "args": {
+            "p_id": {
+              "type": "int",
+              "from": "id"
+            },
+            "p_phone": {
+              "type": "text",
+              "max": 30,
+              "label": "The therapist's phone number"
+            }
+          }
+        },
+        {
+          "key": "set",
+          "label": "Confirm or cancel",
+          "fn": "lytmoz_booking_set",
+          "changes": true,
+          "args": {
+            "p_id": {
+              "type": "int",
+              "from": "id"
+            },
+            "p_status": {
+              "type": "choice",
+              "choices": [
+                "confirmed",
+                "cancelled"
+              ],
+              "label": "Move to"
+            },
+            "p_note": {
+              "type": "text",
+              "max": 500,
+              "optional": true,
+              "label": "Note (a reason is needed to cancel)"
+            }
+          }
+        },
+        {
+          "key": "done",
+          "label": "Mark done",
+          "fn": "lytmoz_booking_done",
+          "changes": true,
+          "args": {
+            "p_id": {
+              "type": "int",
+              "from": "id"
+            },
+            "p_amount": {
+              "type": "int",
+              "optional": true,
+              "label": "Amount the customer paid (leave empty to use the price)"
+            }
+          }
+        }
       ]
     },
     {
-      "key": "support", "label": "Customer chats", "kind": "conversations", "target_minutes": 240,
-      "list": { "fn": "lytmoz_support_threads" },
-      "item": { "id": "user_id", "title": "name", "at": "last_at", "open": { "field": "waiting", "in": ["true"] },
-                "show": [["last", "Last message"], ["phone", "Phone"], ["email", "Email"], ["unread", "Unread"]] },
-      "summary": ["chats_unread"],
+      "key": "stock_orders",
+      "label": "Franchise stock orders",
+      "kind": "business_orders",
+      "target_minutes": 1440,
+      "list": {
+        "fn": "lytmoz_stock_orders",
+        "args": {
+          "p_status": {
+            "type": "choice",
+            "choices": [
+              "pending",
+              "confirmed",
+              "rejected"
+            ],
+            "optional": true,
+            "label": "Status"
+          }
+        }
+      },
+      "item": {
+        "id": "id",
+        "title": "franchise",
+        "status": "status",
+        "at": "created_at",
+        "amount": "amount",
+        "open": {
+          "field": "status",
+          "in": [
+            "pending"
+          ]
+        },
+        "show": [
+          [
+            "reference",
+            "Reference"
+          ],
+          [
+            "country",
+            "Country"
+          ],
+          [
+            "lines",
+            "Lines"
+          ],
+          [
+            "pieces",
+            "Pieces"
+          ],
+          [
+            "note",
+            "Note"
+          ]
+        ],
+        "account": "franchise_id"
+      },
+      "summary": [
+        "stock_orders_pending"
+      ],
       "actions": [
-        { "key": "open", "label": "Open the conversation", "fn": "lytmoz_support_thread", "changes": true, "args": { "p_user": { "type": "uuid", "from": "user_id" } } },
-        { "key": "reply", "label": "Reply", "fn": "lytmoz_support_reply", "changes": true,
-          "args": { "p_user": { "type": "uuid", "from": "user_id" }, "p_body": { "type": "text", "max": 1000, "label": "Reply" } } }
+        {
+          "key": "decide",
+          "label": "Confirm or reject",
+          "fn": "lytmoz_stock_order_decide",
+          "changes": true,
+          "args": {
+            "p_id": {
+              "type": "int",
+              "from": "id"
+            },
+            "p_confirm": {
+              "type": "bool",
+              "label": "Confirm (credits the franchise's capital)"
+            },
+            "p_note": {
+              "type": "text",
+              "max": 500,
+              "optional": true,
+              "label": "Note (a reason is needed to reject)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "support",
+      "label": "Customer chats",
+      "kind": "conversations",
+      "target_minutes": 240,
+      "list": {
+        "fn": "lytmoz_support_threads"
+      },
+      "item": {
+        "id": "user_id",
+        "title": "name",
+        "at": "last_at",
+        "open": {
+          "field": "waiting",
+          "in": [
+            "true"
+          ]
+        },
+        "show": [
+          [
+            "last",
+            "Last message"
+          ],
+          [
+            "phone",
+            "Phone"
+          ],
+          [
+            "email",
+            "Email"
+          ],
+          [
+            "unread",
+            "Unread"
+          ]
+        ]
+      },
+      "summary": [
+        "chats_unread"
+      ],
+      "actions": [
+        {
+          "key": "open",
+          "label": "Open the conversation",
+          "fn": "lytmoz_support_thread",
+          "changes": true,
+          "args": {
+            "p_user": {
+              "type": "uuid",
+              "from": "user_id"
+            }
+          }
+        },
+        {
+          "key": "reply",
+          "label": "Reply",
+          "fn": "lytmoz_support_reply",
+          "changes": true,
+          "args": {
+            "p_user": {
+              "type": "uuid",
+              "from": "user_id"
+            },
+            "p_body": {
+              "type": "text",
+              "max": 1000,
+              "label": "Reply"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "marketing",
+      "label": "Franchise marketing requests",
+      "kind": "content",
+      "target_minutes": 1440,
+      "list": {
+        "fn": "lytmoz_marketing_requests",
+        "args": {
+          "p_status": {
+            "type": "choice",
+            "choices": [
+              "new",
+              "quoted",
+              "accepted",
+              "running",
+              "done",
+              "declined"
+            ],
+            "optional": true,
+            "label": "Status"
+          }
+        }
+      },
+      "item": {
+        "id": "id",
+        "title": "title",
+        "status": "status",
+        "at": "created_at",
+        "account": "franchise_id",
+        "open": {
+          "field": "status",
+          "in": [
+            "new",
+            "accepted",
+            "running"
+          ]
+        },
+        "show": [
+          [
+            "franchise",
+            "Franchise"
+          ],
+          [
+            "country",
+            "Country"
+          ],
+          [
+            "service",
+            "What they need"
+          ],
+          [
+            "what_to_promote",
+            "What to promote"
+          ],
+          [
+            "budget_note",
+            "Budget or timing"
+          ],
+          [
+            "quote",
+            "Quote sent"
+          ],
+          [
+            "note",
+            "Note to the franchise"
+          ]
+        ]
+      },
+      "actions": [
+        {
+          "key": "quote",
+          "label": "Send the quote",
+          "fn": "lytmoz_marketing_quote",
+          "changes": true,
+          "args": {
+            "p_id": {
+              "type": "int",
+              "from": "id"
+            },
+            "p_quote": {
+              "type": "text",
+              "max": 1000,
+              "label": "Quote: price and what it covers"
+            }
+          }
+        },
+        {
+          "key": "set",
+          "label": "Update the request",
+          "fn": "lytmoz_marketing_set",
+          "changes": true,
+          "args": {
+            "p_id": {
+              "type": "int",
+              "from": "id"
+            },
+            "p_status": {
+              "type": "choice",
+              "choices": [
+                "running",
+                "done",
+                "declined"
+              ],
+              "label": "Move to"
+            },
+            "p_note": {
+              "type": "text",
+              "max": 500,
+              "optional": true,
+              "label": "Note to the franchise (needed to decline)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "franchises",
+      "label": "MOZLYT franchises",
+      "kind": "partners",
+      "list": {
+        "fn": "lytmoz_franchises",
+        "directory": true
+      },
+      "item": {
+        "id": "id",
+        "title": "name",
+        "status": "status",
+        "at": "joined",
+        "code": "code",
+        "country": "country",
+        "contact": "contact",
+        "phone": "phone",
+        "email": "email"
+      },
+      "actions": [
+        {
+          "key": "manager",
+          "label": "Tell the franchise who its manager is",
+          "fn": "lytmoz_franchise_manager_set",
+          "changes": true,
+          "args": {
+            "p_franchise": {
+              "type": "uuid",
+              "from": "id"
+            },
+            "p_name": {
+              "type": "text",
+              "max": 120,
+              "optional": true,
+              "label": "Manager's name"
+            }
+          }
+        }
       ]
     }
   ]

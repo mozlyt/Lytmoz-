@@ -43,8 +43,3 @@ jobs:
           name: home-brands-pictures
           path: tests/ui/out/home-brands/
           retention-days: 14
-      - name: Print pictures for download (temporary)
-        if: always()
-        run: |
-          cd tests/ui/out/home-brands
-          for f in *.png; do echo "==PIC $f"; base64 -w0 "$f"; echo; echo "==END"; done

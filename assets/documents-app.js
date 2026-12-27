@@ -2,7 +2,8 @@
 // Documents: folders (all staff, chosen departments, or the owner only) holding files in private storage, 25 MB each,
 // with versions and a link to a staff member, client, supplier or project. Every upload, opening, move, bin and restore
 // is recorded. The bin keeps files 30 days; a documents manager then empties it (Needs you reminds them).
-// Sign: send a document to 1–10 people to sign in order; see who has signed; open the signed record.
+// Sign: send a document to 1–10 people to sign in order; see who has signed; open the signed record. The To sign tab
+// also holds the person's own saved signature ("My signature", sign-pad.js).
 // The signing pad itself is in sign-pad.js (shared with the client portal).
 (function () {
   if (!window.LZ) return;
@@ -132,7 +133,7 @@
   // ======================================================================= Sign
   function sroot() { return document.getElementById('sg-root'); }
   function sload() { return rpc('sg_context').then(function (d) { G.data = d; G.error = null; }, function (e) { G.error = friendly(e); }); }
-  function spaint() { var r = sroot(); if (r) r.innerHTML = srender(); }
+  function spaint() { var r = sroot(); if (!r) return; r.innerHTML = srender(); var m = r.querySelector('[data-sg-mine-slot]'); if (m && LZ.signPad && LZ.signPad.mineCard) LZ.signPad.mineCard(m); }
   function sopen(sub) { if (sub && /^[a-z]+$/.test(sub)) G.tab = sub; var r = sroot(); if (r && !G.data) r.innerHTML = '<p class="muted">Loading…</p>'; sload().then(spaint); }
   function srefresh() { if (LZ.frame && LZ.frame.refreshNeeds) LZ.frame.refreshNeeds(); var a = sload().then(spaint); if (D.data) drefresh(); return a; }
   function req(id) { return (G.data.requests || []).find(function (r) { return String(r.id) === String(id); }); }
@@ -157,6 +158,7 @@
     var list = G.tab === 'sent' ? sent : G.tab === 'all' ? rs : G.tab === 'done' ? closed : mine;
     var empty = { tosign: 'Nothing is waiting for your signature.', sent: 'You have not sent anything to sign. Use "+ Send to sign", or "Send to sign" on a file in Documents.', all: 'No signature requests yet.', done: 'Nothing finished yet.' }[G.tab];
     return '<div class="lzf">' + fr.tabs(tabs, G.tab, 'data-sg-tab') + (acts.length ? '<div class="row lzf-actions">' + acts.join('') + '</div>' : '') + fr.list(list.map(sreqRow), empty) +
+      (G.tab === 'tosign' ? '<div data-sg-mine-slot style="margin-top:14px"></div>' : '') +
       '<details class="muted" style="font-size:13px"><summary>What this app does and does not do</summary><p>People sign in the order you choose. Each signer opens the document, types their full name, draws a signature and agrees. HQ records who, when, from which account, and the file\'s fingerprint, and checks it is the file that was sent. The document is locked from the moment it is sent. If it is linked to an employment or service contract, that contract\'s "signed on" date is filled in when everyone has signed. This is a record of agreement kept in HQ, not a certified electronic signature from an outside provider.</p></details></div>';
   }
   function sendToSign(f) {

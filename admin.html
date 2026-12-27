@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=79">
+<link rel="stylesheet" href="assets/app.css?v=80">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -496,8 +496,8 @@
 <script src="assets/maintenance-app.js?v=1"></script>
 <script src="assets/manufacturing-app.js?v=1"></script>
 <script src="assets/kitchen-app.js?v=1"></script>
-<script src="assets/sign-pad.js?v=1"></script>
-<script src="assets/documents-app.js?v=1"></script>
+<script src="assets/sign-pad.js?v=2"></script>
+<script src="assets/documents-app.js?v=2"></script>
 <script src="assets/data-apps.js?v=1"></script>
 <script src="assets/appointments-app.js?v=2"></script>
 <script src="apps/calendar/calendar-app.js?v=4"></script>
@@ -1203,6 +1203,7 @@ window.LZLazy = (function () {
     else { setStack = ['menu']; return setRender(); }
     $('set-view').innerHTML = out;
     if (v === 'ai' && window.LZStudio) LZStudio.settings($('ai-settings'));
+    if (v === 'account' && LZ.signPad && LZ.signPad.mineCard) LZ.signPad.mineCard($('set-view').querySelector('[data-sg-mine-slot]'));
     $('set-versions-card').hidden = v !== 'menu';
     $('set-pub-card').hidden = !(SITE_SCREENS[v] || v.indexOf('home') === 0 || v.indexOf('page:') === 0);
   }
@@ -1665,9 +1666,11 @@ window.LZLazy = (function () {
       out = '<section class="card stack"><div class="row" style="gap:14px;flex-wrap:nowrap">' + avatar(co.me.id) + '<div style="min-width:0"><strong style="font-size:19px">' + esc(co.me.name) + '</strong><div class="muted" style="font-size:14px;overflow-wrap:anywhere">' + esc(co.me.email) + '</div></div></div>' +
         '<div class="stack" style="gap:0;border-top:1px solid var(--line)"><div class="kv" style="padding:11px 0;border-bottom:1px solid var(--line);justify-content:space-between"><span>Position</span><strong>' + esc(posTitles() || meP.title || 'Not set') + '</strong></div><div class="kv" style="padding:11px 0;border-bottom:1px solid var(--line);justify-content:space-between"><span>Level</span><strong>' + (co.role === 'head' ? 'Department head' : 'Staff') + '</strong></div><div class="kv" style="padding:11px 0;justify-content:space-between"><span>Organization</span><strong>Lytmoz</strong></div></div></section>' +
         (mine.length ? '<section class="card stack"><h2 style="font-size:18px">Departments and reporting</h2><div>' + mine.map(function (d) { var sup = wsSupervisor(d); return '<div class="item">' + '<span class="co-ic" style="width:38px;height:38px">' + IC(deptIcon(d)) + '</span><div class="main"><strong>' + esc(d.name) + '</strong><span>' + wsRole(d) + (sup && sup.p.id !== co.me.id ? ' · reports to ' + esc(sup.p.name) : '') + '</span></div></div>'; }).join('') + '</div></section>' : '') +
-        '<p class="muted" style="margin:0;font-size:13.5px">Your position, department and role are set by the owner or your department head. To change your password, log out and use Forgot password on the sign-in page.</p>';
+        '<p class="muted" style="margin:0;font-size:13.5px">Your position, department and role are set by the owner or your department head. To change your password, log out and use Forgot password on the sign-in page.</p>' +
+        '<div data-sg-mine-slot></div>';
     }
     $('ws-view').innerHTML = out;
+    var sgSlot = $('ws-view').querySelector('[data-sg-mine-slot]'); if (sgSlot && window.LZ && LZ.signPad && LZ.signPad.mineCard) LZ.signPad.mineCard(sgSlot);
     if (ws.tab === 'messages' && ws.dept !== null) { var lastP = co.posts.filter(function (p) { return p.department_id === ws.dept; })[0]; if (lastP) roomMarkRead('dept:' + ws.dept, lastP.id); }
     if (ws.tab.indexOf('b:') === 0) wsBlock(ws.tab.slice(2));
     if (ws.tab === 'overview') { wsFocusLoad(); myDayLoad(); if (window.LZRoutines) LZRoutines.staff($('wsx-routine')); }
@@ -2551,7 +2554,8 @@ window.LZLazy = (function () {
   }
   function sysScreen(v) {
     if (v === 'account') { var me = co.me || {}; return screen('members', 'Your owner account', 'Only you can change these.', '<form class="card stack" id="os-name" style="gap:12px"><label>Your name<input name="name" required maxlength="120" value="' + esc(me.name || '') + '"></label><div class="kv" style="justify-content:space-between"><span class="muted">Email</span><strong style="overflow-wrap:anywhere">' + esc(me.email || '') + '</strong></div><div class="row"><button class="btn" type="submit">Save name</button><p class="msg" role="status" style="margin:0"></p></div></form>' +
-      '<form class="card stack" id="os-pw" style="gap:12px"><h2 style="font-size:17px">Change your password</h2><label>New password<input type="password" name="pw" minlength="8" required autocomplete="new-password"></label><label>Type it again<input type="password" name="pw2" minlength="8" required autocomplete="new-password"></label><div class="row"><button class="btn" type="submit">Change password</button><p class="msg" role="status" style="margin:0"></p></div></form>'); }
+      '<form class="card stack" id="os-pw" style="gap:12px"><h2 style="font-size:17px">Change your password</h2><label>New password<input type="password" name="pw" minlength="8" required autocomplete="new-password"></label><label>Type it again<input type="password" name="pw2" minlength="8" required autocomplete="new-password"></label><div class="row"><button class="btn" type="submit">Change password</button><p class="msg" role="status" style="margin:0"></p></div></form>' +
+      '<div data-sg-mine-slot></div>'); }
     if (v === 'security') {
       // Who has access is worked out by the database (owner_access_summary), with the same rules as every permission check:
       // start and end dates, grant expiry, department grants, personal denials and suspended staff.

@@ -307,3 +307,8 @@ node --experimental-strip-types --no-warnings tests/edge/biz_hook_test.mjs   # 1
 ```
 
 Browser pictures use `tests/ui/franchise-stub.js` on top of owner, gs, wave3, partners-data and work stubs.
+
+## Saved signatures (My signature, 27 Dec 2026)
+
+- `tests/db/my_signatures/run.sh`: the migration on a throw-away local database built from stand-ins, then 23 checks (only the person themselves can read, set, replace or remove their saved signature; no direct table access; bad shapes refused). Never point it at Supabase.
+- `tests/ui/my-signature-shots.mjs <repo> <out>`: 35 phone checks with stand-in people (needs puppeteer-core and @sparticuz/chromium), including a messy test photo cleaned into a signature. Pictures in `docs/evidence/my-signature/`.

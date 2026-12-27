@@ -1159,3 +1159,8 @@ button.item:focus-visible{outline:2px solid var(--copper);outline-offset:2px}
 .od-weekdone { display: flex; align-items: center; gap: 8px; margin: 4px 0 14px; }
 .od-weekdone .ic { width: 18px; height: 18px; flex: none; }
 #rt-myteam { margin-top: 14px; }
+/* Owner app > Services (27 Dec 2026) */
+.sv-off { opacity: .6; }
+.sv .od-head { flex-wrap: wrap; gap: 6px; }
+.sv-check { display: flex; flex-direction: row; align-items: center; gap: 10px; font-weight: 600; }
+.sv-check input { width: 20px; height: 20px; margin: 0; flex: none; }

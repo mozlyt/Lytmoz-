@@ -67,7 +67,7 @@ insert into public.gov_admin_roles(profile_id, capability, revoked_at) values ('
 insert into public.staff(profile_id, status, status_at) values ('00000000-0000-0000-0000-000000000006','ended', now() - interval '2 days');
 insert into public.activity_logs(actor, table_name, created_at) values ('00000000-0000-0000-0000-000000000005','permission_grants', now()),
  ('00000000-0000-0000-0000-000000000001','permission_grants', now()), ('00000000-0000-0000-0000-000000000005','staff', now() - interval '9 days'),
- ('00000000-0000-0000-0000-000000000005','leads', now());
+ ('00000000-0000-0000-0000-000000000005','leads', now()), (null,'positions', now());
 insert into public.staff_invites(status, expires_at) values ('pending', now() + interval '3 days'),('pending', now() - interval '1 day'),('accepted', null);
 create temp table sc as select public.owner_safety_check() j;
 select pg_temp.ok('sensitive rights: Monad (HR Officer position) and Kojo (trusted admin); expired grant ignored', (select j->'sensitive_people' = '["Kojo Trusted","Monad Each"]'::jsonb from sc), (select j::text from sc));

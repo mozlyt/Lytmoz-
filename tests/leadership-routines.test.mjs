@@ -32,6 +32,12 @@ test('the safety check is the owner\'s only and only reads', () => {
   assert.doesNotMatch(desk, /gov_set_admin_code_rule/); // the desk only shows where the switch is; the owner decides
   assert.match(desk, /Governance > Security, under 2-step sign-in for administrators/);
 });
+test('changes with no signed-in person (HQ\'s own setup) are not counted as someone else\'s', () => {
+  const fix = read('../supabase/migrations/20261227213000_safety_check_people_only.sql');
+  assert.match(fix, /l\.actor is not null and l\.actor <> me/);
+  assert.match(fix, /if not public\.is_admin\(\) then raise exception 'Only the owner has the safety check\.'/);
+  assert.doesNotMatch(fix, /\b(insert|update|delete)\b/i);
+});
 test('leaders get only ordinary rights; money, pay, staff records and settings stay with the owner', () => {
   assert.match(sql, /join public\.org_permissions k on k\.key = g\.perm and k\.sensitivity <> 'sensitive'/);
   const g = sql.slice(sql.indexOf('insert into _g values'), sql.indexOf('insert into public.permission_grants'));

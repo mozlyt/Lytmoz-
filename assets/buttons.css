@@ -5,6 +5,7 @@
    so no button changes size. :not(#_) only lifts these rules above the HQ cream look's own button colours. */
 body.lz-ob{--ob-b:#C98A5E;--ob-t:#E2A97F;--ob-f:rgba(201,138,94,.07);--ob-h:rgba(201,138,94,.18);--ob-g:#3A342E;--ob-gt:#F2EDE4;--ob-d:#E8A08A}
 body.lz-ob.hq-light :is(.hq-main>:not(.hq-bar):not(.dd),.lz-dlg-wrap,.lz-toasts,.lz-pick-wrap),
+body.lz-ob.hq-light header.top,
 body.lz-ob .light{--ob-b:#A8673A;--ob-t:#8A4E28;--ob-f:#FFFFFF;--ob-h:#F6E3D3;--ob-g:#D8CCBC;--ob-gt:#1B1714;--ob-d:#B8442E}
 body.lz-ob .btn:not(#_){background:var(--ob-f);color:var(--ob-t);border:0;box-shadow:inset 0 0 0 2px var(--ob-b);transition:background .2s,color .2s,box-shadow .2s}
 body.lz-ob .btn:not(#_):hover{background:var(--ob-h);color:var(--ob-t)}

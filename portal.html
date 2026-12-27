@@ -11,12 +11,24 @@
 <link rel="apple-touch-icon" href="/assets/icon-180.png?v=3">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/app.css?v=34">
-<link rel="stylesheet" href="assets/buttons.css?v=1">
+<link rel="stylesheet" href="assets/buttons.css?v=2">
 <style>.bub{max-width:82%;padding:12px 15px;border-radius:16px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word}.bub.me{align-self:flex-end;background:#2A2017;border:1px solid #4A3626}.bub.them{align-self:flex-start;background:#1E1B18;border:1px solid var(--line2)}.bub small{display:block;color:var(--muted);font-size:11px;margin-top:6px}.gig-bill{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;font-weight:600}
 body.hq-light header.top{background:#0E0D0C}
 .gig-team{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}.gig-who{display:flex;justify-content:space-between;align-items:center;gap:10px}.gig-who>span{min-width:0;overflow-wrap:anywhere}.gig-mgr{padding:16px 18px}
 @media (min-width:861px){body.hq-light .wrap.hq>.hq-nav{background:#0E0D0C;border-radius:18px;padding:14px;align-self:flex-start}}
 .gig-upd{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.nav-ibx .nav-down{width:12px;height:12px;transform:rotate(90deg);color:var(--muted);flex:none}.nav-ibx[aria-expanded="true"] .nav-down{transform:rotate(-90deg)}.nav-ibx[aria-expanded="true"]{background:#2A1F16;color:#F2EDE4;box-shadow:inset 0 0 0 1px #4A3626}
+.ibx-dd{min-width:270px}.ibx-dd .dd-i .bm-n{flex:none}
+.ibx-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 0}.ibx-tabs::-webkit-scrollbar{display:none}
+.ibx-t{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 11px;border:0;border-radius:999px;background:#fff;color:#3B332C;font:inherit;font-size:13px;font-weight:600;cursor:pointer;box-shadow:inset 0 0 0 1px #D8CCBC}
+.ibx-t .ic{width:16px;height:16px;color:#A8673A}.ibx-t[aria-selected="true"]{color:#8A4E28;box-shadow:inset 0 0 0 2px #A8673A;background:#FBF3EC}.ibx-t .nb{margin-left:2px}
+.mail-hdr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-size:14px;padding:12px 14px;border-radius:12px;background:var(--field-h,#FBF8F3);box-shadow:inset 0 0 0 1px var(--line)}.mail-hdr strong{font-weight:600;overflow-wrap:anywhere}
+.mail-own{display:flex;flex-direction:column;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding-top:14px}
+.mail-c{border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);background:#fff}.mail-c>button{display:flex;flex-direction:column;gap:3px;width:100%;padding:13px 15px;border:0;background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.mail-c>button strong{font-size:15px;overflow-wrap:anywhere}.mail-c>button .muted{font-size:13px;line-height:1.45;overflow-wrap:anywhere}.mail-c .mail-top{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.mail-c .mail-body{display:flex;flex-direction:column;gap:10px;padding:0 15px 15px}.mail-c .mail-body[hidden]{display:none}
+.mail-m{padding:12px 14px;border-radius:14px;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;max-width:92%}.mail-m.them{align-self:flex-start;background:#F6F1EA;box-shadow:inset 0 0 0 1px var(--line)}.mail-m.me{align-self:flex-end;background:#FBF3EC;box-shadow:inset 0 0 0 1px #E8CDB7}
+.mail-m small{display:block;color:var(--muted);font-size:11.5px;margin-top:6px;white-space:normal}.mail-new{width:8px;height:8px;border-radius:50%;background:#C2453A;flex:none}
 .gig-upd li{display:flex;flex-direction:column;gap:2px;font-size:14px;border-left:3px solid var(--accent,#C98A5E);padding-left:10px}
 </style>
 <link rel="manifest" href="/app.webmanifest">
@@ -98,6 +110,8 @@ body.hq-light header.top{background:#0E0D0C}
 <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.5c0 4.3-3 7.7-7 9-4-1.3-7-4.7-7-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
 <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2.1-2.4 3.6M12 16.8h.01"/></symbol>
 <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.2"/><path d="m3.8 7 8.2 6 8.2-6"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3.5 13.5 6 6.2A1.8 1.8 0 0 1 7.7 5h8.6a1.8 1.8 0 0 1 1.7 1.2l2.5 7.3v4.3a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7z"/><path d="M3.5 13.5h5l1.2 2.2h4.6l1.2-2.2h5"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
 </defs>
 </svg>
@@ -110,8 +124,9 @@ body.hq-light header.top{background:#0E0D0C}
 <div class="wrap hq">
 <nav class="hq-nav" aria-label="Client HQ">
 <p class="ws muted" id="ws-name">Your workspace</p>
-<button type="button" class="nav-i" data-view="overview" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-overview"/></svg><span>Overview</span><b class="nb" id="nb-overview" hidden></b></button><button type="button" class="nav-i" data-view="gigs"><svg class="ic" aria-hidden="true"><use href="#i-gigs"/></svg><span>My gigs</span><b class="nb" id="nb-gigs" hidden></b></button><button type="button" class="nav-i" data-view="billing"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><span>Billing</span><b class="nb" id="nb-billing" hidden></b></button><button type="button" class="nav-i" data-view="chat"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span>Messages</span><b class="nb" id="nb-chat" hidden></b></button><button type="button" class="nav-i" data-view="projects"><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><span>My projects</span><b class="nb" id="nb-projects" hidden></b></button><button type="button" class="nav-i" data-view="sites"><svg class="ic" aria-hidden="true"><use href="#i-sites"/></svg><span>Websites & apps</span><b class="nb" id="nb-sites" hidden></b></button><button type="button" class="nav-i" data-view="services"><svg class="ic" aria-hidden="true"><use href="#i-services"/></svg><span>Request extra</span><b class="nb" id="nb-services" hidden></b></button><button type="button" class="nav-i" data-view="files"><svg class="ic" aria-hidden="true"><use href="#i-files"/></svg><span>Files & content</span><b class="nb" id="nb-files" hidden></b></button><button type="button" class="nav-i" data-view="more"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span>More</span></button>
+<button type="button" class="nav-i" data-view="overview" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-overview"/></svg><span>Overview</span><b class="nb" id="nb-overview" hidden></b></button><button type="button" class="nav-i" data-view="gigs"><svg class="ic" aria-hidden="true"><use href="#i-gigs"/></svg><span>My gigs</span><b class="nb" id="nb-gigs" hidden></b></button><button type="button" class="nav-i" data-view="billing"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><span>Billing</span><b class="nb" id="nb-billing" hidden></b></button><button type="button" class="nav-i nav-ibx" id="inbox-btn" data-nav="inbox" aria-haspopup="true" aria-expanded="false" aria-controls="inbox-dd"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span>Inbox</span><b class="nb" id="nb-chat" hidden></b><svg class="ic nav-down" aria-hidden="true"><use href="#i-chev"/></svg></button><button type="button" class="nav-i" data-view="projects"><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><span>My projects</span><b class="nb" id="nb-projects" hidden></b></button><button type="button" class="nav-i" data-view="sites"><svg class="ic" aria-hidden="true"><use href="#i-sites"/></svg><span>Websites & apps</span><b class="nb" id="nb-sites" hidden></b></button><button type="button" class="nav-i" data-view="services"><svg class="ic" aria-hidden="true"><use href="#i-services"/></svg><span>Request extra</span><b class="nb" id="nb-services" hidden></b></button><button type="button" class="nav-i" data-view="files"><svg class="ic" aria-hidden="true"><use href="#i-files"/></svg><span>Files & content</span><b class="nb" id="nb-files" hidden></b></button><button type="button" class="nav-i" data-view="more"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span>More</span></button>
 </nav>
+<div id="inbox-dd" class="dd ibx-dd" role="menu" aria-label="Inbox" hidden><button type="button" role="menuitem" class="dd-i" data-go="support"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg><span>Support<small>Ask the support team for help</small></span><b class="bm-n" data-ibx-n="support" hidden></b></button><button type="button" role="menuitem" class="dd-i" data-go="chat"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span>Direct messages<small>Chat with your account manager or gig team</small></span><b class="bm-n" data-ibx-n="chat" hidden></b></button><button type="button" role="menuitem" class="dd-i" data-go="email"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg><span>Email<small>Email the team looking after you</small></span><b class="bm-n" data-ibx-n="email" hidden></b></button></div>
 
 <main class="hq-main stack" style="gap:22px">
 
@@ -122,11 +137,11 @@ body.hq-light header.top{background:#0E0D0C}
 <button type="button" class="card tile" data-go="projects"><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><span class="k">Project</span><span class="v" id="t-project">No project yet</span></button>
 <button type="button" class="card tile" data-go="billing"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><span class="k">Amount due</span><span class="v" id="t-due">$0</span></button>
 <button type="button" class="card tile" data-go="sites"><svg class="ic" aria-hidden="true"><use href="#i-sites"/></svg><span class="k">Websites & apps</span><span class="v" id="t-sites">0 live</span></button>
-<button type="button" class="card tile" data-go="support"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg><span class="k">Messages</span><span class="v" id="t-msgs">Say hello</span></button>
+<button type="button" class="card tile" data-go="support"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg><span class="k">Inbox</span><span class="v" id="t-msgs">Say hello</span></button>
 </div>
 <section id="sg-portal" class="card stack" hidden><h2 style="font-size:18px">Documents to sign</h2><div id="sg-list" class="stack"></div><p class="muted" style="margin:0;font-size:13px">You open the document, type your name and draw your signature. Lytmoz keeps a record of who signed, when, and the exact file.</p></section>
 <div id="rate-prompt" class="card rate-prompt" hidden><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><div><strong id="rate-prompt-t">How did we do?</strong><p class="muted" style="margin:2px 0 0;font-size:14px">Your project has been delivered. Rate it in a few seconds; it goes straight to Lytmoz.</p></div><button type="button" class="btn small" data-go="projects" data-rate-jump>Rate the project</button></div>
-<div id="empty" class="card stack" hidden><p style="margin:0;line-height:1.6;color:var(--soft)">Pick a gig and our team runs it for your business, from GH₵50 a month. Once we confirm your order, your gig, its progress and its invoices appear here. Questions? Our team replies in <button type="button" class="linkish" data-go="chat">Messages</button> and on WhatsApp.</p><div class="row"><a class="btn small" href="/gigs/">Pick a gig</a><a class="btn ghost small" href="/custom-systems/">Custom systems</a></div></div>
+<div id="empty" class="card stack" hidden><p style="margin:0;line-height:1.6;color:var(--soft)">Pick a gig and our team runs it for your business, from GH₵50 a month. Once we confirm your order, your gig, its progress and its invoices appear here. Questions? Our team replies in your <button type="button" class="linkish" data-go="support">Inbox</button> and on WhatsApp.</p><div class="row"><a class="btn small" href="/gigs/">Pick a gig</a><a class="btn ghost small" href="/custom-systems/">Custom systems</a></div></div>
 <section class="card stack"><h2 style="font-size:18px">Quick actions</h2><div class="row" style="gap:10px">
 <a class="btn small" href="/gigs/"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Add a gig</a>
 <button type="button" class="btn small ghost" data-go="gigs"><svg class="ic" aria-hidden="true"><use href="#i-gigs"/></svg>Move up a level</button>
@@ -248,8 +263,9 @@ body.hq-light header.top{background:#0E0D0C}
 </form>
 </section>
 
-<section data-v="chat" class="stack" hidden>
-<div class="head"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><div><h1 class="serif h">Messages</h1><p class="muted sub">Write to Lytmoz support, or chat with your account manager and gig team. When we reply, we also email you, and you can answer straight from that email.</p></div></div>
+<section data-v="support" class="stack" hidden>
+<div class="head"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg><div><h1 class="serif h">Support</h1><p class="muted sub">Ask the Lytmoz support team for help: a problem, a question or something new. When we reply, we also email you, and you can answer straight from that email.</p></div></div>
+<div class="ibx-tabs" role="tablist" aria-label="Inbox"><button type="button" role="tab" class="ibx-t" data-go="support" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg>Support<b class="nb" data-ibx-n="support" hidden></b></button><button type="button" role="tab" class="ibx-t" data-go="chat" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Direct messages<b class="nb" data-ibx-n="chat" hidden></b></button><button type="button" role="tab" class="ibx-t" data-go="email" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>Email<b class="nb" data-ibx-n="email" hidden></b></button></div>
 <section class="card stack" id="messages-card">
 <div class="row between"><h2 style="font-size:18px">Lytmoz support team</h2><a class="muted" style="font-size:13px" id="wa-link" target="_blank" rel="noopener">Prefer WhatsApp?</a></div>
 <div id="thread" class="stack" style="gap:10px;max-height:460px;overflow-y:auto"></div>
@@ -258,8 +274,31 @@ body.hq-light header.top{background:#0E0D0C}
 <div class="row"><button class="btn" type="submit">Send message</button><p id="msg-msg" class="msg" role="status"></p></div>
 </form>
 </section>
+</section>
 
+<section data-v="chat" class="stack" hidden>
+<div class="head"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><div><h1 class="serif h">Direct messages</h1><p class="muted sub">Chat with the people working for you: your account manager, project manager or gig team. Pick a person to start. Your message goes straight to them in Lytmoz HQ.</p></div></div>
+<div class="ibx-tabs" role="tablist" aria-label="Inbox"><button type="button" role="tab" class="ibx-t" data-go="support" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg>Support<b class="nb" data-ibx-n="support" hidden></b></button><button type="button" role="tab" class="ibx-t" data-go="chat" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Direct messages<b class="nb" data-ibx-n="chat" hidden></b></button><button type="button" role="tab" class="ibx-t" data-go="email" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>Email<b class="nb" data-ibx-n="email" hidden></b></button></div>
 <div id="chat-root"></div>
+</section>
+
+<section data-v="email" class="stack" hidden>
+<div class="head"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg><div><h1 class="serif h">Email</h1><p class="muted sub">Email the Lytmoz team from here or from your own email app. It reaches the team looking after you, and our answers arrive in your own inbox too.</p></div></div>
+<div class="ibx-tabs" role="tablist" aria-label="Inbox"><button type="button" role="tab" class="ibx-t" data-go="support" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg>Support<b class="nb" data-ibx-n="support" hidden></b></button><button type="button" role="tab" class="ibx-t" data-go="chat" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Direct messages<b class="nb" data-ibx-n="chat" hidden></b></button><button type="button" role="tab" class="ibx-t" data-go="email" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>Email<b class="nb" data-ibx-n="email" hidden></b></button></div>
+<section class="card stack" id="mail-write">
+<h2 style="font-size:18px">Write an email</h2>
+<div class="mail-hdr"><span class="muted">To</span><strong id="mail-to">Lytmoz support team</strong><span class="muted">From</span><strong id="mail-from">Your email</strong></div>
+<form id="mail-form" class="stack" style="gap:10px">
+<label>Subject<input name="subject" maxlength="200" placeholder="What is it about?"></label>
+<label>Message<textarea name="text" rows="5" maxlength="20000" required placeholder="Write your email"></textarea></label>
+<div class="row"><button class="btn" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg>Send email</button><p id="mail-msg" class="msg" role="status"></p></div>
+</form>
+<div class="mail-own"><p class="muted" style="margin:0;font-size:13.5px;line-height:1.55" id="mail-own-t">Prefer your own email app? Write to us from your address, and your email lands here too.</p><a class="btn small ghost" id="mail-own-a" href="mailto:support@lytmoz.com"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>Open my email app</a></div>
+</section>
+<section class="card stack" id="mail-list-card">
+<div class="row between"><h2 style="font-size:18px">Your emails with Lytmoz</h2><button type="button" class="btn small ghost" id="mail-refresh">Refresh</button></div>
+<div id="mail-list" class="stack" style="gap:10px"><p class="muted" style="margin:0">Loading your emails…</p></div>
+</section>
 </section>
 
 <section data-v="more" class="stack" hidden>
@@ -270,7 +309,7 @@ body.hq-light header.top{background:#0E0D0C}
 <button type="button" class="menu-i" data-go="gigs"><svg class="ic" aria-hidden="true"><use href="#i-gigs"/></svg><span><strong>My gigs</strong><small>Progress, levels and renewals</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
 <button type="button" class="menu-i" data-go="projects"><svg class="ic" aria-hidden="true"><use href="#i-projects"/></svg><span><strong>My projects</strong><small>Progress and updates</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
 <button type="button" class="menu-i" data-go="billing"><svg class="ic" aria-hidden="true"><use href="#i-billing"/></svg><span><strong>Billing</strong><small>Renewals and invoices</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
-<button type="button" class="menu-i" data-go="support"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg><span><strong>Messages</strong><small>Talk to Lytmoz</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+<button type="button" class="menu-i" data-go="support"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg><span><strong>Inbox</strong><small>Support, direct messages and email</small></span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
 </div>
 <p class="eyebrow" style="margin:10px 0 0">Account</p>
 <div class="card menu">
@@ -354,7 +393,7 @@ body.hq-light header.top{background:#0E0D0C}
 <script src="assets/api.js?v=6"></script>
 <script src="assets/lz-ui.js?v=2"></script>
 <script src="assets/sign-pad.js?v=1"></script>
-<script src="assets/chat.js?v=5"></script>
+<script src="assets/chat.js?v=6"></script>
 <script src="assets/gigs.js?v=1"></script>
 <script>
 (function () {
@@ -501,7 +540,7 @@ body.hq-light header.top{background:#0E0D0C}
     if (o.momo_number) out.push('<div class="method"><strong>Mobile Money' + (o.momo_network ? ' · ' + esc(o.momo_network) : '') + '</strong>' + copyRow('Number', o.momo_number) + copyRow('Name', o.momo_name) + copyRow('Reference', inv ? ref : '') + '<p class="muted">Check that the name matches before you send. Use ' + esc(ref) + ' as the reference so we can match your payment.</p></div>');
     if (o.bank_account_number) out.push('<div class="method"><strong>Bank transfer</strong>' + copyRow('Bank', o.bank_name) + copyRow('Account name', o.bank_account_name) + copyRow('Account number', o.bank_account_number) + copyRow('Branch', o.bank_branch) + copyRow('Reference', inv ? ref : '') + '</div>');
     if (o.instructions) out.push('<p class="muted" style="margin:0;font-size:14px;white-space:pre-wrap">' + esc(o.instructions) + '</p>');
-    if (!out.length && !canPayOnline(inv)) out.push('<p class="muted" style="margin:0">Payment details are being set up. Message us in <button type="button" class="linkish" data-go="chat">Messages</button> or on WhatsApp and we will send them right away.</p>');
+    if (!out.length && !canPayOnline(inv)) out.push('<p class="muted" style="margin:0">Payment details are being set up. Message us in <button type="button" class="linkish" data-go="support">Support</button> or on WhatsApp and we will send them right away.</p>');
     return out.join('');
   }
   function amountFor(inv) {
@@ -633,21 +672,46 @@ body.hq-light header.top{background:#0E0D0C}
   }
   try { applyServices(JSON.parse(localStorage.getItem('lz-site-v1') || 'null')); } catch (e) {}
   sb.rpc('public_site').then(function (r) { if (r && r.data) { applyServices(r.data); try { localStorage.setItem('lz-site-v1', JSON.stringify(r.data)); } catch (e) {} } }, function () {});
-  var unread = { chat: 0, support: 0 };
-  function badge(view, n) { if (view === 'support' || view === 'chat') { unread[view] = n; view = 'chat'; n = unread.chat + unread.support; } var b = $('nb-' + view); if (!b) return; b.textContent = n; b.hidden = !n; }
+  // Inbox (27 Dec 2026): Support, Direct messages and Email share one Inbox button with a dropdown, like HQ's Inbox.
+  var unread = { chat: 0, support: 0, email: 0 };
+  function badge(view, n) {
+    if (view === 'support' || view === 'chat' || view === 'email') {
+      unread[view] = n;
+      document.querySelectorAll('[data-ibx-n="' + view + '"]').forEach(function (x) { x.textContent = n; x.hidden = !n; });
+      view = 'chat'; n = unread.chat + unread.support + unread.email;
+    }
+    var b = $('nb-' + view); if (!b) return; b.textContent = n; b.hidden = !n;
+  }
+  var INBOX = ['support', 'chat', 'email'];
+  function ibxClose() { var dd = $('inbox-dd'); if (dd.hidden) return; dd.hidden = true; $('inbox-btn').setAttribute('aria-expanded', 'false'); }
+  function ibxOpen() {
+    var dd = $('inbox-dd'), btn = $('inbox-btn');
+    if (!dd.hidden) return ibxClose();
+    dd.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    var r = btn.getBoundingClientRect(), w = dd.offsetWidth;
+    dd.style.top = Math.round(r.bottom + 8) + 'px';
+    dd.style.left = Math.round(Math.max(12, Math.min(r.left, window.innerWidth - w - 12))) + 'px';
+    var cur = dd.querySelector('[data-go="' + ((location.hash || '').slice(1)) + '"]') || dd.querySelector('button'); if (cur) cur.focus();
+  }
+  $('inbox-btn').addEventListener('click', function (e) { e.stopPropagation(); this.scrollIntoView({ block: 'nearest', inline: 'center' }); setTimeout(ibxOpen, 0); });
+  document.addEventListener('click', function (e) { if (!e.target.closest('#inbox-dd')) ibxClose(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('inbox-dd').hidden) { ibxClose(); $('inbox-btn').focus(); } });
+  window.addEventListener('resize', ibxClose); window.addEventListener('scroll', ibxClose, { passive: true });
+  document.querySelector('.hq-nav').addEventListener('scroll', ibxClose, { passive: true });
   var ICON = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
   var empty = function (t) { return '<p class="muted" style="margin:0">' + t + '</p>'; };
 
   // Navigation
   function show(view) {
-    if (view === 'support') view = 'chat'; // Support is now the top of Messages (23 Dec 2026)
     if (view === 'team') view = 'overview'; // My team (client groups) left the menu (26 Dec 2026); groups stay saved
     if (!document.querySelector('[data-v="' + view + '"]')) view = 'overview';
     document.querySelectorAll('[data-v]').forEach(function (s) { s.hidden = s.dataset.v !== view; });
-    var navView = ['profile', 'settings', 'contact', 'privacy', 'help'].indexOf(view) >= 0 ? 'more' : view;
-    document.querySelectorAll('.nav-i').forEach(function (b) { if (b.dataset.view === navView) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    var navView = ['profile', 'settings', 'contact', 'privacy', 'help'].indexOf(view) >= 0 ? 'more' : INBOX.indexOf(view) >= 0 ? 'inbox' : view;
+    document.querySelectorAll('.nav-i').forEach(function (b) { if ((b.dataset.view || b.dataset.nav) === navView) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    ibxClose();
     try { history.replaceState(null, '', '#' + view); } catch (e) {}
-    if (view === 'chat') { $('thread').scrollTop = $('thread').scrollHeight; setSeen('support'); badge('support', 0); }
+    if (view === 'support') { $('thread').scrollTop = $('thread').scrollHeight; setSeen('support'); badge('support', 0); }
+    if (view === 'email') loadMail(true);
     if (view === 'projects' && projNews.upd) { setSeen('updates'); projNews.upd = 0; projBadge(); }
     if (view === 'services' && Object.keys(svcMap).length) { setSeen('svc', JSON.stringify(svcMap)); badge('services', 0); }
     window.scrollTo(0, 0);
@@ -656,6 +720,7 @@ body.hq-light header.top{background:#0E0D0C}
     var t = e.target.closest('[data-view],[data-go]'); if (!t) return;
     show(t.dataset.view || t.dataset.go);
     if (t.classList.contains('nav-i')) t.scrollIntoView({ block: 'nearest', inline: 'center' });
+    if (INBOX.indexOf(t.dataset.go) >= 0) { var ib = $('inbox-btn'); if (ib) ib.scrollIntoView({ block: 'nearest', inline: 'center' }); }
   });
 
 
@@ -1186,6 +1251,7 @@ body.hq-light header.top{background:#0E0D0C}
     me = user;
     if ($('chat-vis')) $('chat-vis').checked = !!me.chat_visible;
     if (!chatUI && window.LZChat) chatUI = LZChat.mount($('chat-root'), { me: me, client: true, onUnread: function (n) { badge('chat', n); }, onVisibility: function () { show('privacy'); $('chat-vis').focus(); } });
+    loadMail();
     // Services list is set in Lytmoz HQ > Settings
     sb.rpc('public_site').then(function (r) {
       var wa = r.data && r.data.text && r.data.text['org.whatsapp'];
@@ -1285,6 +1351,76 @@ body.hq-light header.top{background:#0E0D0C}
       .catch(function (err) { LZ.setMsg($('code-msg'), /expired|invalid/i.test(err.message || '') ? 'That code didn’t work. It may be mistyped, used already or expired. Tap “Back to log in”, then “Forgot password?” for a new one.' : err.message, 'err'); })
       .finally(function () { b.disabled = false; });
   });
+
+  // Email (27 Dec 2026): a client emails Lytmoz from here (client_mail_send stores it in HQ > Email & Inbox, for their
+  // account manager) and reads their email with Lytmoz (client_mail_list). Answers from HQ go to their own inbox.
+  var mail = { data: null, open: {}, loading: null };
+  function mailWhen(d) { return new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  function mailNew(c) { return c.mails.filter(function (m) { return m.dir === 'out' && m.at > seen('email'); }).length; }
+  function renderMail() {
+    var d = mail.data; if (!d) return;
+    $('mail-to').textContent = (d.to_name || 'Lytmoz') + ' · ' + d.to;
+    $('mail-from').textContent = d.address || 'Confirm your email address first';
+    $('mail-own-a').href = 'mailto:' + d.to;
+    $('mail-own-t').textContent = d.address ? 'Prefer your own email app? Write to ' + d.to + ' from ' + d.address + '. It reaches the same team and shows up here too.' : 'Prefer your own email app? Write to ' + d.to + '.';
+    var cv = d.convs || [];
+    $('mail-list').innerHTML = cv.length ? cv.map(function (c) {
+      var nNew = mailNew(c), on = !!mail.open[c.id], last = c.mails[c.mails.length - 1] || {};
+      return '<div class="mail-c" data-mail-c="' + c.id + '"><button type="button" data-mail-toggle="' + c.id + '" aria-expanded="' + on + '">' +
+        '<span class="mail-top"><strong>' + esc(c.subject || '(no subject)') + '</strong>' + (nNew ? '<i class="mail-new" aria-label="New reply"></i>' : '') + '</span>' +
+        '<span class="muted">' + (last.dir === 'out' ? esc(c['with']) + ': ' : 'You: ') + esc((last.text || '').replace(/\s+/g, ' ').slice(0, 120)) + '</span>' +
+        '<span class="muted">' + c.mails.length + (c.mails.length === 1 ? ' email' : ' emails') + ' · ' + mailWhen(c.last_at) + '</span></button>' +
+        '<div class="mail-body" ' + (on ? '' : 'hidden') + '>' + c.mails.map(function (m) {
+          return '<div class="mail-m ' + (m.dir === 'out' ? 'them' : 'me') + '">' + esc(m.text || '') + '<small>' + (m.dir === 'out' ? esc(c['with']) : m.via === 'hq' ? 'You, from Client HQ' : 'You, by email') + ' · ' + mailWhen(m.at) + '</small></div>';
+        }).join('') +
+        '<form class="stack" data-mail-reply="' + c.id + '" style="gap:8px"><label>Reply<textarea name="text" rows="3" maxlength="20000" required placeholder="Write your reply"></textarea></label>' +
+        '<div class="row"><button class="btn small" type="submit">Send reply</button><p class="msg" role="status"></p></div></form></div></div>';
+    }).join('') : empty(d.address ? 'No emails yet. Write to us above, or from your own email app.' : 'Confirm your email address to email Lytmoz from here.');
+    var n = cv.reduce(function (a, c) { return a + (mailNew(c) ? 1 : 0); }, 0);
+    badge('email', document.querySelector('[data-v="email"]').hidden ? n : 0);
+  }
+  function loadMail(viewing) {
+    if (!me) return Promise.resolve();
+    if (mail.loading) return mail.loading;
+    mail.loading = sb.rpc('client_mail_list').then(check).then(function (d) {
+      mail.data = d || { convs: [] };
+      var latest = (d.convs || []).reduce(function (a, c) { c.mails.forEach(function (m) { if (m.dir === 'out' && m.at > a) a = m.at; }); return a; }, '');
+      if (!seen('email') && latest) setSeen('email', latest);
+      renderMail();
+      if (viewing && latest) setSeen('email', latest);
+    }).catch(function (err) { if (viewing) $('mail-list').innerHTML = '<p class="msg err">' + esc(err.message) + '</p>'; })
+      .then(function () { mail.loading = null; });
+    return mail.loading;
+  }
+  $('mail-refresh').addEventListener('click', function () { loadMail(true); });
+  $('mail-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target, b = f.querySelector('button'), text = f.text.value.trim();
+    if (!text || !me) return;
+    b.disabled = true;
+    sb.rpc('client_mail_send', { subject_: f.subject.value.trim(), body_: text }).then(check).then(function (r) {
+      f.reset(); mail.open[r && r.conv_id] = true;
+      LZ.setMsg($('mail-msg'), 'Sent to ' + ((r && r.to) || 'Lytmoz') + '. Our answer comes to your email and shows here.', 'ok');
+      return loadMail(true);
+    }).catch(function (err) { LZ.setMsg($('mail-msg'), err.message, 'err'); }).finally(function () { b.disabled = false; });
+  });
+  $('mail-list').addEventListener('click', function (e) {
+    var t = e.target.closest('[data-mail-toggle]'); if (!t) return;
+    var id = t.dataset.mailToggle, body = t.parentNode.querySelector('.mail-body'), on = body.hidden;
+    body.hidden = !on; t.setAttribute('aria-expanded', String(on)); if (on) mail.open[id] = true; else delete mail.open[id];
+  });
+  $('mail-list').addEventListener('submit', function (e) {
+    var f = e.target.closest('[data-mail-reply]'); if (!f) return;
+    e.preventDefault();
+    var b = f.querySelector('button'), text = f.text.value.trim(), msg = f.querySelector('.msg'); if (!text) return;
+    b.disabled = true;
+    sb.rpc('client_mail_send', { subject_: '', body_: text, conv_: +f.dataset.mailReply }).then(check).then(function () { return loadMail(true); })
+      .catch(function (err) { LZ.setMsg(msg, err.message, 'err'); b.disabled = false; });
+  });
+  setInterval(function () { // never while a reply is being written, so typed text is not lost
+    if (!me || document.visibilityState !== 'visible' || [].some.call(document.querySelectorAll('.mail-c textarea'), function (x) { return x.value.trim(); })) return;
+    loadMail(!document.querySelector('[data-v="email"]').hidden);
+  }, 90000);
 
   $('msg-form').addEventListener('submit', function (e) {
     e.preventDefault();

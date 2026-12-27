@@ -8,7 +8,7 @@
   var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc, UI = LZ.ui.for('Owner\u2019s desk', 'crown');
   var $ = function (id) { return document.getElementById(id); };
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
-  var D = { data: null, err: null, saving: false };
+  var D = { data: null, err: null, saving: false, safety: null };
   var n = function (x) { return Number(x || 0); };
   function plural(k, one, many) { return k + ' ' + (k === 1 ? one : many); }
 
@@ -16,7 +16,34 @@
     return sb.rpc('owner_desk').then(function (r) {
       if (r.error) { D.err = /owner_desk|PGRST202|Could not find|does not exist/i.test(r.error.message || '') ? 'missing' : r.error.message; D.data = null; return; }
       D.err = null; D.data = r.data || null;
+    }).then(function () {
+      // The weekly safety check (Mondays). It only reads; without its database part the desk works as before.
+      return sb.rpc('owner_safety_check').then(function (r) { D.safety = r.error ? null : r.data || null; }, function () { D.safety = null; });
     });
+  }
+
+  // ---------- the weekly safety check ----------
+  // Due on Mondays, and on any later day until it has been done once in the last 7 days.
+  function safetyDue(d, sc) {
+    if (!sc) return false;
+    var dow = new Date(d.day + 'T12:00:00Z').getUTCDay(), last = sc.last_done;
+    if (dow === 1) return true;
+    if (!last) return true;
+    return (new Date(d.day + 'T12:00:00Z') - new Date(last + 'T12:00:00Z')) / 864e5 >= 7;
+  }
+  function safetyStep(sc) {
+    var names = Array.isArray(sc.sensitive_people) ? sc.sensitive_people : [], ch = n(sc.changes), inv = n(sc.invites);
+    var lines =
+      (names.length ? line(plural(names.length, 'person holds', 'people hold') + ' sensitive rights: ' + names.join(', '), 'warn') : line('Only you hold sensitive rights', 'ok')) +
+      (n(sc.admins) ? line(plural(n(sc.admins), 'trusted administrator', 'trusted administrators') + ' at work', 'warn') : line('No trusted administrators', 'ok')) +
+      line(plural(n(sc.joined), 'person', 'people') + ' joined and ' + n(sc.left) + ' left this week', n(sc.joined) || n(sc.left) ? 'warn' : 'ok') +
+      (ch ? line(plural(ch, 'change', 'changes') + ' to rights, people or settings by someone else this week', 'hot') : line('Nobody else changed rights, people or settings this week', 'ok')) +
+      (inv ? line(plural(inv, 'staff invitation', 'staff invitations') + ' not yet accepted', 'warn') : line('No staff invitations waiting', 'ok')) +
+      (sc.admin_code_rule ? line('Trusted administrators must use a sign-in code', 'ok')
+        : line('Trusted administrators do not need a sign-in code yet', 'warn') + '<small class="od-rule">Your choice. The switch is in Governance > Security, under 2-step sign-in for administrators. It never applies to you.</small>') +
+      (sc.last_review ? line('Last access review: ' + dayName(String(sc.last_review).slice(0, 10)), 'ok') : line('No access review done yet', 'warn'));
+    return { key: 'safety', icon: 'shield', title: 'Weekly safety check', hint: 'Five minutes on Monday. Look at who can reach what, and remove anything that should not be there.',
+      lines: lines, go: go('owner:governance', 'Open Governance', true) + go('activity', 'Open Activity') + go('owner:team', 'Team today') };
   }
 
   // One line of a step: [text, tone]. tone: 'hot' needs you now, 'warn' waiting, 'ok' all clear.
@@ -80,7 +107,8 @@
     if (D.err === 'missing') return '<div class="card stack" style="gap:6px"><strong>The Owner\u2019s desk is not set up yet</strong><p class="muted" style="margin:0">Its database part has not been added. Nothing else is affected.</p></div>';
     if (D.err) return '<p class="msg err">' + esc(D.err) + '</p><button type="button" class="od-go" data-od-refresh>Try again</button>';
     var d = D.data; if (!d) return '<p class="muted">Loading\u2026</p>';
-    var ticks = Array.isArray(d.ticks) ? d.ticks : [], s = steps(d), all = s.morning.concat(s.evening), done = all.filter(function (x) { return ticks.indexOf(x.key) >= 0; }).length;
+    var sc = D.safety, weekly = safetyDue(d, sc) ? [safetyStep(sc)] : [];
+    var ticks = Array.isArray(d.ticks) ? d.ticks : [], s = steps(d), all = weekly.concat(s.morning, s.evening), done = all.filter(function (x) { return ticks.indexOf(x.key) >= 0; }).length;
     var hour = +new Date(d.as_of).toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Africa/Accra' }), evening = hour >= 17;
     var top = '<section class="od-top"><div class="od-top-row"><div><p class="od-kicker">Owner\u2019s desk</p><h3 class="od-day">' + esc(dayName(d.day)) + '</h3></div>' +
       '<button type="button" class="od-go" data-od-refresh>' + 'Refresh' + '</button></div>' +
@@ -95,7 +123,9 @@
     };
     var morning = sec('morning', 'sun', 'Morning', 'About 15 minutes. Tap a step\u2019s button to open its app, then tick it.', s.morning),
       eve = sec('evening', 'clock', 'Evening', 'About 5 minutes before you stop for the day.', s.evening);
-    return '<div class="od">' + top + ask + (evening ? eve + morning : morning + eve) +
+    var week = weekly.length ? sec('weekly', 'shield', 'Weekly', 'Mondays. It only looks; nothing changes until you act.', weekly)
+      : sc && sc.last_done ? '<p class="od-sub od-weekdone">' + ICN('shield') + ' Weekly safety check done on ' + esc(dayName(sc.last_done)) + '. The next one is on Monday.</p>' : '';
+    return '<div class="od">' + top + ask + week + (evening ? eve + morning : morning + eve) +
       '<p class="od-foot">Live counts from HQ, read at ' + esc(timeOf(d.as_of)) + '. Ticks start fresh each morning (Accra time). Once you hire, staff take over chats, orders and bookings; you keep approvals, prices, money and hiring.</p></div>';
   }
 

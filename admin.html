@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=77">
+<link rel="stylesheet" href="assets/app.css?v=80">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -445,7 +445,9 @@
 <script src="assets/owner.js?v=8"></script>
 <script src="assets/owner-gov.js?v=2"></script>
 <script src="assets/owner-ctl.js?v=2"></script>
-<script src="assets/owner-desk.js?v=1"></script>
+<script src="assets/owner-desk.js?v=2"></script>
+<script src="assets/routines.js?v=2"></script>
+<script src="assets/services-owner.js?v=1"></script>
 <script src="assets/timeoff.js?v=4"></script>
 <script src="assets/push-alerts.js?v=3"></script>
 <script src="assets/crm-app.js?v=3"></script>
@@ -468,7 +470,7 @@
 <script src="assets/marketing-automation-app.js?v=1"></script>
 <script src="assets/events-app.js?v=2"></script>
 <script src="assets/surveys-feedback-app.js?v=2"></script>
-<script src="assets/mail-app.js?v=8"></script>
+<script src="assets/mail-app.js?v=9"></script>
 <script src="assets/loyalty-gift-cards-app.js?v=1"></script>
 <script src="assets/product-lifecycle-app.js?v=1"></script>
 <script src="assets/repairs-returns-app.js?v=1"></script>
@@ -1671,7 +1673,7 @@ window.LZLazy = (function () {
     var sgSlot = $('ws-view').querySelector('[data-sg-mine-slot]'); if (sgSlot && window.LZ && LZ.signPad && LZ.signPad.mineCard) LZ.signPad.mineCard(sgSlot);
     if (ws.tab === 'messages' && ws.dept !== null) { var lastP = co.posts.filter(function (p) { return p.department_id === ws.dept; })[0]; if (lastP) roomMarkRead('dept:' + ws.dept, lastP.id); }
     if (ws.tab.indexOf('b:') === 0) wsBlock(ws.tab.slice(2));
-    if (ws.tab === 'overview') { wsFocusLoad(); myDayLoad(); }
+    if (ws.tab === 'overview') { wsFocusLoad(); myDayLoad(); if (window.LZRoutines) LZRoutines.staff($('wsx-routine')); }
     if (ws.tab === 'timeoff' && window.LZTimeOff) LZTimeOff.mount($('to-ws'));
     var th = $('ws-thread'); if (th) th.scrollTop = th.scrollHeight;
   }
@@ -2094,7 +2096,7 @@ window.LZLazy = (function () {
       (st.pack ? grp('Training', c.courses, 'pk_c', p.pack_courses, function (x) { return x.title; }, null, 'No training programmes yet. Add them in Learning & Skills.') +
         grp('Company rules to read and accept', c.rules, 'pk_r', p.pack_rules, function (x) { return x.title; }, function (x) { return x.folder; }, 'No documents yet. Upload rules or a handbook in Documents, in a folder all staff can open.') +
         grp('Shared inboxes', c.addresses, 'pk_a', p.pack_addresses, function (x) { return x.address; }, function (x) { return x.name || ''; }, 'No shared addresses yet. Add support@ or others in Email & Inbox.') +
-        ((p.pack_addresses || []).length && posHolders(p.id).length ? '<div class="row" style="gap:8px;align-items:center"><button type="button" class="btn small ghost" data-pos-pack-give="' + p.id + '">' + ICN('inbox') + 'Give inboxes to people already here</button><small class="muted" style="font-weight:400">Already in this position: ' + esc(posHolders(p.id).map(function (h) { return (coP(h) || { name: 'someone' }).name; }).join(', ')) + '. A starter pack reaches new holders by itself.</small></div>' : '')
+        ((p.pack_addresses || []).length && posHolders(p.id).length ? '<div class="row" style="gap:8px;align-items:center"><button type="button" class="btn small ghost" data-pos-pack-give="' + p.id + '">' + ICN('inbox') + 'Give inboxes to people already here</button><small class="muted" style="font-weight:400">Already in this position: ' + esc(posHolders(p.id).map(function (h) { return (coP(h) || { name: 'someone' }).name; }).join(', ')) + '. A starter pack reaches new holders by itself, and its inboxes end when someone leaves the position.</small></div>' : '')
         : '<p class="muted" style="margin:0;font-size:13px">Only the owner sets the training, rules and inboxes.</p>') +
       '<label>Equipment to hand over · one per line<textarea name="kit" rows="3" maxlength="1000" placeholder="Laptop&#10;Uniform">' + esc(posLines(p.pack_equipment).join('\n')) + '</textarea></label>' +
       '<p class="muted" style="margin:0;font-size:13px">Given when someone takes this position, by invitation or by being assigned. Each item becomes a step on their onboarding checklist in Recruitment, and most tick themselves.</p></div></fieldset>';
@@ -2254,7 +2256,7 @@ window.LZLazy = (function () {
       '<section class="wsx-brand"><strong>Work · Collaborate · Grow</strong><span>— Lytmoz</span></section></aside>';
     return '<div class="wsx-hero"><div><h3>Good ' + (h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening') + ', ' + esc(first) + '</h3><p>' + esc((ws.me && ws.me.settings && ws.me.settings.welcome) || 'Your work environment is ready. Let\'s make it happen today.') + '</p></div>' +
       '<div class="wsx-clock">' + IC('activity') + '<div><b id="wsx-day">' + c.day + '</b><span id="wsx-time">' + c.time + '</span></div></div></div>' +
-      '<div id="wsx-needs" data-lzf-needs-card data-hide-empty></div>' + '<div id="wsx-myday" class="stack" style="gap:10px"></div>' +
+      '<div id="wsx-routine"></div>' + '<div id="wsx-needs" data-lzf-needs-card data-hide-empty></div>' + '<div id="wsx-myday" class="stack" style="gap:10px"></div>' +
       '<div class="wsx-grid"><div class="wsx-main">' +
         wsApps(wc, posts) +
         '<div class="wsx-two">' + wsCard('case', 'My Tasks', 'work', tasks) + wsCard(f.icon, f.title, f.k ? 'b:' + f.k : null, '<div id="wsx-focus"><p class="muted" style="margin:0">Loading…</p></div>') + '</div>' +
@@ -3357,7 +3359,7 @@ window.LZLazy = (function () {
   // click handler above only runs in owner mode, so staff need their own, limited to these workspace buttons.
   document.addEventListener('click', function (e) {
     if (!document.body.classList.contains('staff-mode')) return;
-    var x = e.target.closest('.hq-nav .ws-b[data-go], [data-panel="notifications"] [data-go], #wsx-myday [data-go], #wsx-needs [data-go], #ws-view [data-ws-open][data-go]'); if (!x) return;
+    var x = e.target.closest('.hq-nav .ws-b[data-go], [data-panel="notifications"] [data-go], #wsx-myday [data-go], #wsx-routine [data-go], #wsx-needs [data-go], #ws-view [data-ws-open][data-go]'); if (!x) return;
     e.preventDefault(); goTo(x.dataset.go);
   });
   // Apps whose code loads after the home screen (the "lz-later" list): opening one before it has arrived waits for it.

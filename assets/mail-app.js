@@ -344,7 +344,7 @@
   function aiCard() {
     var a = S.ai; if (S.aiErr) return '<p class="msg err" style="margin:0 0 10px">' + esc(S.aiErr) + '</p>';
     if (a === false) return ''; if (!a) return '<div class="card" style="margin-bottom:10px"><p class="muted" style="margin:0">Loading the chat assistant\u2026</p></div>';
-    var who = a.hand_to_name || 'the owner', staff = a.staff || [];
+    var who = a.hand_to_name || (a.auto_to_name ? a.auto_to_name + ' (customer service)' : 'the owner'), staff = a.staff || [];
     var head = '<div class="row" style="justify-content:space-between;align-items:center;gap:8px"><strong>AI answers chats</strong>' + (a.enabled ? '<span class="pill green">On</span>' : '<span class="pill">Off</span>') + '</div>' +
       '<p style="margin:0;font-size:14px;line-height:1.5">' + (a.enabled ? 'The assistant answers customers straight away from your products, delivery rates and notes, and passes a chat to ' + esc(who) + ' when it cannot help.'
         : 'When it is on, the assistant answers customers straight away and passes hard chats to a person. It never promises discounts, takes payments or makes things up.') + '</p>' +
@@ -359,7 +359,7 @@
       (a.ready ? '' : '<small class="muted">Not connected to the MOZLYT website yet.</small>') +
       '<fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px"><legend style="font-weight:600;margin-bottom:6px">Who gets the chats it passes on</legend>' +
       staff.map(function (p) { return '<label style="display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:10px;font-weight:400;text-align:left;margin:0"><input type="radio" name="hand" value="' + esc(p.id) + '"' + (a.hand_to === p.id ? ' checked' : '') + ' style="width:20px;height:20px;margin:0;flex:none"> ' + esc(p.name) + '</label>'; }).join('') +
-      (a.hand_to ? '' : '<small class="muted">Until you pick someone, they come to you.</small>') + '</fieldset>' +
+      (a.hand_to ? '' : '<small class="muted">' + (a.auto_to_name ? 'Until you pick someone, they go to ' + esc(a.auto_to_name) + ', who holds Customer Service Representative.' : 'Until you pick someone, they go to whoever holds Customer Service Representative, or to you while nobody does.') + '</small>') + '</fieldset>' +
       '<label>What the assistant should know <span class="muted" style="font-weight:400">\u00b7 optional</span><textarea name="notes" rows="5" maxlength="4000" placeholder="Opening hours, your WhatsApp number, how customers pay, delivery days, return rules\u2026">' + esc(a.notes || '') + '</textarea></label>' +
       '<small class="muted">It already knows your shop\u2019s products, prices and delivery rates. It only says what is written here or in the shop.</small>' +
       '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><button class="btn small" type="submit">Save</button><p class="msg" role="status" style="margin:0"></p></div></form>'

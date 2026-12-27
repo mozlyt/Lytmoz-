@@ -164,7 +164,7 @@
     var wa = waLink('Hello Lytmoz, I want this gig.\n\nName: ' + d.name + '\nWhatsApp: ' + d.whatsapp + '\n' + text);
     var save = cfg.supabaseUrl ? fetch(cfg.supabaseUrl + '/rest/v1/leads', {
       method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseKey, Prefer: 'return=minimal' },
-      body: JSON.stringify({ name: d.name.slice(0, 120), website: null, whatsapp: d.whatsapp.slice(0, 40), message: text.slice(0, 8000) })
+      body: JSON.stringify({ name: d.name.slice(0, 120), website: null, whatsapp: d.whatsapp.slice(0, 40), message: text.slice(0, 8000), service_key: order.kind === 'gig' ? order.g.id : order.s.id })
     }).then(function (r) { if (!r.ok) return r.json().catch(function () { return {}; }).then(function (x) { throw new Error(x.message || ('HTTP ' + r.status)); }); return true; })
       : Promise.reject(new Error('offline'));
     var mail = cfg.email ? fetch('https://formsubmit.co/ajax/' + cfg.email, {

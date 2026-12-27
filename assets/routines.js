@@ -15,15 +15,17 @@
     ['partners:franchises', 'Franchises'], ['recruitment', 'Recruitment'], ['attendance', 'Attendance & Shifts'], ['learning', 'Learning & Skills'],
     ['notifications', 'Notifications'], ['socialmedia', 'Social Media'], ['design', 'Design Studio'], ['blog', 'Blog'], ['emailmarketing', 'Email Marketing'],
     ['wb', 'Website Builder'], ['requests', 'Change requests'], ['messages', 'Client messages'], ['documents', 'Documents'], ['meetings', 'Meetings'],
-    ['ws:work', 'My Tasks'], ['ws:chat', 'Messages']];
+    ['ws:work', 'My Tasks'], ['ws:chat', 'Messages'], ['ws:messages', 'Department Room'], ['av', 'Approvals'], ['reports', 'Reports'], ['payments', 'Payments'],
+    ['expenses', 'Expenses'], ['pt', 'Projects']];
   var COUNTERS = [['', 'No count'], ['my_tasks', 'My open tasks'], ['to_review', 'Work sent to me to review'], ['alerts', 'My unread alerts'], ['learning', 'My training to do'],
     ['inbox', 'Open emails I can answer'], ['chats', 'Live chats waiting'], ['orders', 'MOZLYT orders waiting'], ['bookings', 'Bookings waiting'],
     ['franchise', 'Franchise requests'], ['consultations', 'New consultations'], ['leads_due', 'My lead follow-ups due'], ['candidates', 'New applicants'],
-    ['posts', 'Post drafts'], ['designs', 'Designs to approve']];
+    ['posts', 'Post drafts'], ['designs', 'Designs to approve'], ['approvals', 'What waits for my yes'], ['team_open', 'My team\u2019s steps not done today']];
   var WAIT = { my_tasks: ['task open', 'tasks open'], to_review: ['piece of work to review', 'pieces of work to review'], alerts: ['unread alert', 'unread alerts'],
     learning: ['course to do', 'courses to do'], inbox: ['open email', 'open emails'], chats: ['chat waiting', 'chats waiting'], orders: ['order waiting', 'orders waiting'],
     bookings: ['booking waiting', 'bookings waiting'], franchise: ['franchise request', 'franchise requests'], consultations: ['new consultation', 'new consultations'],
-    leads_due: ['follow-up due', 'follow-ups due'], candidates: ['new applicant', 'new applicants'], posts: ['post draft', 'post drafts'], designs: ['design to approve', 'designs to approve'] };
+    leads_due: ['follow-up due', 'follow-ups due'], candidates: ['new applicant', 'new applicants'], posts: ['post draft', 'post drafts'], designs: ['design to approve', 'designs to approve'],
+    approvals: ['request waits for your yes', 'requests wait for your yes'], team_open: ['team step not done yet', 'team steps not done yet'] };
   var appName = function (k) { var a = APPS.filter(function (x) { return x[0] === k; })[0]; return a ? a[1] : 'the app'; };
   var missing = function (e) { return /my_routine|team_today|routine_|position_routine|PGRST202|PGRST205|Could not find|does not exist/i.test((e && e.message) || ''); };
   function dayName(d) { try { return new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Africa/Accra' }); } catch (e) { return d; } }
@@ -37,6 +39,7 @@
     return '<div class="od-lines">' + (n ? '<span class="od-line warn">' + n + ' ' + esc(n === 1 ? w[0] : w[1]) + '</span>' : '<span class="od-line ok">Nothing waiting</span>') + '</div>';
   }
   function openBtn(s) {
+    if (!s.app && s.counter === 'team_open') return '<div class="od-actions"><button type="button" class="od-go main" data-rt-myteam>See my team</button></div>';
     if (!s.app) return '';
     var ws = s.app.indexOf('ws:') === 0;
     return '<div class="od-actions"><button type="button" class="od-go main" ' + (ws ? 'data-ws-go="' + esc(s.app.slice(3)) + '"' : 'data-go="' + esc(s.app) + '"') + '>Open ' + esc(appName(s.app)) + '</button></div>';
@@ -72,11 +75,20 @@
   }
 
   // ---------- staff: Today's routine on My Workspace ----------
-  var S = { el: null, data: null, saving: false };
-  function staffPaint() { if (S.el && document.body.contains(S.el)) S.el.innerHTML = S.data ? routineHtml(S.data) : ''; }
+  var S = { el: null, data: null, team: null, saving: false };
+  // A leader's own team: only the people who report to them, their department's members and their team. Never the whole company.
+  function myTeamHtml() {
+    var t = S.team, people = (t && t.people) || []; if (!people.length) return '';
+    var behind = people.filter(function (p) { return p.due && p.done < p.due; }).length;
+    return '<div class="od rt" id="rt-myteam"><section class="od-sec"><div class="od-sec-h">' + ICN('members') + '<h4>My team today</h4><small>' +
+      (behind ? behind + ' not finished' : 'All on track') + '</small></div><p class="od-sub">The people who report to you, in your department or on your team.</p>' +
+      people.map(personCard).join('') + '</section><p class="od-foot">Read at ' + esc(timeOf(t.as_of)) + '. Help whoever is behind first. Only you and the owner see this.</p></div>';
+  }
+  function staffPaint() { if (S.el && document.body.contains(S.el)) S.el.innerHTML = (S.data ? routineHtml(S.data) : '') + myTeamHtml(); }
   function staff(el) {
     S.el = el; if (!el) return; staffPaint();
     sb.rpc('my_routine').then(function (r) { S.data = r.error ? null : r.data; staffPaint(); }, function () { S.data = null; staffPaint(); });
+    sb.rpc('my_team_today').then(function (r) { S.team = r.error ? null : r.data; staffPaint(); }, function () { S.team = null; staffPaint(); });
   }
   function tick(id, on) {
     if (S.saving || !S.data) return; S.saving = true;
@@ -169,6 +181,7 @@
     var t = e.target, x; if (!t.closest || !t.closest('.rt')) return;
     if ((x = t.closest('[data-rt-tick]'))) { e.preventDefault(); return tick(+x.dataset.rtTick, x.getAttribute('aria-pressed') !== 'true'); }
     if (t.closest('[data-rt-refresh]')) return staff(S.el);
+    if (t.closest('[data-rt-myteam]')) { var mt = document.getElementById('rt-myteam'); if (mt && mt.scrollIntoView) mt.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
     if (t.closest('[data-rt-team-refresh]')) { T.data = null; repaint(); return void reloadTeam(); }
     if ((x = t.closest('[data-rt-view]'))) { T.view = x.dataset.rtView; T.edit = null; return repaint(); }
     if ((x = t.closest('[data-rt-open]'))) { var id = +x.dataset.rtOpen; T.open = T.open === id ? null : id; T.edit = null; T.preview = null; return repaint(); }

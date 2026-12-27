@@ -1155,3 +1155,7 @@ button.item:focus-visible{outline:2px solid var(--copper);outline-offset:2px}
 .rt-days label{display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0;padding:6px 12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line2);font-size:13px;font-weight:600}
 .rt-days input{width:auto;min-height:0;margin:0}
 .rt-preview{padding:10px;border:1px dashed var(--copper);border-radius:18px}
+/* Weekly safety check line on the Owner's desk, and the leader's team section (27 Dec 2026) */
+.od-weekdone { display: flex; align-items: center; gap: 8px; margin: 4px 0 14px; }
+.od-weekdone .ic { width: 18px; height: 18px; flex: none; }
+#rt-myteam { margin-top: 14px; }

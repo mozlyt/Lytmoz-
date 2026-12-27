@@ -25,7 +25,7 @@ test('the desk only reads: it changes no order, booking, mail or approval', () =
   assert.doesNotMatch(sql, /update public\.(wr_cards|hq_mail_convs|hq_notifications|chat_ai_chats|gov_approvals)/);
   assert.doesNotMatch(sql, /insert into public\.(wr_cards|hq_mail|hq_notifications)/);
   assert.match(sql, /owner_desk\(\)\n returns jsonb language plpgsql stable security definer/);
-  assert.doesNotMatch(desk, /\.from\(|rpc\('(?!owner_desk)/); // the screen calls only the desk's own functions
+  assert.doesNotMatch(desk, /\.from\(|rpc\('(?!owner_desk|owner_safety_check)/); // the screen calls only the desk's own functions and the weekly safety check
 });
 test('the counts use the same records the apps use, with franchise work kept apart', () => {
   assert.match(sql, /public\.apv_inbox\(\)/);
@@ -44,8 +44,8 @@ test('the Owner app opens on the desk, and the menu lists it', () => {
   assert.match(owner, /: PAGES\[0\]\[0\];/);
   assert.match(owner, /var at = first \? 0 :/);
   assert.match(admin, /\[1, 'Owner \/ Founder', 'crown', \['owner', 'owner:desk', 'co:owner', 'co:gov'\]/);
-  assert.match(admin, /<script src="assets\/owner-desk\.js\?v=1"><\/script>/);
-  assert.ok(admin.indexOf('assets/owner.js?v=8') < admin.indexOf('assets/owner-desk.js?v=1'));
+  assert.match(admin, /<script src="assets\/owner-desk\.js\?v=2"><\/script>/);
+  assert.ok(admin.indexOf('assets/owner.js?v=8') < admin.indexOf('assets/owner-desk.js?v=2'));
 });
 test('outlined buttons, and colours the cream look keeps', () => {
   assert.match(css, /\.od-go\{[^}]*background:transparent;box-shadow:inset 0 0 0 1px var\(--line2\)/);

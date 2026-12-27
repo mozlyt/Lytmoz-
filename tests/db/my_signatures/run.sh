@@ -6,5 +6,5 @@ D=$(cd "$(dirname "$0")" && pwd); R="$D/../../.."
 case "${PGHOST:-}" in *supabase*) echo "Refusing a Supabase host"; exit 1;; esac
 P="psql -q -v ON_ERROR_STOP=1"
 $P -d postgres -c "drop database if exists sig_hq" -c "create database sig_hq"
-$P -d sig_hq -f "$D/stub.sql"; $P -d sig_hq -f "$R/supabase/migrations/20261227080000_my_signatures.sql"
+$P -d sig_hq -f "$D/stub.sql"; $P -d sig_hq -f "$R/supabase/migrations/20261227233000_my_signatures.sql"
 psql -q -d sig_hq -f "$D/test.sql"

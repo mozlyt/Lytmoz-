@@ -69,6 +69,7 @@ create temp table tt as select public.team_today() j;
 select pg_temp.ok('Team today lists the 3 people with routines', (select jsonb_array_length(j->'people') = 3 from tt), (select j::text from tt));
 select pg_temp.ok('HR Officer: 1 of 6 done today', (select (p->>'done')::int = 1 and (p->>'due')::int = 6 and jsonb_array_length(p->'open') = 5 from tt, jsonb_array_elements(j->'people') p where p->>'name' = 'Monad Each'));
 select pg_temp.ok('Team today counts a shared step once (10 for CSR and Sales)', (select (p->>'due')::int = 10 from tt, jsonb_array_elements(j->'people') p where p->>'name' = 'Ama CSR'));
+select pg_temp.ok('days before a routine existed are not counted as missed', (select bool_and((w->>'due')::int = 0) from tt, jsonb_array_elements(j->'people') p, jsonb_array_elements(p->'week') w where (w->>'day')::date < public.owner_desk_today()));
 select pg_temp.ok('7 days of history', (select bool_and(jsonb_array_length(p->'week') = 7) from tt, jsonb_array_elements(j->'people') p));
 select pg_temp.ok('owner previews the CSR routine with counts', (select jsonb_array_length(public.routine_preview(15)->'steps') = 5));
 

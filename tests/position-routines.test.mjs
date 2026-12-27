@@ -63,3 +63,7 @@ test('staff see Today\'s routine first on My Workspace; the owner gets Team toda
 test('staff buttons in Today\'s routine open their app', () => {
   assert.match(admin, /#wsx-myday \[data-go\], #wsx-routine \[data-go\], #wsx-needs \[data-go\]/);
 });
+test('Team today counts a day only from when the step was added', () => {
+  const fix = read('../supabase/migrations/20261227193000_team_today_from_start.sql');
+  assert.match(fix, /and \(st\.created_at at time zone 'Africa\/Accra'\)::date <= dy\.on_day/);
+});

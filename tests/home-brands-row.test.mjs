@@ -29,3 +29,9 @@ test('MOZLYT shows its recent logo (the one on mozlyt.com)', () => {
   assert.match(home, /<img src="assets\/brands\/mozlyt\.png" width="200" height="200" alt="MOZLYT logo"/);
   assert.ok(readFileSync(new URL('../assets/brands/mozlyt.png', import.meta.url)).length > 1000);
 });
+
+test('logos only: names and places hidden from view, each logo still a link', () => {
+  assert.match(home, /\.lz-brand-name,\.lz-brand-place\{position:absolute;width:1px;height:1px/);
+  const list = home.slice(home.indexOf('<ul class="lz-brands"'), home.indexOf('</ul>', home.indexOf('<ul class="lz-brands"')));
+  for (const href of ['https://mozlyt.com', '#now', '#top']) assert.ok(list.includes(`<a href="${href}"`), href);
+});

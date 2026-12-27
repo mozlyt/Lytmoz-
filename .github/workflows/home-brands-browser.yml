@@ -47,4 +47,4 @@ jobs:
         if: always()
         run: |
           cd tests/ui/out/home-brands
-          for f in phone-2-in-line.png laptop-2-in-line.png; do echo "==PIC $f"; base64 -w0 "$f"; echo; echo "==END"; done
+          for f in phone-1-sliding-in.png phone-2-in-line.png small-phone-2-in-line.png laptop-2-in-line.png; do echo "==PIC $f"; base64 -w0 "$f"; echo; echo "==END"; done

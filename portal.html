@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/icon-96.png?v=3">
 <link rel="apple-touch-icon" href="/assets/icon-180.png?v=3">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=34">
+<link rel="stylesheet" href="assets/app.css?v=35">
 <link rel="stylesheet" href="assets/buttons.css?v=2">
 <style>.bub{max-width:82%;padding:12px 15px;border-radius:16px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word}.bub.me{align-self:flex-end;background:#2A2017;border:1px solid #4A3626}.bub.them{align-self:flex-start;background:#1E1B18;border:1px solid var(--line2)}.bub small{display:block;color:var(--muted);font-size:11px;margin-top:6px}.gig-bill{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;font-weight:600}
 body.hq-light header.top{background:#0E0D0C}
@@ -331,6 +331,7 @@ body.hq-light header.top{background:#0E0D0C}
 <label>Business name<input name="company" maxlength="160" autocomplete="organization"></label>
 <div class="row"><button class="btn" type="submit">Save profile</button><p class="msg" id="profile-msg" role="status"></p></div>
 </form>
+<div id="sg-mine"></div>
 </section>
 
 <section data-v="settings" class="stack" hidden>
@@ -392,7 +393,7 @@ body.hq-light header.top{background:#0E0D0C}
 <script src="config.js?v=4"></script>
 <script src="assets/api.js?v=6"></script>
 <script src="assets/lz-ui.js?v=2"></script>
-<script src="assets/sign-pad.js?v=1"></script>
+<script src="assets/sign-pad.js?v=2"></script>
 <script src="assets/chat.js?v=6"></script>
 <script src="assets/gigs.js?v=1"></script>
 <script>
@@ -712,6 +713,7 @@ body.hq-light header.top{background:#0E0D0C}
     try { history.replaceState(null, '', '#' + view); } catch (e) {}
     if (view === 'support') { $('thread').scrollTop = $('thread').scrollHeight; setSeen('support'); badge('support', 0); }
     if (view === 'email') loadMail(true);
+    if (view === 'profile' && LZ.signPad && LZ.signPad.mineCard) LZ.signPad.mineCard($('sg-mine'));
     if (view === 'projects' && projNews.upd) { setSeen('updates'); projNews.upd = 0; projBadge(); }
     if (view === 'services' && Object.keys(svcMap).length) { setSeen('svc', JSON.stringify(svcMap)); badge('services', 0); }
     window.scrollTo(0, 0);

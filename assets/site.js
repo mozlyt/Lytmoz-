@@ -43,6 +43,17 @@
   render();
   })();
 
+  // Which service the visitor was reading, so HQ gives the request to the right person (27 Dec 2026).
+  var SERVICE_PAGES = { 'website-design': 'website-design', 'website-design-accra': 'website-design', 'website-design-lagos': 'website-design',
+    'app-development': 'app-development', 'business-systems': 'business-systems', 'distributor-platforms': 'distributor-platforms',
+    'digital-marketing': 'digital-marketing', 'business-development': 'business-development', 'branding': 'branding', 'seo': 'seo' };
+  try {
+    var seg = location.pathname.split('/')[1] || '', ref = document.referrer ? new URL(document.referrer) : null;
+    if (!SERVICE_PAGES[seg] && ref && ref.origin === location.origin) seg = ref.pathname.split('/')[1] || ''; // came from a service page's "Book a free consultation"
+    if (SERVICE_PAGES[seg]) sessionStorage.setItem('lz_service', SERVICE_PAGES[seg]);
+  } catch (e) {}
+  function serviceKey() { try { return sessionStorage.getItem('lz_service') || null; } catch (e) { return null; } }
+
   // Consultation form
   var cfg = window.LYTMOZ || {};
   var form = document.getElementById('lz-form');
@@ -73,7 +84,7 @@
       submit.disabled = false;
       return;
     }
-    var lead = { name: d.name.slice(0, 120), website: (d.website || '').slice(0, 500) || null, whatsapp: d.whatsapp.slice(0, 40), message: d.message.slice(0, 8000) };
+    var lead = { name: d.name.slice(0, 120), website: (d.website || '').slice(0, 500) || null, whatsapp: d.whatsapp.slice(0, 40), message: d.message.slice(0, 8000), service_key: serviceKey() || 'general' };
     // 1) Save to Lytmoz HQ
     var save = fetch(cfg.supabaseUrl + '/rest/v1/leads', {
       method: 'POST',

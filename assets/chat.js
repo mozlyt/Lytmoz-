@@ -25,7 +25,7 @@
       if (opt.staff) { n.hidden = false; n.innerHTML = 'Private: only you and the other person can read a chat. If something is wrong, open the chat and use Report.'; return; }
       if (opt.isAdmin && opt.only === 'staff') { n.hidden = false; n.innerHTML = 'Private chats between you and your staff. Chats between staff members stay private to them unless one of them reports a conversation.'; return; }
       if (opt.isAdmin) { n.hidden = true; return; }
-      if (opt.client) { n.hidden = false; n.innerHTML = 'Chat with your account manager and the team on your gigs. For anything else, write to Lytmoz support above.'; return; }
+      if (opt.client) { n.hidden = false; n.innerHTML = 'Chat with your account manager, project manager and the team on your gigs. For anything else, use Support in your Inbox.'; return; }
       n.hidden = st.visible;
       n.innerHTML = 'You are hidden. Other clients cannot see you or start a chat with you. <button type="button" class="linkish" data-c="vis">Show me in Messages</button>';
     }
@@ -48,7 +48,7 @@
         var ppl = st.people.filter(match);
         $('list').innerHTML = '<button type="button" class="chat-row back" data-c="back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span>Back to chats</span></button>' +
           (ppl.map(function (p) { return '<button type="button" class="chat-row" role="listitem" data-person="' + p.id + '">' + avatar(p.name, p.online, p.lytmoz) + '<span class="chat-b"><strong>' + esc(p.name) + '</strong><span>' + esc(p.online ? 'Online' : (p.business || (p.lytmoz ? 'Lytmoz team' : 'Client'))) + '</span></span></button>'; }).join('') ||
-            '<p class="chat-none">' + (opt.client ? 'Your account manager and gig team appear here once Lytmoz assigns them. Until then, write to Lytmoz support above.' : opt.staff ? 'Nobody to message right now.' : opt.only === 'staff' ? 'No staff to message yet.' : opt.isAdmin ? 'No clients to message yet.' : st.visible ? 'No other clients are visible right now. Lytmoz is always here.' : 'Only Lytmoz is shown while you are hidden.') + '</p>');
+            '<p class="chat-none">' + (opt.client ? 'Your account manager and gig team appear here once Lytmoz assigns them. Until then, use Support in your Inbox.' : opt.staff ? 'Nobody to message right now.' : opt.only === 'staff' ? 'No staff to message yet.' : opt.isAdmin ? 'No clients to message yet.' : st.visible ? 'No other clients are visible right now. Lytmoz is always here.' : 'Only Lytmoz is shown while you are hidden.') + '</p>');
         return;
       }
       var rows = st.list.filter(match);

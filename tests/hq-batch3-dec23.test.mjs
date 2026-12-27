@@ -7,14 +7,14 @@ const portal = fs.readFileSync(new URL('../portal.html', import.meta.url), 'utf8
 const admin = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
 const sql = fs.readFileSync(new URL('../supabase/migrations/20261223080000_hq_batch3_staff_details_one_source.sql', import.meta.url), 'utf8');
 
-test('clients have one Messages tab, with the support team at the top', () => {
-  assert.doesNotMatch(portal, /data-view="support"/);
-  assert.doesNotMatch(portal, /data-v="support"/);
-  const chat = portal.slice(portal.indexOf('<section data-v="chat"'), portal.indexOf('<div id="chat-root"></div>'));
-  assert.match(chat, /id="messages-card"/);
-  assert.match(chat, /Lytmoz support team/);
-  assert.match(portal, /if \(view === 'support'\) view = 'chat';/, 'old links to Support still land somewhere');
-  assert.match(portal, /n = unread\.chat \+ unread\.support/, 'one badge counts both');
+test('clients have one Inbox tab: Support, Direct messages and Email (27 Dec 2026 replaces one Messages tab)', () => {
+  assert.doesNotMatch(portal, /data-view="chat"/);
+  assert.match(portal, /id="inbox-btn" data-nav="inbox" aria-haspopup="true"/);
+  for (const v of ['support', 'chat', 'email']) assert.match(portal, new RegExp('<section data-v="' + v + '"'));
+  const sup = portal.slice(portal.indexOf('<section data-v="support"'), portal.indexOf('<section data-v="chat"'));
+  assert.match(sup, /id="messages-card"/);
+  assert.match(sup, /Lytmoz support team/);
+  assert.match(portal, /n = unread\.chat \+ unread\.support \+ unread\.email/, 'one Inbox badge counts all three');
 });
 
 test('Forum sits in Discuss & Channels, Marketing Automation inside Workflow Automation', () => {

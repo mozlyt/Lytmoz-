@@ -469,7 +469,7 @@
 <script src="assets/marketing-automation-app.js?v=1"></script>
 <script src="assets/events-app.js?v=2"></script>
 <script src="assets/surveys-feedback-app.js?v=2"></script>
-<script src="assets/mail-app.js?v=8"></script>
+<script src="assets/mail-app.js?v=9"></script>
 <script src="assets/loyalty-gift-cards-app.js?v=1"></script>
 <script src="assets/product-lifecycle-app.js?v=1"></script>
 <script src="assets/repairs-returns-app.js?v=1"></script>
@@ -2092,7 +2092,7 @@ window.LZLazy = (function () {
       (st.pack ? grp('Training', c.courses, 'pk_c', p.pack_courses, function (x) { return x.title; }, null, 'No training programmes yet. Add them in Learning & Skills.') +
         grp('Company rules to read and accept', c.rules, 'pk_r', p.pack_rules, function (x) { return x.title; }, function (x) { return x.folder; }, 'No documents yet. Upload rules or a handbook in Documents, in a folder all staff can open.') +
         grp('Shared inboxes', c.addresses, 'pk_a', p.pack_addresses, function (x) { return x.address; }, function (x) { return x.name || ''; }, 'No shared addresses yet. Add support@ or others in Email & Inbox.') +
-        ((p.pack_addresses || []).length && posHolders(p.id).length ? '<div class="row" style="gap:8px;align-items:center"><button type="button" class="btn small ghost" data-pos-pack-give="' + p.id + '">' + ICN('inbox') + 'Give inboxes to people already here</button><small class="muted" style="font-weight:400">Already in this position: ' + esc(posHolders(p.id).map(function (h) { return (coP(h) || { name: 'someone' }).name; }).join(', ')) + '. A starter pack reaches new holders by itself.</small></div>' : '')
+        ((p.pack_addresses || []).length && posHolders(p.id).length ? '<div class="row" style="gap:8px;align-items:center"><button type="button" class="btn small ghost" data-pos-pack-give="' + p.id + '">' + ICN('inbox') + 'Give inboxes to people already here</button><small class="muted" style="font-weight:400">Already in this position: ' + esc(posHolders(p.id).map(function (h) { return (coP(h) || { name: 'someone' }).name; }).join(', ')) + '. A starter pack reaches new holders by itself, and its inboxes end when someone leaves the position.</small></div>' : '')
         : '<p class="muted" style="margin:0;font-size:13px">Only the owner sets the training, rules and inboxes.</p>') +
       '<label>Equipment to hand over · one per line<textarea name="kit" rows="3" maxlength="1000" placeholder="Laptop&#10;Uniform">' + esc(posLines(p.pack_equipment).join('\n')) + '</textarea></label>' +
       '<p class="muted" style="margin:0;font-size:13px">Given when someone takes this position, by invitation or by being assigned. Each item becomes a step on their onboarding checklist in Recruitment, and most tick themselves.</p></div></fieldset>';

@@ -69,10 +69,23 @@
   var POS_KEY = 'lz-ai-fab-pos', drag = null, dragged = false;
   function moveFab(x, y) {
     var f = $('ai-fab'); if (!f) return null;
-    var m = 8, w = f.offsetWidth, h = f.offsetHeight;
-    x = Math.max(m, Math.min(x, innerWidth - w - m)); y = Math.max(m, Math.min(y, innerHeight - h - m));
+    var m = 8, w = f.offsetWidth, h = f.offsetHeight, top = fabTop() + m;
+    if (top > innerHeight - h - m) top = m;
+    x = Math.max(m, Math.min(x, innerWidth - w - m)); y = Math.max(top, Math.min(y, innerHeight - h - m));
     f.style.left = x + 'px'; f.style.top = y + 'px'; f.style.right = 'auto'; f.style.bottom = 'auto';
     return { x: x, y: y, w: w, h: h };
+  }
+  // Never over the top bar (name and Log out) or the phone menu bar, which stays at the top of the screen: the button
+  // keeps below where they sit when the page is at its top (27 Dec 2026).
+  var navRest = 0;
+  function fabTop() {
+    var y = window.scrollY || 0, t = 0, hd = document.querySelector('header.top'), nv = document.querySelector('.hq-nav'), ns;
+    if (hd && hd.offsetHeight && getComputedStyle(hd).display !== 'none') t = hd.getBoundingClientRect().bottom + y;
+    if (nv && nv.offsetHeight && (ns = getComputedStyle(nv)).display !== 'none' && ns.position === 'sticky' && ns.flexDirection === 'row') {
+      if (y < 2) navRest = nv.getBoundingClientRect().bottom;
+      t = Math.max(t + nv.offsetHeight, navRest);
+    }
+    return t;
   }
   function placeFab() {
     var f = $('ai-fab'), p = null; if (!f || f.hidden || !f.offsetWidth) return;
@@ -132,7 +145,7 @@
       return sb.rpc('ai_access').then(function (res) {
         var a = res.data || {}; A.ok = !!a.chat; A.owner = !!a.owner;
         if (!A.ok) { var f = $('ai-fab'); if (f) f.hidden = true; return; }
-        mount(); restore(); $('ai-fab').hidden = false; placeFab();
+        mount(); restore(); $('ai-fab').hidden = false; placeFab(); setTimeout(placeFab, 1500); setTimeout(placeFab, 4000);
       });
     }).catch(function () {});
   }

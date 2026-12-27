@@ -39,7 +39,7 @@ test('Team today is the owner\'s, or a trusted admin\'s with the People role', (
 test('routines never touch the work itself', () => {
   assert.doesNotMatch(sql, /update public\.(wr_cards|hq_mail_convs|hq_notifications|work_items|leads|hq_candidates|social_media_posts|design_items)/);
   assert.doesNotMatch(sql, /insert into public\.(wr_cards|hq_mail|hq_notifications|work_items)/);
-  assert.doesNotMatch(js, /rpc\('(?!my_routine|routine_tick|routine_preview|team_today)/);
+  assert.doesNotMatch(js, /rpc\('(?!my_routine|routine_tick|routine_preview|team_today|my_team_today)/);
   assert.doesNotMatch(js, /\.from\('(?!position_routine_steps|positions)/);
 });
 test('starter rights add only what the routines need; money, pay, invitations, publishing and sending stay with the owner', () => {
@@ -55,9 +55,9 @@ test('core settings are not part of any routine', () => {
 test('staff see Today\'s routine first on My Workspace; the owner gets Team today', () => {
   assert.match(admin, /'<div id="wsx-routine"><\/div>' \+ '<div id="wsx-needs"/);
   assert.match(admin, /if \(window\.LZRoutines\) LZRoutines\.staff\(\$\('wsx-routine'\)\)/);
-  assert.match(admin, /<script src="assets\/owner-desk\.js\?v=1"><\/script>\n<script src="assets\/routines\.js\?v=1"><\/script>/);
+  assert.match(admin, /<script src="assets\/owner-desk\.js\?v=2"><\/script>\n<script src="assets\/routines\.js\?v=2"><\/script>/);
   assert.match(js, /LZOwner\.addPage\('team', 'members', 'Team today', \{ load: loadTeam, render: renderTeam \}\)/);
-  assert.match(admin, /assets\/app\.css\?v=77/);
+  assert.match(admin, /assets\/app\.css\?v=78/);
   assert.match(css, /#wsx-routine:empty\{display:none\}/);
 });
 test('staff buttons in Today\'s routine open their app', () => {

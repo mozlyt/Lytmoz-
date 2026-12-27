@@ -1,6 +1,7 @@
 // App 70 — Meetings & Video: agenda, attendees, a free Jitsi link (or a pasted https link), minutes, decisions and
 // follow-up actions. Meetings show in Calendar; each follow-up action becomes a task for an attendee (My Tasks, My Day).
 // Everyone sees the meetings they are invited to; people with meetings.view see all of them.
+// Weekly planning (assets/weekly-planning.js) is the first tab when it is set up: the leaders' plan, parts, reports and Leaders Room.
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('Meetings & Video', 'live'), F = function () { return LZ.frame; };
@@ -8,18 +9,20 @@
   function rpc(fn, args) { return sb.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
   function friendly(e) { var m = e && e.message || 'Something went wrong.'; if (/schema cache|PGRST202|Could not find the function/i.test(m)) return 'Meetings & Video needs its database update before it can be used.'; return m; }
   function root() { return document.getElementById('mt-root'); }
-  function load() { return rpc('mt_context').then(function (d) { S.data = d; S.error = null; }, function (e) { S.error = friendly(e); }); }
+  function load() { return Promise.all([rpc('mt_context').then(function (d) { S.data = d; S.error = null; }, function (e) { S.error = friendly(e); }), window.LZWeeklyPlan ? LZWeeklyPlan.load() : null]); }
   function open(sub) { if (sub && /^[a-z]+$/.test(sub)) S.tab = sub; var r = root(); if (r) r.innerHTML = '<p class="muted">Loading meetings…</p>'; load().then(paint); }
   function refresh() { if (LZ.frame && LZ.frame.refreshNeeds) LZ.frame.refreshNeeds(); return load().then(paint); }
-  function paint() { var r = root(); if (r) r.innerHTML = render(); }
+  function paint() { var r = root(); if (r) r.innerHTML = render(); if (S.tab === 'plan' && window.LZWeeklyPlan) LZWeeklyPlan.scrollChat(); }
   function btn(attr, label, primary) { return '<button type="button" class="btn small' + (primary ? '' : ' ghost') + '" ' + attr + '>' + esc(label) + '</button>'; }
   function when(m) { var a = new Date(m.starts_at), b = new Date(m.ends_at); return a.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + a.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + '–' + b.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
   function meeting(id) { return (S.data.meetings || []).find(function (m) { return String(m.id) === String(id); }); }
   function upcoming() { var now = Date.now(); return (S.data.meetings || []).filter(function (m) { return m.status === 'scheduled' && new Date(m.ends_at).getTime() >= now; }).sort(function (a, b) { return a.starts_at < b.starts_at ? -1 : 1; }); }
   function toRecord() { var now = Date.now(); return (S.data.meetings || []).filter(function (m) { return m.status === 'scheduled' && new Date(m.ends_at).getTime() < now && m.can_edit; }); }
+  function planning(m) { return m.kind === 'planning'; }
   function join(m) { return m.meeting_url && m.status === 'scheduled' ? '<a class="btn small" href="' + esc(m.meeting_url) + '" target="_blank" rel="noopener">Join video</a>' : ''; }
   function actions(m) {
     var b = [join(m)];
+    if (planning(m)) return '<div class="row" style="gap:6px;flex-wrap:wrap">' + b.concat([btn('data-mt-tab="plan"', 'Open weekly planning', m.status === 'scheduled')]).filter(Boolean).join('') + '</div>';
     if (m.can_edit && m.status === 'scheduled') b.push(btn('data-mt-act="edit" data-id="' + m.id + '"', 'Edit'), btn('data-mt-act="record" data-id="' + m.id + '"', new Date(m.ends_at) < new Date() ? 'Record minutes' : 'Mark done', new Date(m.ends_at) < new Date()), btn('data-mt-act="cancel" data-id="' + m.id + '"', 'Cancel'));
     if (m.can_edit && m.status !== 'cancelled') b.push(btn('data-mt-act="action" data-id="' + m.id + '"', 'Add follow-up action'));
     return '<div class="row" style="gap:6px;flex-wrap:wrap">' + b.filter(Boolean).join('') + '</div>';
@@ -37,7 +40,8 @@
     var openActs = 0; ms.forEach(function (m) { (m.actions || []).forEach(function (x) { if (x.task_status && x.task_status !== 'approved' && x.task_status !== 'cancelled') openActs++; }); });
     var k = fr.kpis([{ label: 'Coming up this week', value: up.filter(function (m) { return new Date(m.starts_at).getTime() < wk; }).length }, { label: 'To record', value: rec.length, tone: rec.length ? 'warn' : 'good' },
       { label: 'Held this month', value: ms.filter(function (m) { return m.status === 'completed' && m.starts_at.slice(0, 7) === new Date().toISOString().slice(0, 7); }).length }, { label: 'Open follow-ups', value: openActs }]);
-    var needs = rec.map(function (m) { return { title: 'Record the meeting: ' + m.title, meta: 'Ended ' + when(m), since: m.ends_at, actions: btn('data-mt-act="record" data-id="' + m.id + '"', 'Record minutes', true) }; });
+    var needs = rec.map(function (m) { return planning(m) ? { title: 'Finalise the plan: ' + m.title, meta: 'Ended ' + when(m) + ' · minutes and parts', since: m.ends_at, actions: btn('data-mt-tab="plan"', 'Open weekly planning', true) }
+      : { title: 'Record the meeting: ' + m.title, meta: 'Ended ' + when(m), since: m.ends_at, actions: btn('data-mt-act="record" data-id="' + m.id + '"', 'Record minutes', true) }; });
     var next = up.slice(0, 6).map(function (m) { return fr.task({ title: m.title, meta: when(m), status: (m.attendees || []).length + ' invited', body: detail(m) }); }).join('');
     var feed = (S.data.events || []).slice(0, 8).map(function (e) { return { when: e.at, ref: e.meeting || '', what: String(e.event).replace(/_/g, ' '), who: e.actor }; });
     return k + fr.needs(needs, 'Every meeting that has ended is recorded.') + fr.section('Coming up', next ? '<div class="lzf-work">' + next + '</div>' : fr.empty('No meetings coming up.'), { open: true, count: up.length }) + fr.section('Latest activity', fr.feed(feed, 'Nothing yet.'), { count: feed.length });
@@ -66,9 +70,10 @@
     if (!S.data) return '<p class="muted">Loading…</p>';
     var fr = F(), v = fr.viewFor(S.data.can_view_all || S.data.can_manage);
     var tabs = (v === 'overseer' ? [['overview', 'Overview']] : [['mine', 'My meetings', toRecord().length + upcoming().length]]).concat([['all', 'All meetings']]);
+    if (window.LZWeeklyPlan && LZWeeklyPlan.show()) tabs.unshift(['plan', 'Weekly planning', LZWeeklyPlan.toReport()]);
     if (!S.tab || !tabs.some(function (t) { return t[0] === S.tab; })) S.tab = tabs[0][0];
-    var body = S.tab === 'overview' ? overview() : S.tab === 'mine' ? mine() : list();
-    return '<div class="lzf">' + fr.tabs(tabs, S.tab, 'data-mt-tab') + (S.data.can_manage ? '<div class="row lzf-actions">' + btn('data-mt-act="edit"', '+ New meeting', true) + '</div>' : '') + body +
+    var body = S.tab === 'plan' ? LZWeeklyPlan.html() : S.tab === 'overview' ? overview() : S.tab === 'mine' ? mine() : list();
+    return '<div class="lzf">' + fr.tabs(tabs, S.tab, 'data-mt-tab') + (S.data.can_manage && S.tab !== 'plan' ? '<div class="row lzf-actions">' + btn('data-mt-act="edit"', '+ New meeting', true) + '</div>' : '') + body +
       '<details class="muted" style="font-size:13px"><summary>What this app does and does not do</summary><p>Meetings & Video keeps meetings, minutes, decisions and follow-up actions. Each meeting gets a free Jitsi video link (no account needed) or your own Zoom or Google Meet link, and shows in Calendar. It does not host its own video or send email invitations.</p></details></div>';
   }
   function local(iso) { if (!iso) return ''; var d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
@@ -118,5 +123,5 @@
     if (b.dataset.mtRetry !== undefined) { open(S.tab); return; }
     var f = ACT[b.dataset.mtAct]; if (f) { e.preventDefault(); f(b); }
   });
-  window.LZMeetings = { open: open };
+  window.LZMeetings = { open: open, refresh: refresh };
 })();

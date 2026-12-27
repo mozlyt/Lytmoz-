@@ -40,6 +40,8 @@ with sync_playwright() as pw:
         check(all(o > 0.99 for o in info['op']), f'{tag}: all brands visible after sliding in')
         check(info['docw'] <= info['vw'], f'{tag}: page does not scroll sideways')
         check(info['sw'] <= info['cw'] + 1, f'{tag}: the three brands fit without swiping')
+        logo = p.eval_on_selector('.lz-brand img[alt="MOZLYT logo"]', 'i => i.complete && i.naturalWidth')
+        check(bool(logo), f'{tag}: MOZLYT logo picture loads')
         p.evaluate("() => scrollTo({ top: 0, behavior: 'instant' })")
         p.wait_for_timeout(200)
         p.click('#lz-menu-btn')

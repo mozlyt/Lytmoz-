@@ -24,3 +24,8 @@ test('the menu opens with an All services button', () => {
   const menu = home.slice(home.indexOf('<nav id="lz-menu"'), home.indexOf('</nav>', home.indexOf('<nav id="lz-menu"')));
   assert.match(menu, /<a href="\/services\/" data-close class="lz-menu-all"><span>All services<\/span>/);
 });
+
+test('MOZLYT shows its recent logo (the one on mozlyt.com)', () => {
+  assert.match(home, /<img src="assets\/brands\/mozlyt\.png" width="200" height="200" alt="MOZLYT logo"/);
+  assert.ok(readFileSync(new URL('../assets/brands/mozlyt.png', import.meta.url)).length > 1000);
+});

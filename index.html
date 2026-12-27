@@ -47,6 +47,23 @@ input:focus,textarea:focus{outline:2px solid #C98A5E;outline-offset:1px}
 a:focus-visible,button:focus-visible{outline:2px solid #C98A5E;outline-offset:3px}
 [hidden]{display:none!important}
 .lz-cases::-webkit-scrollbar{display:none}.lz-dot{width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.lz-dot::before{content:"";width:9px;height:9px;border-radius:999px;background:#3A342E;transition:width .25s,background .25s}.lz-dot[aria-current="true"]::before{width:26px;background:#C98A5E}
+.lz-menu-all{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:2px 2px 10px;padding:15px 20px;border:2px solid #C98A5E;border-radius:999px;background:rgba(201,138,94,.06);color:#E2A97F;text-decoration:none;font-weight:700;font-size:16px;letter-spacing:.3px}
+.lz-menu-all:hover{color:#F2EDE4;border-color:#E2A97F}
+.lz-brands{list-style:none;margin:0;padding:6px 0 4px;width:100%;display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none}
+.lz-brands::-webkit-scrollbar{display:none}
+.lz-brand{flex:0 0 88px;min-width:0;scroll-snap-align:center}
+.lz-brand:first-child{margin-left:auto}.lz-brand:last-child{margin-right:auto}
+.lz-brand a{display:flex;flex-direction:column;align-items:center;gap:10px;text-decoration:none;color:#F2EDE4}
+.lz-brand-logo{width:76px;height:76px;border-radius:22px;border:1px solid #2E2925;display:flex;align-items:center;justify-content:center;transition:border-color .25s,transform .25s}
+.lz-brand-logo svg{width:78%;height:78%}
+.lz-brand a:hover .lz-brand-logo{border-color:#C98A5E;transform:translateY(-3px)}
+.lz-brand-name{font-size:13.5px;font-weight:600;line-height:1.3}
+.lz-brand-place{font-size:12px;color:#A9A096;line-height:1.45;margin-top:-4px}
+.lz-brands.lz-slide .lz-brand{opacity:0;transform:translateX(var(--lz-from,0));transition:opacity .7s ease,transform .9s cubic-bezier(.2,.8,.2,1);transition-delay:var(--lz-delay,0s)}
+.lz-brands.lz-slide.is-in .lz-brand{opacity:1;transform:none}
+@media (min-width:400px){.lz-brands{gap:8px}.lz-brand{flex-basis:96px}.lz-brand-logo{width:84px;height:84px;border-radius:24px}.lz-brand-name{font-size:14px}}
+@media (min-width:640px){.lz-brands{gap:28px}.lz-brand{flex-basis:170px}.lz-brand-logo{width:116px;height:116px;border-radius:30px}.lz-brand-name{font-size:16px}.lz-brand-place{font-size:13px}}
+@media (prefers-reduced-motion: reduce){.lz-brands.lz-slide .lz-brand{opacity:1;transform:none;transition:none}}
 .lz-foot{border-top:1px solid #2A2622;background:#0B0A09;color:#A9A096;font-family:Manrope,system-ui,sans-serif}
 .lz-foot a{color:#C9C0B4;text-decoration:none;transition:color .2s}
 .lz-foot a:hover{color:#E2A97F}
@@ -84,6 +101,7 @@ a:focus-visible,button:focus-visible{outline:2px solid #C98A5E;outline-offset:3p
 </span>
 </button>
 <nav id="lz-menu" aria-label="Main" hidden style="position: absolute; top: 88px; right: 24px; left: 24px; max-width: 420px; margin-left: auto; background: #151311; border: 1px solid #2A2622; border-radius: 24px; padding: 14px; display: flex; flex-direction: column; box-shadow: 0 30px 80px rgba(0,0,0,0.55)">
+<a href="/services/" data-close class="lz-menu-all"><span>All services</span><span aria-hidden="true">›</span></a>
 <a href="/gigs/" data-close style="display: flex; justify-content: space-between; align-items: center; color: #F2EDE4; text-decoration: none; padding: 16px 16px; border-radius: 14px; font-size: 17px; border-bottom: 1px solid #221F1B"><span>All gigs and prices</span><span aria-hidden="true" style="color: #C98A5E">01</span></a>
 <a href="#sell" data-close style="display: flex; justify-content: space-between; align-items: center; color: #F2EDE4; text-decoration: none; padding: 16px 16px; border-radius: 14px; font-size: 17px; border-bottom: 1px solid #221F1B"><span>Sell faster</span><span aria-hidden="true" style="color: #C98A5E">02</span></a>
 <a href="/gigs/#fresh" data-close style="display: flex; justify-content: space-between; align-items: center; color: #F2EDE4; text-decoration: none; padding: 16px 16px; border-radius: 14px; font-size: 17px; border-bottom: 1px solid #221F1B"><span>Starting fresh</span><span aria-hidden="true" style="color: #C98A5E">03</span></a>
@@ -192,23 +210,24 @@ a:focus-visible,button:focus-visible{outline:2px solid #C98A5E;outline-offset:3p
 <section id="clients" style="padding: 0 16px">
 <div style="max-width: 1100px; margin: 0 auto; border: 1px solid #2A2622; border-bottom: 0; border-radius: 44px 44px 0 0; background: radial-gradient(ellipse 60% 220px at 50% 0%, #211C17 0%, #0E0D0C 100%); padding: 56px 24px 52px; display: flex; flex-direction: column; align-items: center; gap: 36px; text-align: center">
 <p style="margin: 0; color: #A9A096; font-size:17px;font-size:clamp(17px, 2vw,20px); line-height: 1.6; max-width: 480px">Brands built and backed by Lytmoz.</p>
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 20px; width: 100%; max-width: 520px">
-<a href="#now" aria-label="Abina Community Farm" style="min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; text-decoration: none; color: #F2EDE4">
-<div style="width: 116px; height: 116px; border-radius: 30px; border: 1px solid #2E2925; background: #101513; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 #22302A"><svg width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="Abina Community Farm logo"><circle cx="48" cy="48" r="46" fill="#3A3024"></circle><circle cx="48" cy="48" r="38" fill="#0D3E2E"></circle><g fill="none" stroke="#E2B65A" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M48 64V40"></path><path d="M48 46C48 39 43 34 37 33C37 40 41 45 48 46Z"></path><path d="M48 46C48 39 53 34 59 33C59 40 55 45 48 46Z"></path></g></svg></div>
-<span style="font-size: 16px; font-weight: 600">Abina Community Farm</span>
-<span style="font-size: 13px; color: #A9A096; line-height: 1.5">Farm hubs · Nigeria</span>
-</a>
-<a href="https://mozlyt.com" target="_blank" rel="noopener" aria-label="Visit MOZLYT" style="min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; text-decoration: none; color: #F2EDE4">
-<div style="width: 116px; height: 116px; border-radius: 30px; border: 1px solid #2E2925; background: #050505; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 #1E1C1A"><svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label="MOZLYT logo"><g fill="none" stroke="#D9A441" stroke-linecap="round"><path d="M22 26A26 26 0 0 0 22 58" stroke-width="2.6"></path><path d="M62 26A26 26 0 0 1 62 58" stroke-width="2.6"></path><path d="M14 18A37 37 0 0 0 14 66" stroke-width="2.2" opacity="0.75"></path><path d="M70 18A37 37 0 0 1 70 66" stroke-width="2.2" opacity="0.75"></path></g><path d="M47 12L28 45H40L35 72L56 37H44L47 12Z" fill="#D9A441"></path></svg></div>
-<span style="font-size: 16px; font-weight: 600">MOZLYT</span>
-<span style="font-size: 13px; color: #A9A096; line-height: 1.5">Wellness network · Ghana</span>
-</a>
-<a href="#top" aria-label="Lytmoz" style="grid-column: 1 / -1; justify-self: center; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; text-decoration: none; color: #F2EDE4">
-<div style="width: 116px; height: 116px; border-radius: 30px; border: 1px solid #2E2925; background: #0E0D0C; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 #2A2622"><svg width="92" height="92" viewBox="0 0 200 200" role="img" aria-label="Lytmoz logo"><circle cx="100" cy="100" r="80" fill="none" stroke="#3A3632" stroke-width="6"></circle><circle cx="100" cy="100" r="48" fill="none" stroke="#C98A5E" stroke-width="7"></circle><circle cx="100" cy="100" r="22" fill="#C98A5E"></circle><g class="lz-spin"><circle cx="100" cy="20" r="11" fill="#F2EDE4"></circle><circle cx="30.7" cy="140" r="11" fill="#F2EDE4"></circle><circle cx="169.3" cy="140" r="11" fill="#F2EDE4"></circle></g></svg></div>
-<span style="font-size: 16px; font-weight: 600">Lytmoz</span>
-<span style="font-size: 13px; color: #A9A096; line-height: 1.5">Our own HQ · Ghana</span>
-</a>
-</div>
+<!-- Brands row. To add a brand, copy one <li class="lz-brand"> block, change its link, logo, name and place, and save. The row lines up and slides in by itself, however many brands there are. -->
+<ul class="lz-brands" data-brands aria-label="Brands built and backed by Lytmoz">
+<li class="lz-brand"><a href="#now" aria-label="Abina Community Farm">
+<span class="lz-brand-logo" style="background: #101513; box-shadow: inset 0 1px 0 #22302A"><svg viewBox="0 0 96 96" role="img" aria-label="Abina Community Farm logo"><circle cx="48" cy="48" r="46" fill="#3A3024"></circle><circle cx="48" cy="48" r="38" fill="#0D3E2E"></circle><g fill="none" stroke="#E2B65A" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M48 64V40"></path><path d="M48 46C48 39 43 34 37 33C37 40 41 45 48 46Z"></path><path d="M48 46C48 39 53 34 59 33C59 40 55 45 48 46Z"></path></g></svg></span>
+<span class="lz-brand-name">Abina Community Farm</span>
+<span class="lz-brand-place">Farm hubs&nbsp;· Nigeria</span>
+</a></li>
+<li class="lz-brand"><a href="https://mozlyt.com" target="_blank" rel="noopener" aria-label="Visit MOZLYT">
+<span class="lz-brand-logo" style="background: #050505; box-shadow: inset 0 1px 0 #1E1C1A"><svg viewBox="0 0 84 84" role="img" aria-label="MOZLYT logo"><g fill="none" stroke="#D9A441" stroke-linecap="round"><path d="M22 26A26 26 0 0 0 22 58" stroke-width="2.6"></path><path d="M62 26A26 26 0 0 1 62 58" stroke-width="2.6"></path><path d="M14 18A37 37 0 0 0 14 66" stroke-width="2.2" opacity="0.75"></path><path d="M70 18A37 37 0 0 1 70 66" stroke-width="2.2" opacity="0.75"></path></g><path d="M47 12L28 45H40L35 72L56 37H44L47 12Z" fill="#D9A441"></path></svg></span>
+<span class="lz-brand-name">MOZLYT</span>
+<span class="lz-brand-place">Wellness network&nbsp;· Ghana</span>
+</a></li>
+<li class="lz-brand"><a href="#top" aria-label="Lytmoz">
+<span class="lz-brand-logo" style="background: #0E0D0C; box-shadow: inset 0 1px 0 #2A2622"><svg viewBox="0 0 200 200" role="img" aria-label="Lytmoz logo"><circle cx="100" cy="100" r="80" fill="none" stroke="#3A3632" stroke-width="6"></circle><circle cx="100" cy="100" r="48" fill="none" stroke="#C98A5E" stroke-width="7"></circle><circle cx="100" cy="100" r="22" fill="#C98A5E"></circle><g class="lz-spin"><circle cx="100" cy="20" r="11" fill="#F2EDE4"></circle><circle cx="30.7" cy="140" r="11" fill="#F2EDE4"></circle><circle cx="169.3" cy="140" r="11" fill="#F2EDE4"></circle></g></svg></span>
+<span class="lz-brand-name">Lytmoz</span>
+<span class="lz-brand-place">Our own HQ&nbsp;· Ghana</span>
+</a></li>
+</ul>
 <a href="#work" style="color: #C9C0B4; text-decoration: none; font-weight: 600; font-size: 16px; display: inline-flex; gap: 10px; align-items: center; min-height: 44px">See what we built <span aria-hidden="true">›</span></a>
 </div>
 </section>
@@ -359,6 +378,27 @@ a:focus-visible,button:focus-visible{outline:2px solid #C98A5E;outline-offset:3p
       if (e[0].isIntersecting && !touched) timer = setInterval(function () { go(cur() + 1); }, 6000);
     }, { threshold: 0.5 }).observe(box);
   }
+})();
+</script>
+<script>
+(function () {
+  var row = document.querySelector('[data-brands]'); if (!row) return;
+  if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || !('IntersectionObserver' in window)) return;
+  var items = row.querySelectorAll('.lz-brand'), n = items.length, mid = (n - 1) / 2;
+  items.forEach(function (li, i) {
+    // left half comes in from the left, right half from the right, the middle one rises
+    var from = i < mid ? '-140px' : i > mid ? '140px' : '0px';
+    li.style.setProperty('--lz-from', from);
+    if (from === '0px') li.style.transform = 'translateY(22px)';
+    li.style.setProperty('--lz-delay', (Math.abs(i - mid) * 0.12).toFixed(2) + 's');
+  });
+  row.classList.add('lz-slide');
+  new IntersectionObserver(function (e, o) {
+    if (!e[0].isIntersecting) return;
+    row.classList.add('is-in');
+    items.forEach(function (li) { li.style.transform = ''; });
+    o.disconnect();
+  }, { threshold: 0.35 }).observe(row);
 })();
 </script>
 </body>

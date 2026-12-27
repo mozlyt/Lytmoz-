@@ -2090,7 +2090,8 @@ window.LZLazy = (function () {
       '<fieldset class="cat-fs"><legend>Starter pack: what a new person in this position gets</legend><div class="stack" style="gap:12px">' +
       (st.pack ? grp('Training', c.courses, 'pk_c', p.pack_courses, function (x) { return x.title; }, null, 'No training programmes yet. Add them in Learning & Skills.') +
         grp('Company rules to read and accept', c.rules, 'pk_r', p.pack_rules, function (x) { return x.title; }, function (x) { return x.folder; }, 'No documents yet. Upload rules or a handbook in Documents, in a folder all staff can open.') +
-        grp('Shared inboxes', c.addresses, 'pk_a', p.pack_addresses, function (x) { return x.address; }, function (x) { return x.name || ''; }, 'No shared addresses yet. Add support@ or others in Email & Inbox.')
+        grp('Shared inboxes', c.addresses, 'pk_a', p.pack_addresses, function (x) { return x.address; }, function (x) { return x.name || ''; }, 'No shared addresses yet. Add support@ or others in Email & Inbox.') +
+        ((p.pack_addresses || []).length && posHolders(p.id).length ? '<div class="row" style="gap:8px;align-items:center"><button type="button" class="btn small ghost" data-pos-pack-give="' + p.id + '">' + ICN('inbox') + 'Give inboxes to people already here</button><small class="muted" style="font-weight:400">Already in this position: ' + esc(posHolders(p.id).map(function (h) { return (coP(h) || { name: 'someone' }).name; }).join(', ')) + '. A starter pack reaches new holders by itself.</small></div>' : '')
         : '<p class="muted" style="margin:0;font-size:13px">Only the owner sets the training, rules and inboxes.</p>') +
       '<label>Equipment to hand over · one per line<textarea name="kit" rows="3" maxlength="1000" placeholder="Laptop&#10;Uniform">' + esc(posLines(p.pack_equipment).join('\n')) + '</textarea></label>' +
       '<p class="muted" style="margin:0;font-size:13px">Given when someone takes this position, by invitation or by being assigned. Each item becomes a step on their onboarding checklist in Recruitment, and most tick themselves.</p></div></fieldset>';
@@ -2108,6 +2109,21 @@ window.LZLazy = (function () {
       (staffP.length ? '<form id="ovr-form" class="row" style="gap:10px;align-items:flex-end"><label style="flex:2 1 180px">Person<select name="who">' + staffP.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('') + '</select></label><label style="flex:3 1 240px">Permission<select name="perm">' + (st.perms || []).map(function (k) { return '<option value="' + k.key + '">' + esc(k.description) + '</option>'; }).join('') + '</select></label><label style="flex:1 1 130px">Change<select name="deny"><option value="0">Give it</option><option value="1">Take it away</option></select></label><button class="btn small" type="submit">Save</button></form><p class="msg" id="ovr-msg" role="status" style="margin:0"></p>' : '<p class="muted" style="margin:0">Nobody to adjust yet.</p>') +
       (overrides.length ? '<div>' + overrides.map(function (g) { return wsItem(esc(coName(g.profile_id)), (g.deny ? 'Taken away: ' : 'Extra: ') + esc(permText(g.permission)), '<span class="pill ' + (g.deny ? 'red' : 'green') + '">' + (g.deny ? 'Removed' : 'Added') + '</span><button type="button" class="btn small ghost" data-ovr-del="' + g.id + '">Undo</button>'); }).join('') + '</div>' : '') + '</section>';
   }
+  // People holding a position now (not ended).
+  function posHolders(id) { var today = new Date().toISOString().slice(0, 10), seen = {};
+    return (st.asg || []).filter(function (a) { return a.position_id === id && (!a.ends_on || a.ends_on >= today) && !seen[a.profile_id] && (seen[a.profile_id] = 1); }).map(function (a) { return a.profile_id; }); }
+  // Starter pack inboxes for people already in a position: the owner sees who would get what and says yes.
+  function packGive(id, quiet) {
+    return sb.rpc('pos_pack_inboxes', { pos_: id, give_: false }).then(check).then(function (r) {
+      var ppl = (r && r.people) || [];
+      if (!ppl.length) { if (!quiet) UIpos.ok('Everyone in ' + ((r && r.position) || 'this position') + ' already has these inboxes.'); return; }
+      return UIpos.confirm({ title: 'Give the ' + r.position + ' inboxes to ' + (ppl.length === 1 ? ppl[0].name : ppl.length + ' people') + '?',
+        points: ppl.map(function (x) { return x.name + ' gets ' + x.addresses.join(' and ') + '.'; }).concat(['They see the mail in Email & Inbox and can reply from these addresses.', 'You can take anyone off later in Email & Inbox > Email addresses.']),
+        action: 'Give inboxes', cancel: 'Not now',
+        run: function () { return sb.rpc('pos_pack_inboxes', { pos_: id, give_: true }).then(check); },
+        done: 'Inboxes given. They see Email & Inbox the next time they open HQ.' });
+    }).catch(function (err) { UIpos.fail(err); });
+  }
   function catSave(f) {
     var id = +f.dataset.catEdit, p = st.pos.filter(function (x) { return x.id === id; })[0], msg = f.querySelector('.msg');
     var blocks = [].slice.call(f.querySelectorAll('input[name="b"]:checked')).map(function (i) { return i.value; });
@@ -2122,7 +2138,8 @@ window.LZLazy = (function () {
       pack_courses: picks('pk_c'), pack_rules: picks('pk_r'), pack_addresses: picks('pk_a') } : {})).eq('id', id).then(check)
       .then(function () { return add.length ? sb.from('permission_grants').insert(add.map(function (k) { return { permission: k, position_id: id, reason: 'Set in the Position Catalogue' }; })).then(check) : null; })
       .then(function () { return del.length ? sb.from('permission_grants').delete().eq('position_id', id).eq('deny', false).in('permission', del).then(check) : null; })
-      .then(loadStruct).then(function () { var m = document.querySelector('[data-cat-edit="' + id + '"] .msg'); if (m) LZ.setMsg(m, 'Saved. People in this position see the change the next time they open HQ.', 'ok'); })
+      .then(loadStruct).then(function () { var m = document.querySelector('[data-cat-edit="' + id + '"] .msg'); if (m) LZ.setMsg(m, 'Saved. People in this position see the change the next time they open HQ.', 'ok');
+        var np = st.pos.filter(function (x) { return x.id === id; })[0]; if (st.pack && np && (np.pack_addresses || []).length && posHolders(id).length) packGive(id, true); })
       .catch(function (err) { f.querySelector('button[type=submit]').disabled = false; LZ.setMsg(msg, err.message, 'err'); });
   }
   document.addEventListener('submit', function (e) {
@@ -4183,6 +4200,7 @@ window.LZLazy = (function () {
     if ((x = t.closest('[data-duty-edit]'))) { st.editDuty = +x.dataset.dutyEdit || null; renderCompany(); return; }
     if ((x = t.closest('[data-duty-std]'))) { var p = st.pos.filter(function (q) { return q.id === +x.dataset.dutyStd; })[0]; return void sb.from('positions').update({ responsibilities: DUTIES[dutyKey(p.title)].join('\n') }).eq('id', p.id).then(check).then(function () { UIpos.ok('Standard duties restored for ' + p.title + '.'); return loadStruct(); }).catch(function (err) { UIpos.fail(err); }); }
     if (t.closest('[data-pos-ceo]')) return void sb.from('positions').insert({ title: 'CEO', level: 2, responsibilities: DUTIES.CEO.join('\n') }).then(check).then(function () { UIpos.ok('CEO position added.'); return loadStruct(); }).catch(function (err) { UIpos.fail(err, { title: 'The CEO position was not added' }); });
+    if ((x = t.closest('[data-pos-pack-give]'))) return void packGive(+x.dataset.posPackGive);
     if ((x = t.closest('[data-pos-del]'))) { var pd = st.pos.filter(function (q) { return q.id === +x.dataset.posDel; })[0], pt = pd ? pd.title : 'this position', pdi = +x.dataset.posDel; return void UIpos.confirm({ title: 'Remove the ' + pt + ' position?', danger: true,
       points: ['The people holding it stay at Lytmoz, but no longer hold ' + pt + '.', 'Permissions given through ' + pt + ' end.'], action: 'Remove position',
       run: function () { return sb.from('positions').delete().eq('id', pdi).then(check); }, done: pt + ' removed.', after: loadStruct }); }

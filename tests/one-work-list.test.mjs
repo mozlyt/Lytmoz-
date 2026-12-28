@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const sql = read('../supabase/migrations/20261228230000_one_work_list.sql');
+const sql = read('../supabase/migrations/20261228233000_one_work_list.sql');
 const js = read('../assets/routines.js');
 const admin = read('../admin.html');
 const css = read('../assets/app.css');

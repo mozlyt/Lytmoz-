@@ -9,6 +9,6 @@ $P -d postgres -c "drop database if exists wl_hq" -c "create database wl_hq"
 $P -d wl_hq -f "$P1/stubs.sql" -f "$P2/stubs.sql" -f "$D/stubs.sql"
 $P -d wl_hq -f "$R/supabase/migrations/20261227180000_position_routines.sql" -f "$R/supabase/migrations/20261227193000_team_today_from_start.sql" \
   -f "$R/supabase/migrations/20261227210000_leadership_routines.sql" -f "$R/supabase/migrations/20261227213000_safety_check_people_only.sql"
-$P -d wl_hq -f "$R/supabase/migrations/20261228230000_one_work_list.sql"
+$P -d wl_hq -f "$R/supabase/migrations/20261228233000_one_work_list.sql"
 echo "-- one work list checks"
 psql -q -At -d wl_hq -f "$D/test.sql"

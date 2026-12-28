@@ -19,7 +19,9 @@
   function upcoming() { var now = Date.now(); return (S.data.meetings || []).filter(function (m) { return m.status === 'scheduled' && new Date(m.ends_at).getTime() >= now; }).sort(function (a, b) { return a.starts_at < b.starts_at ? -1 : 1; }); }
   function toRecord() { var now = Date.now(); return (S.data.meetings || []).filter(function (m) { return m.status === 'scheduled' && new Date(m.ends_at).getTime() < now && m.can_edit; }); }
   function planning(m) { return m.kind === 'planning'; }
-  function join(m) { return m.meeting_url && m.status === 'scheduled' ? '<a class="btn small" href="' + esc(m.meeting_url) + '" target="_blank" rel="noopener">Join video</a>' : ''; }
+  function join(m) { // the call inside HQ first, the outside video link (Jitsi, Zoom…) as the backup
+    var hq = window.LZVideoCall ? LZVideoCall.button(m) : '';
+    return hq + (m.meeting_url && m.status === 'scheduled' ? '<a class="btn small' + (hq ? ' ghost' : '') + '" href="' + esc(m.meeting_url) + '" target="_blank" rel="noopener">' + (hq ? 'Backup video link' : 'Join video') + '</a>' : ''); }
   function actions(m) {
     var b = [join(m)];
     if (planning(m)) return '<div class="row" style="gap:6px;flex-wrap:wrap">' + b.concat([btn('data-mt-tab="plan"', 'Open weekly planning', m.status === 'scheduled')]).filter(Boolean).join('') + '</div>';

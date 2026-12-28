@@ -15,6 +15,7 @@
     { key: 'github', name: 'GitHub', icon: 'code', what: 'One code repository per client.', where: 'https://github.com/settings/personal-access-tokens', how: 'Fine-grained token with access to your repositories (Contents and Administration: read and write).', ref: 'GitHub account or organization name' },
     { key: 'supabase', name: 'Supabase', icon: 'net', what: 'The backend (database and sign-in) for client apps.', where: 'https://supabase.com/dashboard/account/tokens', how: 'Supabase → Account → Access Tokens → Generate new token.', ref: 'Organization ID (optional)' },
     { key: 'resend', name: 'Resend (company email)', icon: 'inbox', what: 'Free: sends and receives the company email in Email & Inbox (100 emails a day, 3,000 a month).', where: 'https://resend.com/api-keys', how: 'Resend → API Keys → Create API key with Full access, so HQ can also read received mail.', ref: 'Sending address, for example Lytmoz <hello@lytmoz.com>' },
+    { key: 'cloudflare_calls', name: 'Video calls (Cloudflare Realtime)', icon: 'net', what: 'Free up to 1,000 GB a month: meetings get "Join call in HQ" and the calls run on your own Cloudflare account. HQ warns you at 700 GB and stops new calls at 900 GB, so it stays free.', where: 'https://dash.cloudflare.com/', how: 'Cloudflare → Realtime → Serverless SFU → Create application. Copy the App ID into the App ID box, and paste the App token where it says key.', ref: 'App ID' },
     { key: 'cloudflare', name: 'Cloudflare', icon: 'web', what: 'Pages hosting and client domains.', where: 'https://dash.cloudflare.com/profile/api-tokens', how: 'Cloudflare → My Profile → API Tokens → Create token with Cloudflare Pages: Edit (and DNS: Edit for domains).', ref: 'Account ID (on the right side of your Cloudflare overview page)' }
   ];
   var AI_NAME = { anthropic: 'Claude', openai: 'OpenAI', gemini: 'Gemini', template: 'Ready-made template', manual: 'Changed by hand' };
@@ -26,6 +27,29 @@
       if (s.data.session) h.Authorization = 'Bearer ' + s.data.session.access_token;
       return fetch(LZ.cfg.supabaseUrl + '/functions/v1/mail', { method: 'POST', headers: h, body: JSON.stringify(body) })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong'); return d; }); });
+    });
+  }
+  function callsFn(body) { // the video calls card's Test goes to the video-call function, which checks the App ID and token with Cloudflare
+    return sb.auth.getSession().then(function (s) {
+      var h = { 'Content-Type': 'application/json', apikey: LZ.cfg.supabaseKey };
+      if (s.data.session) h.Authorization = 'Bearer ' + s.data.session.access_token;
+      return fetch(LZ.cfg.supabaseUrl + '/functions/v1/video-call', { method: 'POST', headers: h, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong'); return d; }); });
+    });
+  }
+  // This month's estimated video call data, under the video calls card (owner only)
+  function callsUsage(form) {
+    if (!form || form.querySelector('.vc-use')) return;
+    var box = document.createElement('div'); box.className = 'vc-use'; box.style.cssText = 'font-size:13px;display:flex;flex-direction:column;gap:6px';
+    form.insertBefore(box, form.querySelector('.row:last-child'));
+    sb.rpc('vc_now').then(function (r) {
+      var u = r.data && r.data.usage; if (r.error || !u) { box.remove(); return; }
+      var gb = Number(u.gb || 0), pct = Math.min(100, Math.round(gb / 10));
+      box.innerHTML = '<p style="margin:0"><b>This month:</b> about ' + esc(gb.toFixed(gb < 10 ? 1 : 0)) + ' GB of the free 1,000 GB · ' + esc(Math.round(u.person_minutes || 0)) + ' person-minutes in ' + esc(u.calls || 0) + (u.calls === 1 ? ' call' : ' calls') + '</p>' +
+        '<div style="height:6px;border-radius:6px;background:#EADFD0;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:' + (u.stopped ? '#A3352A' : gb >= u.warn_gb ? '#C17A1B' : '#3E7D5A') + '"></div></div>' +
+        '<p class="muted" style="margin:0">HQ warns you at ' + esc(u.warn_gb) + ' GB and stops new calls at ' + esc(u.stop_gb) + ' GB. The count is HQ\'s estimate; Cloudflare\'s own dashboard has the exact figure.</p>' +
+        (u.stopped ? '<p class="msg err" style="margin:0">New calls are stopped for this month.</p><div><button type="button" class="btn small" data-vc-resume>Switch calls back on this month</button></div>' : '') +
+        (u.resumed ? '<p class="muted" style="margin:0">You switched calls back on this month. Above 1,000 GB Cloudflare charges $0.05 per GB.</p>' : '');
     });
   }
   function callFn(body) {
@@ -216,6 +240,7 @@
         '<div class="row"><button class="btn" type="submit">Save</button><p class="msg" role="status" style="margin:0"></p></div></form>';
       box.innerHTML = '<p class="muted" style="margin:0;font-size:13.5px">Keys are stored encrypted in Supabase Vault. After saving, HQ shows only the last 4 characters; nobody can read a key back, not even you. Never paste a key into a chat or message.</p>' + cards + form +
         '<div class="card stack" style="gap:8px"><strong>Who can generate prototypes</strong><p class="muted" style="margin:0;font-size:13.5px">You, plus anyone whose position has the "Generate prototypes with AI" permission. Builders you hand a prototype to can see it even without that permission.</p><button type="button" class="btn small ghost" data-go="co:positions" style="align-self:flex-start">Open the Position Catalogue</button></div>';
+      if (have.cloudflare_calls) callsUsage(box.querySelector('form[data-p="cloudflare_calls"]'));
     }).catch(function (err) { box.innerHTML = '<p class="msg err">' + esc(err.message) + '</p>'; });
   }
 
@@ -284,8 +309,9 @@
     if (t.closest('[data-ai-approve]')) { x = t.closest('[data-ai-approve]'); x.disabled = true; return void sb.rpc('ai_build_approve', { build_: S.id }).then(check).then(function () { return load(); }).catch(function (err) { x.disabled = false; msg($('ai-own-msg'), err.message, 'err'); }); }
     if (t.closest('[data-ai-del]')) { var bid = S.id; return void UIs.confirm({ title: 'Delete this prototype?', danger: true, irreversible: true, points: ['Its task, if any, stays.'], action: 'Delete prototype',
       run: function () { return sb.rpc('ai_build_delete', { build_: bid }).then(check); }, done: 'Prototype deleted.', after: function () { S.view = 'list'; S.id = null; load(); } }); }
-    if ((x = t.closest('[data-ai-test]'))) { f = x.closest('form'); x.disabled = true; msg(f.querySelector('.msg'), 'Testing…', 'ok'); return void (f.dataset.p === 'resend' ? mailFn({ action: 'test' }) : callFn({ action: 'test', provider: f.dataset.p })).then(function () { settings($('ai-settings')); }).catch(function (err) { x.disabled = false; msg(f.querySelector('.msg'), err.message, 'err'); }); }
-    if ((x = t.closest('[data-ai-rm]'))) { f = x.closest('form'); var rmx = x, rmf = f; return void UIs.confirm({ title: 'Remove the ' + (f.dataset.p === 'anthropic' ? 'Claude' : f.dataset.p === 'openai' ? 'OpenAI' : f.dataset.p === 'gemini' ? 'Gemini' : f.dataset.p === 'resend' ? 'Resend' : f.dataset.p) + ' connection?', danger: true, points: ['The saved key is deleted.', 'HQ cannot use this provider until you connect it again.'], action: 'Remove connection' }).then(function (y) { if (y) studioRm(rmx, rmf); }); }
+    if ((x = t.closest('[data-ai-test]'))) { f = x.closest('form'); x.disabled = true; msg(f.querySelector('.msg'), 'Testing…', 'ok'); return void (f.dataset.p === 'resend' ? mailFn({ action: 'test' }) : f.dataset.p === 'cloudflare_calls' ? callsFn({ action: 'test' }) : callFn({ action: 'test', provider: f.dataset.p })).then(function () { settings($('ai-settings')); }).catch(function (err) { x.disabled = false; msg(f.querySelector('.msg'), err.message, 'err'); }); }
+    if ((x = t.closest('[data-vc-resume]'))) { var rsx = x; return void UIs.confirm({ title: 'Switch video calls back on this month?', points: ['New calls in HQ can start again until the month ends.', 'Above Cloudflare\'s free 1,000 GB, Cloudflare charges $0.05 per GB, and that only works if a card is on your Cloudflare account.', 'From next month the stop level works again by itself.'], action: 'Switch back on' }).then(function (y) { if (!y) return; rsx.disabled = true; sb.rpc('vc_resume_month', { on_: true }).then(function (r) { if (r.error) { rsx.disabled = false; return UIs.fail(r.error); } settings($('ai-settings')); }); }); }
+    if ((x = t.closest('[data-ai-rm]'))) { f = x.closest('form'); var rmx = x, rmf = f; return void UIs.confirm({ title: 'Remove the ' + (f.dataset.p === 'anthropic' ? 'Claude' : f.dataset.p === 'openai' ? 'OpenAI' : f.dataset.p === 'gemini' ? 'Gemini' : f.dataset.p === 'resend' ? 'Resend' : f.dataset.p === 'cloudflare_calls' ? 'video calls' : f.dataset.p) + ' connection?', danger: true, points: ['The saved key is deleted.', 'HQ cannot use this provider until you connect it again.'], action: 'Remove connection' }).then(function (y) { if (y) studioRm(rmx, rmf); }); }
     function studioRm(x, f) { x.disabled = true; return void sb.rpc('integration_remove', { provider_: f.dataset.p }).then(check).then(function () { settings($('ai-settings')); }).catch(function (err) { x.disabled = false; msg(f.querySelector('.msg'), err.message, 'err'); }); }
 
   });

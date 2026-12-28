@@ -1192,3 +1192,6 @@ body.staff-mode .hq-nav .nav-i.own-staff[data-tab="owner"]:not([hidden]){display
 .wl-items li small{font-weight:500;color:var(--muted);font-size:12px}
 .wl-items li.wl-late{box-shadow:inset 3px 0 0 #A3352A}
 .wl + .od.rt{margin-top:14px}
+/* Board room (28 Dec 2026): the staff menu entry while someone holds a board seat, and a vote's tally */
+body.staff-mode .hq-nav .nav-i.bd-staff[data-tab="board"]:not([hidden]){display:flex}body:not(.staff-mode) .hq-nav .nav-i.bd-staff,.hq-nav .nav-i.bd-staff[hidden]{display:none!important}
+.bd-tally{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;font-size:14px}.bd-tally b{font-size:18px}

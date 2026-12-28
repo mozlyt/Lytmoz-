@@ -61,7 +61,7 @@ test('the new counts are known to the screen', () => {
   for (const a of ['av', 'reports', 'payments', 'expenses', 'pt', 'ws:messages']) assert.ok(js.includes("['" + a + "'"), a);
 });
 test('the new script versions are loaded', () => {
-  assert.match(admin, /assets\/routines\.js\?v=(2|3)/);
+  assert.match(admin, /assets\/routines\.js\?v=\d+/);
   assert.match(admin, /assets\/owner-desk\.js\?v=2/);
   assert.match(css, /#rt-myteam/);
 });

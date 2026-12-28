@@ -372,5 +372,5 @@
   function addDash(d) { DASH.push(d); }
   // the acting owner's menu entry (staff mode): open the Owner app on its Dashboard
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.hq-nav .nav-i.own-staff') && document.body.classList.contains('staff-mode')) open(null); });
-  window.LZOwner = { start: start, staffEntry: staffEntry, acting: function () { return O.acting; }, addDash: addDash, open: open, gate: gate, waiting: function () { return O.waiting || 0; }, addPage: addPage, repaint: paint, me: function () { return O.uid; } };
+  window.LZOwner = { start: start, staffEntry: staffEntry, reportBody: function (d) { return reportBody(d); }, acting: function () { return O.acting; }, addDash: addDash, open: open, gate: gate, waiting: function () { return O.waiting || 0; }, addPage: addPage, repaint: paint, me: function () { return O.uid; } };
 })();

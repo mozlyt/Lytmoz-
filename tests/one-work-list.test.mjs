@@ -33,7 +33,7 @@ test('Waiting for you comes first on My Workspace and opens each app', () => {
   assert.match(js, /S\.el\.innerHTML = workHtml\(S\.work\) \+ \(S\.data \? routineHtml\(S\.data\) : ''\) \+ myTeamHtml\(\)/);
   assert.match(js, /sb\.rpc\('my_work_list'\)/);
   assert.match(js, /data-go="' \+ esc\(g\.go\) \+ '"/);
-  assert.match(admin, /<script src="assets\/routines\.js\?v=3"><\/script>/);
+  assert.match(admin, /<script src="assets\/routines\.js\?v=4"><\/script>/);
   assert.match(css, /\.wl-items li\.wl-late/);
 });
 test('My day no longer repeats the work counts', () => {

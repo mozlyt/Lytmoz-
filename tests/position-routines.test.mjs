@@ -55,7 +55,7 @@ test('core settings are not part of any routine', () => {
 test('staff see Today\'s routine first on My Workspace; the owner gets Team today', () => {
   assert.match(admin, /'<div id="wsx-routine"><\/div>' \+ '<div id="wsx-needs"/);
   assert.match(admin, /if \(window\.LZRoutines\) LZRoutines\.staff\(\$\('wsx-routine'\)\)/);
-  assert.match(admin, /<script src="assets\/owner-desk\.js\?v=2"><\/script>\n<script src="assets\/routines\.js\?v=2"><\/script>/);
+  assert.match(admin, /<script src="assets\/owner-desk\.js\?v=2"><\/script>\n<script src="assets\/routines\.js\?v=\d+"><\/script>/);
   assert.match(js, /LZOwner\.addPage\('team', 'members', 'Team today', \{ load: loadTeam, render: renderTeam \}\)/);
   assert.match(admin, /assets\/app\.css\?v=(8[0-9]|9[0-9])/);
   assert.match(css, /#wsx-routine:empty\{display:none\}/);

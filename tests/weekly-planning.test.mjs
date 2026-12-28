@@ -5,7 +5,7 @@ const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 const sql = read('../supabase/migrations/20261228000000_weekly_planning.sql'), js = read('../assets/weekly-planning.js'), mt = read('../assets/meetings-app.js'), admin = read('../admin.html');
 
 test('the weekly planning screen loads before Meetings & Video and does not take the Planning app\'s name', () => {
-  assert.ok(admin.includes('<script src="assets/weekly-planning.js?v=1"></script><script src="assets/meetings-app.js?v=2"></script>'));
+  assert.ok(admin.includes('<script src="assets/weekly-planning.js?v=2"></script><script src="assets/meetings-app.js?v=3"></script>'));
   assert.ok(js.includes('window.LZWeeklyPlan ='));
   assert.ok(!/window\.LZPlanning\s*=/.test(js), 'LZPlanning belongs to the Planning app (App 12)');
   assert.ok(!/data-pl-/.test(js), 'data-pl-* belongs to the Planning app');

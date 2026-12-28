@@ -90,7 +90,9 @@
     var m = s.current, fr = F();
     if (!m) return fr.section('Next meeting', fr.empty(s.active ? 'The next meeting is being booked. Refresh in a moment.' : 'Weekly planning is paused. Turn it back on in Settings.'), { open: true });
     var started = new Date(m.starts_at) <= new Date(), ended = new Date(m.ends_at) < new Date(), b = [];
-    if (m.meeting_url) b.push('<a class="btn small" href="' + esc(m.meeting_url) + '" target="_blank" rel="noopener">Join video</a>');
+    var hq = window.LZVideoCall && (m.invited || m.can_edit) ? LZVideoCall.button({ id: m.id, title: s.title, status: 'scheduled', starts_at: m.starts_at, ends_at: m.ends_at }) : '';
+    if (hq) b.push(hq);
+    if (m.meeting_url) b.push('<a class="btn small' + (hq ? ' ghost' : '') + '" href="' + esc(m.meeting_url) + '" target="_blank" rel="noopener">' + (hq ? 'Backup video link' : 'Join video') + '</a>');
     if (m.invited) b.push(btn('data-wpl-act="part" data-meeting="' + m.id + '"', '+ My part', !m.parts.some(function (p) { return p.mine; })));
     if (m.can_edit) b.push(btn('data-wpl-act="part" data-meeting="' + m.id + '" data-for="1"', '+ Part for someone'));
     if (m.can_edit) b.push(btn('data-wpl-act="finalise" data-id="' + m.id + '"', 'Finalise plan', started));

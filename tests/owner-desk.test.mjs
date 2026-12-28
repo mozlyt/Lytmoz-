@@ -41,7 +41,7 @@ test('each step opens its app', () => {
 });
 test('the Owner app opens on the desk, and the menu lists it', () => {
   assert.match(desk, /LZOwner\.addPage\('desk', 'checklist', 'Owner\\u2019s desk', \{ load: load, render: render \}, true\)/);
-  assert.match(owner, /: PAGES\[0\]\[0\];/);
+  assert.match(owner, /: PG\[0\]\[0\];/);
   assert.match(owner, /var at = first \? 0 :/);
   assert.match(admin, /\[1, 'Owner \/ Founder', 'crown', \['owner', 'owner:desk', 'co:owner', 'co:gov'\]/);
   assert.match(admin, /<script src="assets\/owner-desk\.js\?v=2"><\/script>/);

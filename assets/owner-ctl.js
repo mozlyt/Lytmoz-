@@ -10,17 +10,21 @@
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
   var C = { dels: [], revs: [], plans: [], reqs: [], evs: [], staff: [], factors: [], form: null, openReq: null };
   // The delegable powers (spec section 7). Everything else stays with the owner and cannot be lent.
+  // Acting owner (28 Dec 2026): the one power offered. The person decides what waits for you while you are away, and
+  // sees only the Owner dashboard and the Owner approvals. The five older single powers were never read by the database,
+  // so they are no longer offered; their names stay so old records still read well.
   var POWERS = [
-    ['appoint_remove_executives', 'Appoint or remove executives', 'Usually lent to the CEO'],
-    ['approve_leadership_invitations', 'Approve leadership invitations', 'Usually lent to the CEO'],
-    ['suspend_remove_staff', 'Suspend or remove a staff member', 'Usually lent to the CEO'],
-    ['approve_ai_prototype', 'Approve an AI prototype', 'Usually lent to the CEO'],
-    ['confirm_client_payments', 'Confirm client payments', 'Usually lent to a finance executive']
+    ['acting_owner', 'Acting owner: every approval', 'While you are away they decide what waits for you: requests, time off, timesheets, work reviews, client payment confirmations, designs, videos, staff invitations, AI prototypes and Organization Room posts. They see only the Owner dashboard and approvals, never their own items.']
   ];
-  var NEVER = ['Transfer or share ownership', 'Appoint or remove board members and the CEO', 'Change authority rules', 'Name the successor and emergency contact', 'Service keys', 'Delete records permanently', 'Read a reported private chat'];
+  var OLD = [
+    ['appoint_remove_executives', 'Appoint or remove executives'], ['approve_leadership_invitations', 'Approve leadership invitations'],
+    ['suspend_remove_staff', 'Suspend or remove a staff member'], ['approve_ai_prototype', 'Approve an AI prototype'], ['confirm_client_payments', 'Confirm client payments']
+  ];
+  var NEVER = ['Transfer or share ownership', 'Invite, appoint or remove the board, the CEO or the COO', 'Change authority rules and permission exceptions', 'Name the successor and emergency contact',
+    'Pay money out, payroll and service keys', 'Sign-in security', 'Delete records permanently', 'Read or close a reported private chat', 'Pin or remove posts already shown'];
 
   // ---------- helpers ----------
-  function power(k) { var p = POWERS.filter(function (x) { return x[0] === k; })[0]; return p ? p[1] : k; }
+  function power(k) { var p = POWERS.concat(OLD).filter(function (x) { return x[0] === k; })[0]; return p ? p[1] : k; }
   function when(t) { return t ? new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Not set'; }
   function day(d) { return d ? new Date(String(d).length === 10 ? d + 'T00:00:00' : d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not set'; }
   function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -51,7 +55,7 @@
   }
   function dState(d) {
     var rv = C.revs.filter(function (x) { return x.delegation_id === d.id; })[0], now = Date.now();
-    if (rv) return ['revoked', 'Revoked', '', rv];
+    if (rv) return ['revoked', 'Stopped', '', rv];
     if (new Date(d.ends_at).getTime() <= now) return ['ended', 'Ended', '', null];
     if (new Date(d.starts_at).getTime() > now) return ['upcoming', 'Starts ' + day(d.starts_at), 'amber', null];
     return ['active', 'Active', 'green', null];
@@ -62,28 +66,28 @@
     return '<details class="own-item" style="display:block"' + (C.form === 'rev:' + d.id ? ' open' : '') + '><summary class="row" style="gap:8px;flex-wrap:wrap;cursor:pointer"><span class="own-item-t">' + esc(power(d.power)) + ' · ' + esc(person(d.delegate_id)) + '</span>' + pill(s[1], s[2]) +
       (left !== null ? '<small class="muted">' + (left <= 1 ? 'ends within a day' : left + ' days left') + '</small>' : '') + '</summary>' +
       '<div class="stack" style="gap:6px;margin-top:8px"><p class="muted" style="margin:0;font-size:13px">From ' + esc(when(d.starts_at)) + ' to ' + esc(when(d.ends_at)) + '</p><p style="margin:0;white-space:pre-wrap"><b>Reason.</b> ' + esc(d.reason) + '</p>' +
-      (s[3] ? '<p style="margin:0;white-space:pre-wrap"><b>Revoked ' + esc(when(s[3].revoked_at)) + '.</b> ' + esc(s[3].reason) + '</p>' : '') +
-      (live ? '<form class="stack" data-ctl-revoke="' + d.id + '" style="gap:8px"><label>Reason for revoking (kept in the history)<input name="reason" required maxlength="2000"></label><button class="btn small ghost" type="submit" style="align-self:flex-start">Revoke now</button><p class="msg" id="ctl-r-' + d.id + '" role="status" style="margin:0"></p></form>' : '') +
+      (s[3] ? '<p style="margin:0;white-space:pre-wrap"><b>Stopped ' + esc(when(s[3].revoked_at)) + '.</b> ' + esc(s[3].reason) + '</p>' : '') +
+      (live ? '<form class="stack" data-ctl-revoke="' + d.id + '" style="gap:8px"><label>Why are you stopping it? (kept in the history)<input name="reason" required maxlength="2000"></label><button class="btn small ghost" type="submit" style="align-self:flex-start">Stop now</button><p class="msg" id="ctl-r-' + d.id + '" role="status" style="margin:0"></p></form>' : '') +
       '</div></details>';
   }
   function delegationsPage() {
-    var h = '<p class="muted" style="margin:0;font-size:13px">Lend one power to one staff member for up to 90 days. It ends by itself on the end date, and you can revoke it at any time. Records are permanent.</p>';
+    var h = '<p class="muted" style="margin:0;font-size:13px">Travelling? Make one staff member you trust the acting owner for up to 90 days, so approvals keep moving. It ends by itself on the end date, and you can stop it at any time. Records are permanent.</p>';
     if (C.form === 'del') {
       var t = new Date();
-      h += '<form class="card stack" id="ctl-del-form" style="gap:10px"><strong>Lend a power</strong>' +
-        '<label>Power<select name="power" required>' + POWERS.map(function (p) { return '<option value="' + p[0] + '">' + esc(p[1]) + '</option>'; }).join('') + '</select></label>' +
+      h += '<form class="card stack" id="ctl-del-form" style="gap:10px"><strong>Make an acting owner</strong>' +
+        '<input type="hidden" name="power" value="' + POWERS[0][0] + '">' +
         '<p class="muted" id="ctl-del-hint" style="margin:-4px 0 0;font-size:13px">' + esc(POWERS[0][2]) + '</p>' +
         '<label>Staff member<select name="who" required>' + staffOptions('') + '</select></label>' +
         '<div class="row" style="gap:10px;flex-wrap:wrap"><label style="flex:1;min-width:140px">Starts<input type="date" name="start" required value="' + ymd(t) + '" min="' + ymd(t) + '"></label>' +
         '<label style="flex:1;min-width:140px">Ends (end of that day)<input type="date" name="end" required value="' + ymd(addDays(t, 14)) + '" min="' + ymd(t) + '" max="' + ymd(addDays(t, 89)) + '"></label></div>' +
-        '<label>Reason<textarea name="reason" rows="2" required maxlength="2000" placeholder="Travelling 2 weeks; CEO approves invitations meanwhile"></textarea></label>' +
-        '<p class="muted" style="margin:0;font-size:13px">The person can use only this power, and cannot approve their own request.</p>' +
-        '<div class="row" style="gap:8px"><button class="btn small" type="submit">Lend power</button><button type="button" class="btn small ghost" data-ctl-cancel>Cancel</button></div><p class="msg" id="ctl-del-msg" role="status" style="margin:0"></p></form>';
-    } else h += '<button type="button" class="btn small" data-ctl-new="del" style="align-self:flex-start">' + ICN('plus') + ' Lend a power</button>';
+        '<label>Reason<textarea name="reason" rows="2" required maxlength="2000" placeholder="Travelling to Lagos for 2 weeks"></textarea></label>' +
+        '<p class="muted" style="margin:0;font-size:13px">They never decide their own request, and everything they decide shows their name.</p>' +
+        '<div class="row" style="gap:8px"><button class="btn small" type="submit">Make acting owner</button><button type="button" class="btn small ghost" data-ctl-cancel>Cancel</button></div><p class="msg" id="ctl-del-msg" role="status" style="margin:0"></p></form>';
+    } else h += '<button type="button" class="btn small" data-ctl-new="del" style="align-self:flex-start">' + ICN('plus') + ' Make an acting owner</button>';
     var live = C.dels.filter(function (d) { var s = dState(d)[0]; return s === 'active' || s === 'upcoming'; }), past = C.dels.filter(function (d) { return live.indexOf(d) < 0; });
-    h += '<section class="card stack" style="gap:6px"><h3 class="set-sec" style="margin:0">' + ICN('signature') + ' Current</h3>' + (live.length ? live.map(delRow).join('') : '<p class="muted" style="margin:0">No power is lent right now. Everything stays with you.</p>') + '</section>';
+    h += '<section class="card stack" style="gap:6px"><h3 class="set-sec" style="margin:0">' + ICN('signature') + ' Current</h3>' + (live.length ? live.map(delRow).join('') : '<p class="muted" style="margin:0">Nobody is acting owner. Every approval waits for you.</p>') + '</section>';
     if (past.length) h += '<section class="card stack" style="gap:6px"><h3 class="set-sec" style="margin:0">' + ICN('activity') + ' History</h3>' + past.map(delRow).join('') + '</section>';
-    h += '<details class="card"><summary class="muted" style="cursor:pointer">Powers that are never lent</summary><ul style="margin:8px 0 0;padding-left:20px">' + NEVER.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>';
+    h += '<details class="card"><summary class="muted" style="cursor:pointer">What always stays with you</summary><ul style="margin:8px 0 0;padding-left:20px">' + NEVER.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>';
     return h;
   }
 
@@ -179,7 +183,7 @@
     }
     if ((id = f.dataset && f.dataset.ctlRevoke)) {
       e.preventDefault();
-      return void UIctl.confirm({ title: 'Revoke this power now?', danger: true, points: ['The person loses it straight away.', 'The revocation and your reason are recorded.'], action: 'Revoke power' }).then(function (y) { if (!y) return;
+      return void UIctl.confirm({ title: 'Stop this now?', danger: true, points: ['The person loses it straight away.', 'Your reason is recorded.'], action: 'Stop now' }).then(function (y) { if (!y) return;
       busy(f, true);
       sb.from('owner_delegation_revocations').insert({ delegation_id: id, reason: f.reason.value.trim() })
         .then(check).then(loadDelegations).then(repaint).catch(function (err) { busy(f, false); note('ctl-r-' + id, friendly(err), 'err'); }); });
@@ -202,7 +206,7 @@
     }
   });
 
-  LZOwner.addPage('delegations', 'signature', 'Delegations', { load: loadDelegations, render: delegationsPage });
+  LZOwner.addPage('delegations', 'signature', 'Acting owner', { load: loadDelegations, render: delegationsPage });
   LZOwner.addPage('succession', 'members', 'Succession', { load: loadSuccession, render: successionPage });
   if (LZOwner.addDash) LZOwner.addDash({ load: loadDashAlert, render: dashAlert });
 

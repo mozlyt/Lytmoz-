@@ -5,7 +5,7 @@
   var LZ = window.LZ, sb = LZ.sb, check = LZ.check, esc = LZ.esc, UIown = LZ.ui.for('Owner Approvals', 'shield'), UIsec = LZ.ui.for('Sign-in security', 'shield');
   var $ = function (id) { return document.getElementById(id); };
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
-  var O = { page: 'dash', inbox: null, health: null, sec: null, factors: null, log: null, enrol: null, open: null, uid: null, rep: null, repMonth: null, repErr: null };
+  var O = { status: null, acting: false, page: 'dash', inbox: null, health: null, sec: null, factors: null, log: null, enrol: null, open: null, uid: null, rep: null, repMonth: null, repErr: null };
   var KIND = {
     payment: ['Payment to confirm', 'billing'], work: ['Work to review', 'case'], invitation: ['Invitation request', 'members'],
     post: ['Room post', 'megaphone'], report: ['Reported chat', 'shield'], prototype: ['AI prototype', 'sites'],
@@ -51,12 +51,16 @@
   }
 
   // ---------- shell ----------
+  // Acting owner (28 Dec 2026): a staff member the owner made acting owner sees only these two tabs.
+  function pages() { return O.acting ? PAGES.filter(function (p) { return p[0] === 'dash' || p[0] === 'approvals'; }) : PAGES; }
   function open(page) {
-    O.page = PAGES.some(function (p) { return p[0] === page; }) ? page : PAGES[0][0]; // the first tab (the Owner's desk) opens by default
+    var PG = pages();
+    O.page = PG.some(function (p) { return p[0] === page; }) ? page : PG[0][0]; // the first tab (the Owner's desk; the Dashboard when acting) opens by default
     var box = $('owner-view'); if (!box) return;
-    $('owner-tabs').innerHTML = PAGES.map(function (p) { return '<button type="button" class="own-tab" data-go="owner:' + p[0] + '" aria-current="' + (O.page === p[0] ? 'page' : 'false') + '">' + ICN(p[1]) + '<span>' + p[2] + (p[0] === 'approvals' && O.waiting ? ' <b class="own-n">' + O.waiting + '</b>' : '') + '</span></button>'; }).join('');
+    var sub = document.querySelector('[data-panel="owner"] .sub'); if (sub) sub.textContent = O.acting ? 'You are acting owner: the dashboard and every approval that waits for the owner.' : 'Ownership, direction and reserved decisions.';
+    $('owner-tabs').innerHTML = PG.map(function (p) { return '<button type="button" class="own-tab" data-go="owner:' + p[0] + '" aria-current="' + (O.page === p[0] ? 'page' : 'false') + '">' + ICN(p[1]) + '<span>' + p[2] + (p[0] === 'approvals' && O.waiting ? ' <b class="own-n">' + O.waiting + '</b>' : '') + '</span></button>'; }).join('');
     box.innerHTML = '<p class="muted">Loading…</p>';
-    var job = O.page === 'dash' ? Promise.all([loadHealth(), loadInbox()].concat(DASH.map(function (d) { return d.load().catch(function () {}); }))) : O.page === 'approvals' ? loadInbox() : O.page === 'continuity' ? Promise.all([loadSecurity(), loadLog()]) : O.page === 'report' ? loadReport() : EXT[O.page] ? EXT[O.page].load() : Promise.resolve();
+    var job = O.page === 'dash' ? Promise.all([loadHealth(), loadInbox(), loadStatus()].concat(O.acting ? [] : DASH.map(function (d) { return d.load().catch(function () {}); }))) : O.page === 'approvals' ? loadInbox() : O.page === 'continuity' ? Promise.all([loadSecurity(), loadLog()]) : O.page === 'report' ? loadReport() : EXT[O.page] ? EXT[O.page].load() : Promise.resolve();
     job.then(paint).catch(function (err) { box.innerHTML = '<p class="msg err">' + esc(err.message) + '</p>'; });
   }
   function paint() {
@@ -67,13 +71,45 @@
 
   // ---------- Dashboard ----------
   function card(icon, title, rows, go, hot) {
-    return '<button type="button" class="own-card' + (hot ? ' hot' : '') + '" data-go="' + go + '"><span class="own-card-h">' + ICN(icon) + '<strong>' + title + '</strong></span>' +
-      rows.map(function (r) { return '<span class="own-row"><small>' + esc(r[0]) + '</small><b>' + esc(String(r[1])) + '</b></span>'; }).join('') + '</button>';
+    var tag = O.acting ? 'div' : 'button'; // the acting owner reads the figures; the apps behind them stay the owner's
+    return '<' + tag + (O.acting ? '' : ' type="button" data-go="' + go + '"') + ' class="own-card' + (hot ? ' hot' : '') + (O.acting ? ' still' : '') + '"><span class="own-card-h">' + ICN(icon) + '<strong>' + title + '</strong></span>' +
+      rows.map(function (r) { return '<span class="own-row"><small>' + esc(r[0]) + '</small><b>' + esc(String(r[1])) + '</b></span>'; }).join('') + '</' + tag + '>';
+  }
+  // The apps an owner runs the company from, one tap each (28 Dec 2026). Keys are HQ's own app keys.
+  var OWNER_APPS = [['av', 'check-circle', 'Approvals'], ['payments', 'billing', 'Payments & invoices'], ['money', 'calc', 'Accounting'], ['budget', 'chart', 'Budgets & Forecasting'],
+    ['expenses', 'receipt', 'Expenses'], ['sl', 'trend', 'Sales'], ['co:people', 'members', 'Members & Staff'], ['co:authority', 'shield', 'Roles & Permissions'],
+    ['co:gov', 'gavel', 'Governance'], ['meetings', 'live', 'Meetings & Video'], ['mail', 'inbox', 'Email & Inbox'], ['cal', 'calendar', 'Calendar'],
+    ['documents', 'doc', 'Documents'], ['sign', 'signature', 'Sign'], ['partners', 'biz', 'Partners & Franchises'], ['reports', 'chart', 'Reports'],
+    ['notifications', 'bell', 'Notifications'], ['audit', 'activity', 'Audit & Compliance'], ['security', 'shield', 'Security & Access']];
+  function ownerApps() {
+    return '<section class="card stack" style="gap:10px"><strong style="font-size:16px">Your apps</strong><div class="own-apps">' + OWNER_APPS.map(function (a) {
+      return '<button type="button" class="own-app" data-go="' + a[0] + '">' + ICN(a[1]) + '<span>' + esc(a[2]) + '</span></button>'; }).join('') + '</div></section>';
+  }
+  function until(t) { return t ? new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; }
+  // The acting owner's banner, and what still needs the owner (counts only)
+  function actingBanner() {
+    var s = O.status || {}, n = s.needs_owner || {}, lines = [];
+    if (n.signatures) lines.push(n.signatures + (n.signatures === 1 ? ' document waits' : ' documents wait') + ' for the owner\u2019s signature');
+    if (n.leadership_invites) lines.push(n.leadership_invites + (n.leadership_invites === 1 ? ' invitation' : ' invitations') + ' to the board, CEO or COO');
+    if (n.exceptions) lines.push(n.exceptions + (n.exceptions === 1 ? ' permission exception' : ' permission exceptions'));
+    if (n.reported_chats) lines.push(n.reported_chats + (n.reported_chats === 1 ? ' reported conversation' : ' reported conversations'));
+    return '<section class="card stack own-wait hot" style="gap:8px"><strong style="font-size:16px">' + ICN('crown') + ' You are acting owner until ' + esc(until(s.ends_at)) + '</strong>' +
+      '<p style="margin:0">' + esc(s.given_by || 'The owner') + ' handed you every approval while they are away. Your name shows on each decision. You never decide your own items.</p>' +
+      '<div class="stack" style="gap:4px"><small class="muted">Needs the owner (ask them to approve from their own account)</small>' +
+      (lines.length ? lines.map(function (l) { return '<div class="own-item"><span class="own-item-t">' + esc(l) + '</span></div>'; }).join('') : '<p class="muted" style="margin:0">Nothing right now.</p>') +
+      '<small class="muted">Always the owner\u2019s: signatures, transferring ownership and paying money out.</small></div></section>';
+  }
+  // For the owner: who is acting owner now, or next
+  function handoverNotice() {
+    var hs = ((O.status || {}).handovers) || []; if (!hs.length) return '';
+    var x = hs[0];
+    return '<section class="card stack" style="gap:6px"><div class="row" style="gap:10px;flex-wrap:wrap"><strong style="flex:1">' + ICN('signature') + ' ' + esc(x.person) + (x.running ? ' is acting owner until ' + esc(until(x.ends_at)) : ' becomes acting owner on ' + esc(until(x.starts_at))) + '</strong>' +
+      '<button type="button" class="btn small ghost" data-go="owner:delegations">Manage</button></div><small class="muted">They decide approvals while you are away. You still see and can decide everything.</small></section>';
   }
   function dash() {
     var h = O.health || {}, p = h.people || {}, w = h.work || {}, m = h.money || {}, c = h.clients || {}, r = h.risk || {}, ib = O.inbox || [];
     var oldest = ib.slice(0, 3);
-    return DASH.map(function (d) { return d.render(); }).join('') + '<section class="card stack own-wait' + (ib.length ? ' hot' : '') + '" style="gap:10px"><div class="row" style="gap:10px"><strong style="flex:1;font-size:16px">' + (ib.length ? ib.length + ' waiting for you' : 'Nothing is waiting for you') + '</strong>' + (ib.length ? '<button type="button" class="btn small" data-go="owner:approvals">Open approvals</button>' : '') + '</div>' +
+    return (O.acting ? actingBanner() : handoverNotice() + DASH.map(function (d) { return d.render(); }).join('')) + '<section class="card stack own-wait' + (ib.length ? ' hot' : '') + '" style="gap:10px"><div class="row" style="gap:10px"><strong style="flex:1;font-size:16px">' + (ib.length ? ib.length + ' waiting for you' : 'Nothing is waiting for you') + '</strong>' + (ib.length ? '<button type="button" class="btn small" data-go="owner:approvals">Open approvals</button>' : '') + '</div>' +
       (oldest.length ? oldest.map(function (x) { return '<div class="own-item"><span class="pill">' + KIND[x.kind][0] + '</span><span class="own-item-t">' + esc(x.title) + '</span><small class="muted">' + days(x.created_at) + '</small></div>'; }).join('') : '') + '</section>' +
       '<div class="own-grid">' +
       card('members', 'People', [['Active staff', p.staff], ['Suspended', p.suspended], ['Departments', p.departments], ['Vacant positions', p.vacant_positions]], 'co:people', false) +
@@ -81,14 +117,18 @@
       card('billing', 'Money', [['Paid this month', money(m.paid_this_month)], ['Unpaid invoices', money(m.unpaid)], ['Overdue invoices', m.overdue_invoices], ['AI spend this month', '$' + ((m.ai_spend_usd_cents || 0) / 100).toFixed(2)]], 'payments', m.overdue_invoices > 0) +
       card('chat', 'Clients', [['New requests', c.new_requests], ['Open change requests', c.open_changes], ['Payments to confirm', c.payments_to_confirm]], 'svc', c.payments_to_confirm > 0) +
       card('shield', 'Risk', [['Escalated tasks', r.escalated_tasks], ['Reported chats', r.reported_chats], ['Failed services', r.failed_services], ['Code for sensitive actions', r.code_required ? 'Required' : 'Not required']], 'owner:continuity', r.escalated_tasks + r.reported_chats + r.failed_services > 0) +
-      '</div><p class="muted" style="margin:0;font-size:12.5px">Live figures, ' + (h.as_of ? LZ.when(h.as_of) : '') + '. Objectives, decisions and delegations arrive in Phases 2 and 3.</p>';
+      '</div><p class="muted" style="margin:0;font-size:12.5px">Live figures, ' + (h.as_of ? LZ.when(h.as_of) : '') + '.</p>' + (O.acting ? '' : ownerApps());
   }
 
   // ---------- Approvals ----------
   function actions(x) {
     var k = x.kind, id = x.id, b = function (act, label, ghost) { return '<button type="button" class="btn small' + (ghost ? ' ghost' : '') + '" data-own-act="' + act + '" data-kind="' + k + '" data-id="' + id + '">' + label + '</button>'; };
-    var openBtn = '<button type="button" class="btn small ghost" data-go="' + esc(x.go) + '">Open</button>';
+    var openBtn = O.acting ? '' : '<button type="button" class="btn small ghost" data-go="' + esc(x.go) + '">Open</button>'; // the acting owner decides here; the apps stay the owner's
     if (k === 'payment') return b('approve', 'Confirm') + b('reject', 'Not received', true) + openBtn;
+    if (k === 'leave') return b('approve', 'Approve') + b('return', 'Decline', true) + openBtn;
+    if (k === 'timesheet') return b('approve', 'Approve') + b('return', 'Return', true) + openBtn;
+    if (k === 'approval') return b('approve', 'Approve') + b('return', 'Reject', true) + openBtn;
+    if (k === 'design' || k === 'creative') return b('approve', 'Approve') + b('return', 'Ask for changes', true) + openBtn;
     if (k === 'work') return b('approve', 'Approve') + b('return', 'Return', true) + openBtn;
     if (k === 'invitation') return b('approve', 'Approve') + b('return', 'Decline', true) + openBtn;
     if (k === 'post') return b('approve', 'Approve') + b('remove', 'Remove', true) + openBtn;
@@ -98,8 +138,8 @@
   }
   function approvals() {
     var ib = O.inbox || [];
-    if (!ib.length) return '<div class="card stack" style="gap:6px"><strong>Nothing is waiting for you</strong><p class="muted" style="margin:0">Everything waiting for your decision across HQ appears here, the same list as the Approvals app.</p></div>';
-    return '<p class="muted" style="margin:0;font-size:13px">Oldest first. Each action works exactly as on its own HQ screen.</p>' + ib.map(function (x) {
+    if (!ib.length) return (O.acting ? actingBanner() : '') + '<div class="card stack" style="gap:6px"><strong>Nothing is waiting for you</strong><p class="muted" style="margin:0">Everything waiting for your decision across HQ appears here, the same list as the Approvals app.</p></div>';
+    return (O.acting ? '<p class="muted" style="margin:0;font-size:13px">Oldest first. You decide these as acting owner; each decision shows your name.</p>' : '<p class="muted" style="margin:0;font-size:13px">Oldest first. Each action works exactly as on its own HQ screen.</p>') + ib.map(function (x) {
       var key = x.kind + ':' + x.id, need = O.open === key;
       return '<div class="card stack own-appr" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill">' + ICN(KIND[x.kind][1]) + KIND[x.kind][0] + '</span><small class="muted" style="margin-left:auto">waiting ' + days(x.created_at) + '</small></div>' +
         '<strong>' + esc(x.title) + '</strong>' + (x.detail ? '<span class="muted" style="font-size:13.5px">' + esc(x.detail) + '</span>' : '') +
@@ -108,7 +148,13 @@
     }).join('');
   }
   function act(kind, id, a, reason) {
-    var r = kind === 'payment' ? sb.from('payments').update({ status: a === 'approve' ? 'confirmed' : 'rejected' }).eq('id', id)
+    var yes = a === 'approve';
+    var r = kind === 'payment' ? sb.rpc('owner_payment_decide', { pid: id, confirm_: yes })
+      : kind === 'leave' ? sb.rpc('leave_decide', { rid: id, approve: yes, note: reason || null })
+      : kind === 'timesheet' ? sb.rpc('ts_decide', { sid: id, approve: yes, note_: reason || null })
+      : kind === 'approval' ? sb.rpc('apv_decide', { aid: id, approve_: yes, note_: reason || null }).then(function (x) { if (x.error) return x; var d = x.data || {}; return d.ok ? x : { data: null, error: { message: d.error || 'The decision could not be saved.' } }; })
+      : kind === 'design' ? sb.rpc('design_review', { id_: id, decision_: yes ? 'approved' : 'changes', note_: reason || null })
+      : kind === 'creative' ? sb.rpc('studio_review', { id_: id, decision_: yes ? 'approved' : 'changes', note_: reason || null })
       : kind === 'work' ? sb.rpc('work_act', { item: id, act: a === 'approve' ? 'approve' : 'return', note: reason || null, link_: null })
       : kind === 'invitation' ? sb.rpc('decide_invite_request', { req: id, approve: a === 'approve', note_: reason || null })
       : kind === 'post' ? sb.rpc('org_moderate', { post: id, act: a })
@@ -305,8 +351,16 @@
     }).catch(function () {});
   }
 
+  function loadStatus() { return sb.rpc('owner_acting_status').then(function (r) { if (!r.error) { O.status = r.data || null; O.acting = !!(O.status && !O.status.owner && O.status.acting); } }, function () {}); }
   function start() {
-    return sb.auth.getUser().then(function (r) { O.uid = r.data.user && r.data.user.id; return loadInbox(); }).catch(function () {});
+    return sb.auth.getUser().then(function (r) { O.uid = r.data.user && r.data.user.id; return Promise.all([loadInbox(), loadStatus()]); }).catch(function () {});
+  }
+  // A staff member's menu: the Owner / Founder entry shows only while they are acting owner.
+  function staffEntry() {
+    var b = document.querySelector('.hq-nav .nav-i.own-staff'); if (!b) return;
+    return sb.auth.getUser().then(function (r) { O.uid = r.data.user && r.data.user.id; return loadStatus(); }).then(function () {
+      b.hidden = !O.acting; if (O.acting) loadInbox().then(function () { var n = b.querySelector('.nb'); if (n) { n.textContent = O.waiting || ''; n.hidden = !O.waiting; } }).catch(function () {});
+    }, function () { b.hidden = true; });
   }
   // Lets another file add an Owner page: the tab goes before "Monthly report", or first when first is true
   // (the Owner's desk, 27 Dec 2026, which is then the page the Owner app opens on).
@@ -316,5 +370,7 @@
     PAGES.splice(at < 0 ? PAGES.length : at, 0, [id, icon, label]);
   }
   function addDash(d) { DASH.push(d); }
-  window.LZOwner = { start: start, addDash: addDash, open: open, gate: gate, waiting: function () { return O.waiting || 0; }, addPage: addPage, repaint: paint, me: function () { return O.uid; } };
+  // the acting owner's menu entry (staff mode): open the Owner app on its Dashboard
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.hq-nav .nav-i.own-staff') && document.body.classList.contains('staff-mode')) open(null); });
+  window.LZOwner = { start: start, staffEntry: staffEntry, acting: function () { return O.acting; }, addDash: addDash, open: open, gate: gate, waiting: function () { return O.waiting || 0; }, addPage: addPage, repaint: paint, me: function () { return O.uid; } };
 })();

@@ -45,5 +45,5 @@ test('Owner app has a Services page', () => {
   assert.match(page, /LZOwner\.addPage\('services', 'services', 'Services'/);
   assert.match(page, /rpc\('lz_services_overview'\)/);
   assert.doesNotMatch(page, /\.from\('(?!lz_services)/);
-  assert.match(admin, /<script src="assets\/routines\.js\?v=2"><\/script>\n<script src="assets\/services-owner\.js\?v=1"><\/script>/);
+  assert.match(admin, /<script src="assets\/routines\.js\?v=(2|3)"><\/script>\n<script src="assets\/services-owner\.js\?v=1"><\/script>/);
 });

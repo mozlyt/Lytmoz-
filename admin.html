@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=81">
+<link rel="stylesheet" href="assets/app.css?v=82">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -446,7 +446,7 @@
 <script src="assets/owner-gov.js?v=2"></script>
 <script src="assets/owner-ctl.js?v=3"></script>
 <script src="assets/owner-desk.js?v=2"></script>
-<script src="assets/routines.js?v=2"></script>
+<script src="assets/routines.js?v=3"></script>
 <script src="assets/services-owner.js?v=1"></script>
 <script src="assets/timeoff.js?v=4"></script>
 <script src="assets/push-alerts.js?v=3"></script>
@@ -2275,7 +2275,6 @@ window.LZLazy = (function () {
     var hm = function (iso) { var x = new Date(iso); return isNaN(x) ? '' : x.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
     var shiftLine = sh ? sh.title + ' · ' + t(sh.starts_at) + '–' + t(sh.ends_at) : 'No shift today';
     var atLine = at && at.check_in_at ? (at.check_out_at ? 'Checked out ' + hm(at.check_out_at) : 'Checked in ' + hm(at.check_in_at) + (at.status === 'late' ? ' · late' : '')) : (sh ? 'Not checked in yet' : '—');
-    var work = (c.connected || 0) + (c.tickets || 0) + (c.tasks || 0) + (c.todos || 0) + (c.leads || 0) + (c.repairs || 0) + (c.deliveries || 0);
     var card = function (icon, title, rows, go, hot) {
       return '<button type="button" class="own-card' + (hot ? ' hot' : '') + '"' + (go ? ' data-go="' + go + '"' : ' data-ws-go="work"') + '><span class="own-card-h">' + IC(icon) + '<strong>' + title + '</strong></span>' +
         rows.map(function (r) { return '<span class="own-row"><small>' + esc(r[0]) + '</small><b>' + esc(String(r[1])) + '</b></span>'; }).join('') + '</button>';
@@ -2288,8 +2287,7 @@ window.LZLazy = (function () {
       '<span class="muted" style="font-size:13px">' + esc(new Date((d.today || '') + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })) + '</span></div>' +
       '<div class="own-grid">' +
         card('clock', 'Shift', [['Today', shiftLine], ['Attendance', atLine]], 'attendance', sh && !(at && at.check_in_at)) +
-        card('case', 'Work waiting', [['Connected work', c.connected || 0], ['Tickets', c.tickets || 0], ['Tasks', c.tasks || 0], ['To-dos due', c.todos || 0]].concat(c.leads ? [['Lead follow-ups due', c.leads]] : []).concat(c.repairs ? [['Repair & return cases', c.repairs]] : []).concat(c.deliveries ? [['Deliveries', c.deliveries]] : []), null, work > 0) +
-        (c.reviews ? card('checklist', 'To review', [['Submitted to you', c.reviews]], null, true) : '') +
+        // Work waiting now lives in one list at the top of My Workspace (Waiting for you, assets/routines.js, 28 Dec 2026).
         card('cap', 'Training', [['In progress or assigned', c.learning || 0]], 'learning', false) +
         card('bell', 'Messages', [['Unread', d.unread || 0]], 'notifications', (d.unread || 0) > 0) +
         (d.leave_next ? card('sun', 'Time off', [['Next', d.leave_next.starts_on + ' to ' + d.leave_next.ends_on]], 'timeoff', false) : '') +

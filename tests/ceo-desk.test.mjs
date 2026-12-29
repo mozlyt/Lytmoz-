@@ -7,7 +7,7 @@ test('the CEO desk has a panel, a staff menu entry that starts hidden, its scrip
   assert.match(html, /class="nav-i ceo-staff"[^>]*data-tab="ceo" hidden/);
   assert.match(html, /<script src="assets\/ceo-app\.js\?v=\d+"><\/script>/);
   assert.match(html, /if \(tab === 'ceo' && window\.LZCeo\) LZCeo\.open\(sub\);/);
-  assert.match(html, /'LZBoard', 'LZCeo'\]\.forEach/);
+  assert.match(html, /'LZBoard', 'LZCeo'(, '[A-Za-z]+')*\]\.forEach/);
   assert.match(html, /\[3, 'CEO & Executive Management', 'case', \['ceo',/);
 });
 test('the CEO desk never writes the owner\u2019s records directly, and pays, signs and hires nothing', () => {

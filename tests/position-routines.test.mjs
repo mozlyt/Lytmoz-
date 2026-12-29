@@ -39,7 +39,7 @@ test('Team today is the owner\'s, or a trusted admin\'s with the People role', (
 test('routines never touch the work itself', () => {
   assert.doesNotMatch(sql, /update public\.(wr_cards|hq_mail_convs|hq_notifications|work_items|leads|hq_candidates|social_media_posts|design_items)/);
   assert.doesNotMatch(sql, /insert into public\.(wr_cards|hq_mail|hq_notifications|work_items)/);
-  assert.doesNotMatch(js, /rpc\('(?!my_routine|routine_tick|routine_preview|team_today|my_team_today)/);
+  assert.doesNotMatch(js, /rpc\('(?!my_routine|routine_tick|routine_preview|team_today|my_team_today|my_work_list)/);
   assert.doesNotMatch(js, /\.from\('(?!position_routine_steps|positions)/);
 });
 test('starter rights add only what the routines need; money, pay, invitations, publishing and sending stay with the owner', () => {

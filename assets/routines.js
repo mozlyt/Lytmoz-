@@ -1,4 +1,6 @@
 // Position routines (27 Dec 2026): each position's daily routine.
+// One work list (28 Dec 2026): "Waiting for you" opens My Workspace with everything given to the person in every app, and what
+// nobody has taken that they have the right to take, late work first, each with a button that opens its app (my_work_list).
 // Staff: "Today's routine" opens first on My Workspace, with the steps of every position the person holds today, a live
 // count where they hold the right to that app's work, a button that opens the app, and a tick. Ticks belong to the day
 // (Africa/Accra), so every morning starts fresh. The routine only counts and opens apps: each app checks every action.
@@ -16,16 +18,23 @@
     ['notifications', 'Notifications'], ['socialmedia', 'Social Media'], ['design', 'Design Studio'], ['blog', 'Blog'], ['emailmarketing', 'Email Marketing'],
     ['wb', 'Website Builder'], ['requests', 'Change requests'], ['messages', 'Client messages'], ['documents', 'Documents'], ['meetings', 'Meetings'], ['board', 'Board room'], ['board:votes', 'Board votes'], ['board:report', 'Monthly report'], ['board:vision', 'Vision & objectives'], ['ceo', 'CEO desk'], ['ceo:objectives', 'Objectives'], ['ceo:report', 'Weekly report'],
     ['ws:work', 'My Tasks'], ['ws:chat', 'Messages'], ['ws:messages', 'Department Room'], ['av', 'Approvals'], ['reports', 'Reports'], ['payments', 'Payments'],
-    ['expenses', 'Expenses'], ['pt', 'Projects']];
+    ['expenses', 'Expenses'], ['pt', 'Projects'], ['hd', 'Helpdesk'], ['fs', 'Field Service'], ['shippingdelivery', 'Shipping & Delivery'],
+    ['repairsreturns', 'Repairs & Returns'], ['maintenance', 'Maintenance'], ['manufacturing', 'Manufacturing'], ['td', 'To-do']];
   var COUNTERS = [['', 'No count'], ['my_tasks', 'My open tasks'], ['to_review', 'Work sent to me to review'], ['alerts', 'My unread alerts'], ['learning', 'My training to do'],
     ['inbox', 'Open emails I can answer'], ['chats', 'Live chats waiting'], ['orders', 'MOZLYT orders waiting'], ['bookings', 'Bookings waiting'],
     ['franchise', 'Franchise requests'], ['consultations', 'New consultations'], ['leads_due', 'My lead follow-ups due'], ['candidates', 'New applicants'],
-    ['posts', 'Post drafts'], ['designs', 'Designs to approve'], ['approvals', 'What waits for my yes'], ['team_open', 'My team\u2019s steps not done today']];
+    ['posts', 'Post drafts'], ['designs', 'Designs to approve'], ['approvals', 'What waits for my yes'], ['team_open', 'My team\u2019s steps not done today'],
+    ['all_work', 'Everything given to me'], ['tickets', 'Helpdesk tickets (mine and to take)'], ['field_jobs', 'Field service jobs'], ['deliveries', 'Deliveries'],
+    ['repairs', 'Repair and return cases'], ['maintenance', 'Maintenance jobs'], ['production', 'Manufacturing orders'], ['expenses', 'Expenses to approve'],
+    ['invoices_due', 'Unpaid invoices past their date']];
   var WAIT = { my_tasks: ['task open', 'tasks open'], to_review: ['piece of work to review', 'pieces of work to review'], alerts: ['unread alert', 'unread alerts'],
     learning: ['course to do', 'courses to do'], inbox: ['open email', 'open emails'], chats: ['chat waiting', 'chats waiting'], orders: ['order waiting', 'orders waiting'],
     bookings: ['booking waiting', 'bookings waiting'], franchise: ['franchise request', 'franchise requests'], consultations: ['new consultation', 'new consultations'],
     leads_due: ['follow-up due', 'follow-ups due'], candidates: ['new applicant', 'new applicants'], posts: ['post draft', 'post drafts'], designs: ['design to approve', 'designs to approve'],
-    approvals: ['request waits for your yes', 'requests wait for your yes'], team_open: ['team step not done yet', 'team steps not done yet'] };
+    approvals: ['request waits for your yes', 'requests wait for your yes'], team_open: ['team step not done yet', 'team steps not done yet'],
+    all_work: ['piece of work waiting', 'pieces of work waiting'], tickets: ['ticket waiting', 'tickets waiting'], field_jobs: ['site job', 'site jobs'],
+    deliveries: ['delivery waiting', 'deliveries waiting'], repairs: ['case open', 'cases open'], maintenance: ['job waiting', 'jobs waiting'],
+    production: ['order waiting', 'orders waiting'], expenses: ['expense to approve', 'expenses to approve'], invoices_due: ['invoice past its date', 'invoices past their date'] };
   var appName = function (k) { var a = APPS.filter(function (x) { return x[0] === k; })[0]; return a ? a[1] : 'the app'; };
   var missing = function (e) { return /my_routine|team_today|routine_|position_routine|PGRST202|PGRST205|Could not find|does not exist/i.test((e && e.message) || ''); };
   function dayName(d) { try { return new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Africa/Accra' }); } catch (e) { return d; } }
@@ -75,7 +84,7 @@
   }
 
   // ---------- staff: Today's routine on My Workspace ----------
-  var S = { el: null, data: null, team: null, saving: false };
+  var S = { el: null, data: null, team: null, work: null, workAll: false, saving: false };
   // A leader's own team: only the people who report to them, their department's members and their team. Never the whole company.
   function myTeamHtml() {
     var t = S.team, people = (t && t.people) || []; if (!people.length) return '';
@@ -84,9 +93,42 @@
       (behind ? behind + ' not finished' : 'All on track') + '</small></div><p class="od-sub">The people who report to you, in your department or on your team.</p>' +
       people.map(personCard).join('') + '</section><p class="od-foot">Read at ' + esc(timeOf(t.as_of)) + '. Help whoever is behind first. Only you and the owner see this.</p></div>';
   }
-  function staffPaint() { if (S.el && document.body.contains(S.el)) S.el.innerHTML = (S.data ? routineHtml(S.data) : '') + myTeamHtml(); }
+  // One work list: everything given to the person in every app, and what nobody has taken that they can take.
+  function ago(t) { var d = t ? new Date(t) : null; if (!d || isNaN(d)) return ''; return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'Africa/Accra' }); }
+  function workGroup(g) {
+    var bits = [];
+    if (g.mine) bits.push('<span class="od-line' + (g.late ? ' hot' : ' warn') + '">' + g.mine + ' yours</span>');
+    if (g.late) bits.push('<span class="od-line hot">' + g.late + ' late or urgent</span>');
+    if (g.take) bits.push('<span class="od-line warn">' + g.take + ' nobody has taken yet</span>');
+    var items = (g.items || []).map(function (i) {
+      return '<li' + (i.late ? ' class="wl-late"' : '') + '>' + esc(i.title) + '<small>' + (i.mine ? 'Yours' : 'To take') + (i.late ? ' \u00b7 late or urgent' : '') + (i.at ? ' \u00b7 ' + esc(ago(i.at)) : '') + '</small></li>';
+    }).join('');
+    var more = (g.mine + g.take) - (g.items || []).length;
+    var ws = String(g.go || '').indexOf('ws:') === 0;
+    return '<article class="od-step wl-g" data-wl="' + esc(g.k) + '"><div class="od-body"><div class="od-head"><strong>' + esc(g.label) + '</strong></div>' +
+      '<div class="od-lines wl-counts">' + bits.join('') + '</div>' + (items ? '<ul class="wl-items">' + items + '</ul>' : '') +
+      (more > 0 ? '<small class="od-rule">and ' + more + ' more in the app</small>' : '') +
+      '<div class="od-actions"><button type="button" class="od-go main" ' + (ws ? 'data-ws-go="' + esc(g.go.slice(3)) + '"' : 'data-go="' + esc(g.go) + '"') + '>Open ' + esc(appOf(g)) + '</button></div></div></article>';
+  }
+  function appOf(g) { var a = APPS.filter(function (x) { return x[0] === g.go; })[0]; return a ? a[1] : g.label; }
+  function workHtml(w) {
+    if (!w) return '';
+    var gs = w.groups || [];
+    if (!gs.length) return '<div class="od rt wl"><section class="od-top"><p class="od-kicker">Waiting for you</p><h3 class="od-day">Nothing waits for you right now</h3>' +
+      '<p class="od-count">Work given to you in any app shows here first.</p></section></div>';
+    var head = [w.mine ? w.mine + ' yours' : '', w.mine_late ? w.mine_late + ' late' : '', w.take ? w.take + ' to take' : ''].filter(Boolean).join(' \u00b7 ');
+    var shown = S.workAll ? gs : gs.slice(0, 5);
+    return '<div class="od rt wl"><section class="od-top"><div class="od-top-row"><div><p class="od-kicker">Waiting for you</p><h3 class="od-day">' + esc(head) + '</h3></div>' +
+      '<button type="button" class="od-go" data-rt-refresh>Refresh</button></div>' +
+      '<p class="od-count">Everything given to you in every app, and work nobody has taken yet that you can take. Late work comes first.</p></section>' +
+      '<section class="od-sec">' + shown.map(workGroup).join('') + '</section>' +
+      (gs.length > 5 ? '<div class="od-actions"><button type="button" class="od-go" data-wl-all>' + (S.workAll ? 'Show fewer' : 'Show all ' + gs.length + ' apps') + '</button></div>' : '') +
+      '<p class="od-foot">Read at ' + esc(timeOf(w.as_of)) + '. Take work in its app; each app checks what you may do.</p></div>';
+  }
+  function staffPaint() { if (S.el && document.body.contains(S.el)) S.el.innerHTML = workHtml(S.work) + (S.data ? routineHtml(S.data) : '') + myTeamHtml(); }
   function staff(el) {
     S.el = el; if (!el) return; staffPaint();
+    sb.rpc('my_work_list').then(function (r) { S.work = r.error ? null : r.data; staffPaint(); }, function () { S.work = null; staffPaint(); });
     sb.rpc('my_routine').then(function (r) { S.data = r.error ? null : r.data; staffPaint(); }, function () { S.data = null; staffPaint(); });
     sb.rpc('my_team_today').then(function (r) { S.team = r.error ? null : r.data; staffPaint(); }, function () { S.team = null; staffPaint(); });
   }
@@ -120,6 +162,7 @@
     return '<article class="od-step rt-person"><div class="od-body"><div class="od-head">' + ICN('members') + '<strong>' + esc(p.name) + '</strong></div>' +
       '<p class="od-hint">' + esc((p.positions || []).join(' \u00b7 ')) + '</p>' +
       (p.due ? '<div class="od-progress"><span style="width:' + pct + '%"></span></div><p class="od-count" style="margin:0">' + p.done + ' of ' + p.due + ' steps done today</p>' : '<p class="od-count" style="margin:0">Rest day: no steps today</p>') +
+      (p.work_open != null ? '<div class="od-lines"><span class="od-line ' + (p.work_late ? 'hot' : p.work_open ? 'warn' : 'ok') + '">' + (p.work_open ? p.work_open + ' piece' + (p.work_open === 1 ? '' : 's') + ' of work given to them' + (p.work_late ? ', ' + p.work_late + ' late or urgent' : '') : 'No work given to them is waiting') + '</span></div>' : '') +
       ((p.open || []).length ? '<div class="od-lines">' + p.open.slice(0, 4).map(function (o) { return '<span class="od-line warn">' + esc(o.title) + '</span>'; }).join('') + (p.open.length > 4 ? '<small class="od-rule">and ' + (p.open.length - 4) + ' more</small>' : '') + '</div>' : '') +
       weekBars(p.week) + '<small class="od-rule" style="margin:0">' + (p.last_tick ? 'Last tick: ' + esc(new Date(p.last_tick).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Accra' })) : 'No ticks yet') + '</small>' +
       '</div></article>';
@@ -181,6 +224,7 @@
     var t = e.target, x; if (!t.closest || !t.closest('.rt')) return;
     if ((x = t.closest('[data-rt-tick]'))) { e.preventDefault(); return tick(+x.dataset.rtTick, x.getAttribute('aria-pressed') !== 'true'); }
     if (t.closest('[data-rt-refresh]')) return staff(S.el);
+    if (t.closest('[data-wl-all]')) { S.workAll = !S.workAll; return staffPaint(); }
     if (t.closest('[data-rt-myteam]')) { var mt = document.getElementById('rt-myteam'); if (mt && mt.scrollIntoView) mt.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
     if (t.closest('[data-rt-team-refresh]')) { T.data = null; repaint(); return void reloadTeam(); }
     if ((x = t.closest('[data-rt-view]'))) { T.view = x.dataset.rtView; T.edit = null; return repaint(); }

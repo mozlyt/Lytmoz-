@@ -7,7 +7,7 @@ test('the Board room has a panel, a staff menu entry that starts hidden, and its
   assert.match(html, /class="nav-i bd-staff"[^>]*data-tab="board" hidden/);
   assert.match(html, /<script src="assets\/board-app\.js\?v=\d+"><\/script>/);
   assert.match(html, /if \(tab === 'board' && window\.LZBoard\) LZBoard\.open\(sub\);/);
-  assert.match(html, /'LZOwner', 'LZBoard'\]\.forEach/);
+  assert.match(html, /'LZOwner', 'LZBoard'(, '[A-Za-z]+')*\]\.forEach/);
 });
 test('the board reads the report and vision and never writes them', () => {
   assert.match(js, /owner_monthly_report/); assert.match(js, /owner_vision_versions/); assert.match(js, /owner_objectives/);

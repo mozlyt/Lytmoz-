@@ -30,7 +30,8 @@ test('routine counts for the new apps; unknown counts still refused', () => {
   assert.match(js, /\['hd', 'Helpdesk'\]/);
 });
 test('Waiting for you comes first on My Workspace and opens each app', () => {
-  assert.match(js, /S\.el\.innerHTML = workHtml\(S\.work\) \+ \(S\.data \? routineHtml\(S\.data\) : ''\) \+ myTeamHtml\(\)/);
+  // Position KPIs (29 Dec 2026) put My KPIs above it; Waiting for you still comes before the routine.
+  assert.match(js, /S\.el\.innerHTML = \(K \? K\.deskHtml\(\) : ''\) \+ workHtml\(S\.work\) \+ \(S\.data \? routineHtml\(S\.data\) : ''\) \+ myTeamHtml\(\)/);
   assert.match(js, /sb\.rpc\('my_work_list'\)/);
   assert.match(js, /data-go="' \+ esc\(g\.go\) \+ '"/);
   assert.match(admin, /<script src="assets\/routines\.js\?v=\d+"><\/script>/);

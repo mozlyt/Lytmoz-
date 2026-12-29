@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=84">
+<link rel="stylesheet" href="assets/app.css?v=86">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -168,6 +168,7 @@
 <section data-panel="dash" class="stack" hidden style="gap:20px">
 <div class="dash-head"><div class="row" style="gap:14px;flex-wrap:nowrap"><span class="co-ic"><svg class="ic" aria-hidden="true"><use href="#i-overview"/></svg></span><div><h1 class="serif" style="font-size:34px;line-height:1.1;margin:0;font-weight:400">Admin Dashboard</h1><p class="muted" style="margin:4px 0 0">Manage client requests, monitor activities and grow the platform.</p></div></div>
 <div class="row" style="gap:10px"><select id="d-period" aria-label="Period"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option><option value="0">All time</option></select><select id="d-biz" aria-label="Business"><option value="">All businesses</option></select></div></div>
+<div id="d-blocks"></div>
 <div id="d-stats" class="dash-stats"><p class="muted">Loading…</p></div>
 <div class="dash-g1"><div class="card stack" id="d-req"></div><div class="card stack" id="d-act"></div><div class="card qa"><h2 class="qa-h"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg>Quick actions</h2><div class="qa-b"><button type="button" class="qa-i" data-qa="svc"><svg class="ic" aria-hidden="true"><use href="#i-services"/></svg>Assign request</button><button type="button" class="qa-i" data-qa="messages"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Send message</button><button type="button" class="qa-i" data-qa="project"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Create project</button><button type="button" class="qa-i" data-qa="co:people"><svg class="ic" aria-hidden="true"><use href="#i-members"/></svg>Add member</button><button type="button" class="qa-i" data-qa="reports"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>View reports</button></div></div></div>
 <div class="dash-g2"><div class="card stack" id="d-msg" style="gap:10px"></div><div class="card stack" id="d-top" style="gap:10px"></div><div class="card stack" id="d-sys" style="gap:6px"></div></div>
@@ -448,8 +449,10 @@
 <script src="assets/owner-gov.js?v=2"></script>
 <script src="assets/owner-ctl.js?v=3"></script>
 <script src="assets/owner-desk.js?v=2"></script>
-<script src="assets/routines.js?v=5"></script>
+<script src="assets/routines.js?v=6"></script>
 <script src="assets/services-owner.js?v=1"></script>
+<script src="assets/kpis.js?v=1"></script>
+<script src="assets/home-blocks.js?v=1"></script>
 <script src="assets/board-app.js?v=2"></script>
 <script src="assets/ceo-app.js?v=1"></script>
 <script src="assets/timeoff.js?v=4"></script>
@@ -1677,7 +1680,7 @@ window.LZLazy = (function () {
     var sgSlot = $('ws-view').querySelector('[data-sg-mine-slot]'); if (sgSlot && window.LZ && LZ.signPad && LZ.signPad.mineCard) LZ.signPad.mineCard(sgSlot);
     if (ws.tab === 'messages' && ws.dept !== null) { var lastP = co.posts.filter(function (p) { return p.department_id === ws.dept; })[0]; if (lastP) roomMarkRead('dept:' + ws.dept, lastP.id); }
     if (ws.tab.indexOf('b:') === 0) wsBlock(ws.tab.slice(2));
-    if (ws.tab === 'overview') { wsFocusLoad(); myDayLoad(); if (window.LZRoutines) LZRoutines.staff($('wsx-routine')); }
+    if (ws.tab === 'overview') { wsFocusLoad(); myDayLoad(); if (window.LZHomeBlocks) LZHomeBlocks.mount($('wsx-blocks')); if (window.LZRoutines) LZRoutines.staff($('wsx-routine')); }
     if (ws.tab === 'timeoff' && window.LZTimeOff) LZTimeOff.mount($('to-ws'));
     var th = $('ws-thread'); if (th) th.scrollTop = th.scrollHeight;
   }
@@ -2107,7 +2110,9 @@ window.LZLazy = (function () {
   }
   function renderCatalogue() {
     var overrides = (st.grants || []).filter(function (g) { return g.profile_id; }), staffP = co.people.filter(function (p) { return p.level !== 'owner'; });
-    return '<div class="card stack" style="gap:8px"><p style="margin:0;font-size:15px;line-height:1.65">A position decides two things: the <strong>workspace</strong> a person sees when they sign in, and what they are <strong>allowed</strong> to see and do. The system checks the permissions on every action. Give people a position here or when you invite them.</p><p class="muted" style="margin:0;font-size:13.5px">' + st.pos.length + ' positions · people who head a department or lead a team get that position automatically.</p></div>' +
+    // Position apps (29 Dec 2026): which apps each position opens, ticked in the Owner app (assets/home-blocks.js).
+    return (co.role === 'owner' ? '<div class="card row between" style="gap:12px"><div style="min-width:0"><strong style="font-size:16px">Apps for each position</strong><p class="muted" style="margin:4px 0 0;font-size:14px">Tick which apps each position opens, at Use or Manage.</p></div><button type="button" class="btn small" data-go="owner:posapps">Position apps</button></div>' : '') +
+      '<div class="card stack" style="gap:8px"><p style="margin:0;font-size:15px;line-height:1.65">A position decides two things: the <strong>workspace</strong> a person sees when they sign in, and what they are <strong>allowed</strong> to see and do. The system checks the permissions on every action. Give people a position here or when you invite them.</p><p class="muted" style="margin:0;font-size:13.5px">' + st.pos.length + ' positions · people who head a department or lead a team get that position automatically.</p></div>' +
       '<form class="card stack" id="cat-new"><h2 style="font-size:17px">Add a position</h2><div class="row" style="gap:12px;align-items:flex-end"><label style="flex:2 1 220px">Title<input name="title" required maxlength="80" placeholder="Payroll Officer"></label><label style="flex:1 1 180px">Level<select name="level">' + [1, 2, 3, 4, 5].map(function (l) { return '<option value="' + l + '"' + (l === 5 ? ' selected' : '') + '>' + LEVEL_NAMES[l] + '</option>'; }).join('') + '</select></label><button class="btn" type="submit">Add position</button></div><p class="msg" role="status" style="margin:0"></p></form>' +
       [1, 2, 3, 4, 5].map(function (l) {
         var ps = st.pos.filter(function (p) { return p.level === l; });
@@ -2260,7 +2265,7 @@ window.LZLazy = (function () {
       '<section class="wsx-brand"><strong>Work · Collaborate · Grow</strong><span>— Lytmoz</span></section></aside>';
     return '<div class="wsx-hero"><div><h3>Good ' + (h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening') + ', ' + esc(first) + '</h3><p>' + esc((ws.me && ws.me.settings && ws.me.settings.welcome) || 'Your work environment is ready. Let\'s make it happen today.') + '</p></div>' +
       '<div class="wsx-clock">' + IC('activity') + '<div><b id="wsx-day">' + c.day + '</b><span id="wsx-time">' + c.time + '</span></div></div></div>' +
-      '<div id="wsx-routine"></div>' + '<div id="wsx-needs" data-lzf-needs-card data-hide-empty></div>' + '<div id="wsx-myday" class="stack" style="gap:10px"></div>' +
+      '<div id="wsx-blocks"></div>' + '<div id="wsx-routine"></div>' + '<div id="wsx-needs" data-lzf-needs-card data-hide-empty></div>' + '<div id="wsx-myday" class="stack" style="gap:10px"></div>' +
       '<div class="wsx-grid"><div class="wsx-main">' +
         wsApps(wc, posts) +
         '<div class="wsx-two">' + wsCard('case', 'My Tasks', 'work', tasks) + wsCard(f.icon, f.title, f.k ? 'b:' + f.k : null, '<div id="wsx-focus"><p class="muted" style="margin:0">Loading…</p></div>') + '</div>' +
@@ -3083,7 +3088,7 @@ window.LZLazy = (function () {
       [74, 'Security & Access Control', 'shield', ['security', 'owner:governance'], 'Access, admins & sessions'], [75, 'Audit & Compliance', 'activity', ['audit', 'activity', 'set:orecords'], 'Every log in one place'], [76, 'Backup & Recovery', 'db', ['backup'], 'Backups & restore'], [77, 'System Monitoring', 'monitor', ['monitor'], 'Uptime & health'], [73, 'Integration Registry & Oversight', 'link', ['cx'], 'Connected businesses'], [52, 'Business overview', 'blocks', ['hqstudio'], 'HQ and connected businesses', null, 48], [78, 'Data Import & Export', 'up', ['dataio'], 'Move data in & out'], [49, 'Data Cleaning', 'broom', ['datacleaning'], 'Duplicates & quality'], [50, 'Data & storage', 'db', ['datastorage'], 'Data & storage', null, 76]] }
   ];
   var APP_AREA = {}, APP_LABEL = {}, INSIDE = {}; DEPTS.forEach(function (d) { d.apps.forEach(function (a) { APP_AREA[a[0]] = d.label; APP_LABEL[a[0]] = a[1]; if (a[6]) (INSIDE[a[6]] = INSIDE[a[6]] || []).push(a); }); });
-  window.LZAppArea = APP_AREA; window.LZAppLabel = APP_LABEL;
+  window.LZAppArea = APP_AREA; window.LZAppLabel = APP_LABEL; window.LZAppDepts = DEPTS; // home blocks (29 Dec 2026) list apps by these areas
   var PUB = { cal: ['calendar', 'Calendar'], home: ['overview', 'HQ Home'], sl: ['trend', 'Sales orders'], cx: ['link', 'Connected businesses'], ec: ['cart', 'eCommerce'], wb: ['web', 'Website Builder'], ap: ['cal-check', 'Appointments'], fs: ['wrench', 'Site jobs'], hd: ['support', 'Helpdesk'], td: ['checklist', 'To-do'], av: ['check-circle', 'Approvals'], pt: ['projects', 'Projects board'], ts: ['clock', 'Timesheets'], pl: ['gantt', 'Planning'], dash: ['chart', 'Business overview'], projects: ['projects', 'Clients & projects'], svc: ['services', 'Service requests'], requests: ['edit', 'Change requests'], sites: ['sites', 'Websites & apps'], files: ['files', 'Client files'],
     reports: ['chart', 'Reports'], payments: ['billing', 'Payments'], chat: ['chat', 'Client messages'], 'billx:bal': ['wallet', 'Outstanding balances'], 'billx:adj': ['edit', 'Refunds & adjustments'], 'quality:rev': ['shield', 'Delivery reviews'], 'quality:fb': ['chat', 'Client feedback'], 'quality:perf': ['projects', 'Project performance'], messages: ['support', 'Support'], email: ['inbox', 'Email'], leads: ['inbox', 'Consultations'], members: ['members', 'Client members'], orgs: ['biz', 'Businesses'],
     subs: ['subs', 'Subscriptions'], 'set:pricing': ['tag', 'Public prices'], infra: ['key', 'Client accounts'], activity: ['activity', 'Activity log'], 'set:web': ['web', 'Website editing'], 'set:org': ['pin', 'Business details'], 'set:privacy': ['shield', 'Privacy & Policy'], menu: ['menu', 'Edit top menu'], 'set:services': ['case', 'Services & Expertise'], 'set:consult': ['chat', 'Consultation & Intake'], 'set:billing': ['wallet', 'Billing & Pricing'] };
@@ -3365,7 +3370,7 @@ window.LZLazy = (function () {
   // click handler above only runs in owner mode, so staff need their own, limited to these workspace buttons.
   document.addEventListener('click', function (e) {
     if (!document.body.classList.contains('staff-mode')) return;
-    var x = e.target.closest('.hq-nav .ws-b[data-go], [data-panel="notifications"] [data-go], #wsx-myday [data-go], #wsx-routine [data-go], #wsx-needs [data-go], #ws-view [data-ws-open][data-go], [data-panel="owner"] [data-go^="owner"], [data-panel="board"] [data-go="meetings"]'); if (!x) return; // the acting owner moves only between the Owner tabs
+    var x = e.target.closest('.hq-nav .ws-b[data-go], [data-panel="notifications"] [data-go], #wsx-myday [data-go], #wsx-routine [data-go], #wsx-needs [data-go], #ws-view [data-ws-open][data-go], [data-panel="owner"] [data-go^="owner"], [data-panel="board"] [data-go="meetings"], #wsx-blocks [data-go]'); if (!x) return; // the acting owner moves only between the Owner tabs
     e.preventDefault(); goTo(x.dataset.go);
   });
   // Apps whose code loads after the home screen (the "lz-later" list): opening one before it has arrived waits for it.
@@ -3680,6 +3685,7 @@ window.LZLazy = (function () {
     return '<span class="dl ' + (pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat') + '">' + (pct ? ICN(pct > 0 ? 'up' : 'down') : '') + Math.abs(pct) + '%<small> vs previous</small></span>';
   }
   function renderDash() {
+    if (window.LZHomeBlocks) LZHomeBlocks.mount($('d-blocks')); // the 8 home blocks (29 Dec 2026, assets/home-blocks.js)
     var d = dash.data; if (!d) return;
     var days = +$('d-period').value, now = Date.now(), from = days ? now - days * DAY : 0, prev = days ? from - days * DAY : null, sc = dashScope();
     var inP = function (x) { return +new Date(x) >= from; }, inPrev = function (x) { var t = +new Date(x); return prev !== null && t >= prev && t < from; };

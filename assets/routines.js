@@ -4,6 +4,7 @@
 // Staff: "Today's routine" opens first on My Workspace, with the steps of every position the person holds today, a live
 // count where they hold the right to that app's work, a button that opens the app, and a tick. Ticks belong to the day
 // (Africa/Accra), so every morning starts fresh. The routine only counts and opens apps: each app checks every action.
+// Position KPIs (29 Dec 2026): assets/kpis.js adds My KPIs above Waiting for you and My team's KPIs below My team today.
 // Owner: "Team today" in the Owner app shows each person's progress today and over 7 days, and lets the owner write each
 // position's routine and see it as its holder would. Core settings (AI & Integrations, keys, payments, security) are not
 // touched here and stay the owner's.
@@ -125,12 +126,18 @@
       (gs.length > 5 ? '<div class="od-actions"><button type="button" class="od-go" data-wl-all>' + (S.workAll ? 'Show fewer' : 'Show all ' + gs.length + ' apps') + '</button></div>' : '') +
       '<p class="od-foot">Read at ' + esc(timeOf(w.as_of)) + '. Take work in its app; each app checks what you may do.</p></div>';
   }
-  function staffPaint() { if (S.el && document.body.contains(S.el)) S.el.innerHTML = workHtml(S.work) + (S.data ? routineHtml(S.data) : '') + myTeamHtml(); }
+  // Position KPIs (29 Dec 2026, assets/kpis.js): My KPIs on top, My team's KPIs at the bottom.
+  function staffPaint() {
+    if (!S.el || !document.body.contains(S.el)) return;
+    var K = window.LZKpis;
+    S.el.innerHTML = (K ? K.deskHtml() : '') + workHtml(S.work) + (S.data ? routineHtml(S.data) : '') + myTeamHtml() + (K ? K.teamHtml() : '');
+  }
   function staff(el) {
     S.el = el; if (!el) return; staffPaint();
     sb.rpc('my_work_list').then(function (r) { S.work = r.error ? null : r.data; staffPaint(); }, function () { S.work = null; staffPaint(); });
     sb.rpc('my_routine').then(function (r) { S.data = r.error ? null : r.data; staffPaint(); }, function () { S.data = null; staffPaint(); });
     sb.rpc('my_team_today').then(function (r) { S.team = r.error ? null : r.data; staffPaint(); }, function () { S.team = null; staffPaint(); });
+    if (window.LZKpis) LZKpis.load(staffPaint);
   }
   function tick(id, on) {
     if (S.saving || !S.data) return; S.saving = true;

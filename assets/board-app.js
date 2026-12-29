@@ -3,14 +3,15 @@
 // Tabs: Overview (seats, open votes, weekly routine shortcut), Votes (the Chair or the owner puts a decision to the board;
 // the Chair and Members vote yes, no or abstain; the Chair or the owner closes it), Monthly report and Vision & objectives
 // (read-only; the owner chose that the board reads these). A vote result is a record only: it changes no rights or money.
+// CEO reports tab (29 Dec 2026): the CEO's weekly reports, read only (ceo_reports).
 // Database: bd_context, bd_propose, bd_vote, bd_close, owner_monthly_report, bd_people; tables owner_vision_* and owner_objective* (read).
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('Board room', 'gavel');
   var $ = function (id) { return document.getElementById(id); };
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
-  var B = { tab: 'home', ctx: null, err: null, rep: null, repErr: null, month: null, vis: null, objs: null, people: {}, form: false, busy: false };
-  var TABS = [['home', 'overview', 'Overview'], ['votes', 'check-circle', 'Votes'], ['report', 'chart', 'Monthly report'], ['vision', 'target', 'Vision & objectives']];
+  var B = { tab: 'home', ctx: null, err: null, rep: null, repErr: null, month: null, vis: null, objs: null, people: {}, ceo: null, form: false, busy: false };
+  var TABS = [['home', 'overview', 'Overview'], ['votes', 'check-circle', 'Votes'], ['report', 'chart', 'Monthly report'], ['vision', 'target', 'Vision & objectives'], ['ceo', 'doc', 'CEO reports']];
   var SEAT = { chair: 'Board Chair', member: 'Board Member', secretary: 'Board Secretary' };
   var RES = { open: ['Voting open', 'amber'], passed: ['Passed', 'green'], failed: ['Did not pass', 'red'], withdrawn: ['Withdrawn', ''] };
   var OBJ = { not_started: 'Not started', on_track: 'On track', at_risk: 'At risk', blocked: 'Blocked', completed: 'Completed', cancelled: 'Cancelled' };
@@ -41,6 +42,8 @@
       B.people = r[4];
     }).catch(function (e) { B.vis = null; B.objs = []; B.err = friendly(e); });
   }
+
+  function loadCeo() { return rpc('ceo_reports').then(function (d) { B.ceo = d || []; }, function () { B.ceo = []; }); }
 
   // ---------- screens ----------
   function head() {
@@ -119,16 +122,23 @@
       : '<p class="muted" style="margin:0">No objectives recorded yet.</p>';
     return h + '<small class="muted">Read only. The owner writes the vision and objectives.</small></section>';
   }
+  function ceoReports() { // the CEO's weekly reports (CEO desk, 29 Dec 2026), read only
+    var rs = B.ceo || [], part = function (l, t) { return t ? '<div><b>' + l + '</b><p style="margin:2px 0 0;white-space:pre-wrap">' + esc(t) + '</p></div>' : ''; };
+    if (!rs.length) return '<div class="card stack" style="gap:6px"><strong>No CEO reports yet</strong><p class="muted" style="margin:0">The CEO writes a short report each week. It shows here for the owner and the board.</p></div>';
+    return '<p class="muted" style="margin:0;font-size:13px">Read only. The CEO writes these each week.</p>' + rs.map(function (r) {
+      return '<article class="card stack" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap"><strong>Week of ' + esc(day(r.week_of)) + '</strong><small class="muted" style="margin-left:auto">' + esc(r.author || '') + '</small></div>' +
+        part('Wins', r.wins) + part('Problems', r.problems) + part('Next week', r.next_week) + part('Help needed', r.help) + '</article>'; }).join('');
+  }
   function render() {
     if (B.err && !B.ctx) return '<div class="card stack" style="gap:6px"><strong>The Board room did not open</strong><p class="msg err" style="margin:0">' + esc(B.err) + '</p></div>';
     var c = B.ctx || {};
-    return head() + '<div class="stack" style="gap:12px">' + (B.tab === 'votes' ? votes() : B.tab === 'report' ? report() : B.tab === 'vision' ? vision() : home()) + '</div>';
+    return head() + '<div class="stack" style="gap:12px">' + (B.tab === 'votes' ? votes() : B.tab === 'report' ? report() : B.tab === 'vision' ? vision() : B.tab === 'ceo' ? ceoReports() : home()) + '</div>';
   }
   function paint() { var b = $('bd-root'); if (b) b.innerHTML = render(); }
   function go(tab) {
     B.tab = TABS.some(function (t) { return t[0] === tab; }) ? tab : 'home'; B.form = false;
     var b = $('bd-root'); if (b && !b.innerHTML) b.innerHTML = '<p class="muted">Loading the Board room…</p>';
-    var job = [loadCtx()]; if (B.tab === 'report') job.push(loadReport()); if (B.tab === 'vision') job.push(loadVision());
+    var job = [loadCtx()]; if (B.tab === 'report') job.push(loadReport()); if (B.tab === 'vision') job.push(loadVision()); if (B.tab === 'ceo') job.push(loadCeo());
     return Promise.all(job).then(paint);
   }
   function open(sub) { return go(sub || 'home'); }

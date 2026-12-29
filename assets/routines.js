@@ -14,7 +14,7 @@
   var APPS = [['mail:inbox', 'Email & Inbox'], ['mail:chats', 'Live chats'], ['sl', 'Sales'], ['ap', 'Appointments'], ['leads', 'Consultations'],
     ['partners:franchises', 'Franchises'], ['recruitment', 'Recruitment'], ['attendance', 'Attendance & Shifts'], ['learning', 'Learning & Skills'],
     ['notifications', 'Notifications'], ['socialmedia', 'Social Media'], ['design', 'Design Studio'], ['blog', 'Blog'], ['emailmarketing', 'Email Marketing'],
-    ['wb', 'Website Builder'], ['requests', 'Change requests'], ['messages', 'Client messages'], ['documents', 'Documents'], ['meetings', 'Meetings'], ['board', 'Board room'], ['board:votes', 'Board votes'], ['board:report', 'Monthly report'], ['board:vision', 'Vision & objectives'],
+    ['wb', 'Website Builder'], ['requests', 'Change requests'], ['messages', 'Client messages'], ['documents', 'Documents'], ['meetings', 'Meetings'], ['board', 'Board room'], ['board:votes', 'Board votes'], ['board:report', 'Monthly report'], ['board:vision', 'Vision & objectives'], ['ceo', 'CEO desk'], ['ceo:objectives', 'Objectives'], ['ceo:report', 'Weekly report'],
     ['ws:work', 'My Tasks'], ['ws:chat', 'Messages'], ['ws:messages', 'Department Room'], ['av', 'Approvals'], ['reports', 'Reports'], ['payments', 'Payments'],
     ['expenses', 'Expenses'], ['pt', 'Projects']];
   var COUNTERS = [['', 'No count'], ['my_tasks', 'My open tasks'], ['to_review', 'Work sent to me to review'], ['alerts', 'My unread alerts'], ['learning', 'My training to do'],

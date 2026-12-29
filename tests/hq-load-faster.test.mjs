@@ -30,7 +30,7 @@ test('an app opened before its code arrives waits for it, for every app in the l
   const open = html.slice(html.indexOf('  function openApp(tab, sub) {'));
   const body = open.slice(0, open.indexOf('\n  }\n'));
   const inOpen = new Set([...body.matchAll(/tab === '([a-z]+)'/g)].map((m) => m[1]));
-  for (const t of ['owner', 'board', 'timeoff', 'leads', 'studio']) inOpen.delete(t); // their code loads first
+  for (const t of ['owner', 'board', 'ceo', 'timeoff', 'leads', 'studio']) inOpen.delete(t); // their code loads first
   assert.deepEqual([...inOpen].sort(), [...tabs].sort());
   assert.match(html, /if \(window\.LZLazy && !LZLazy\.done && LATER_TABS\[tab\]\)/);
   assert.match(html, /if \(hqKey === key\) openApp\(tab, sub\)/);

@@ -4,6 +4,7 @@
 // track, at risk or blocked with a note the owner reads), Departments (open, late and waiting work per department),
 // Weekly report (the CEO writes it; the owner and the board read it in the Board room) and Board results (how votes ended).
 // Only the owner sets the vision, adds objectives and closes them; money out, signatures and hiring leaders stay the owner's.
+// COO notes tab (30 Dec 2026): the COO's weekly operations notes, read only (coo_notes).
 // Database: ceo_context, ceo_departments, ceo_objective_update, ceo_report_save, ceo_reports, ceo_people, owner_monthly_report;
 // tables owner_vision_* and owner_objective* (read).
 (function () {
@@ -11,8 +12,8 @@
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('CEO desk', 'case');
   var $ = function (id) { return document.getElementById(id); };
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
-  var C = { tab: 'home', ctx: null, err: null, rep: null, repErr: null, vis: null, objs: null, people: {}, depts: null, reports: null, edit: null, busy: false };
-  var TABS = [['home', 'overview', 'Overview'], ['company', 'chart', 'Company'], ['objectives', 'target', 'Objectives'], ['depts', 'flow', 'Departments'], ['report', 'doc', 'Weekly report'], ['board', 'gavel', 'Board results']];
+  var C = { tab: 'home', ctx: null, err: null, rep: null, repErr: null, vis: null, objs: null, people: {}, depts: null, reports: null, coo: null, edit: null, busy: false };
+  var TABS = [['home', 'overview', 'Overview'], ['company', 'chart', 'Company'], ['objectives', 'target', 'Objectives'], ['depts', 'flow', 'Departments'], ['report', 'doc', 'Weekly report'], ['board', 'gavel', 'Board results'], ['coo', 'activity', 'COO notes']];
   var OBJ = { not_started: 'Not started', on_track: 'On track', at_risk: 'At risk', blocked: 'Blocked', completed: 'Completed', cancelled: 'Cancelled' };
   var RES = { passed: ['Passed', 'green'], failed: ['Did not pass', 'red'], withdrawn: ['Withdrawn', ''] };
   function rpc(fn, args) { return sb.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
@@ -29,6 +30,7 @@
   function loadReport() { C.rep = null; C.repErr = null; return rpc('owner_monthly_report', {}).then(function (d) { C.rep = d; }, function (e) { C.repErr = friendly(e); }); }
   function loadDepts() { return rpc('ceo_departments').then(function (d) { C.depts = d || []; }, function (e) { C.depts = []; C.err = friendly(e); }); }
   function loadReports() { return rpc('ceo_reports').then(function (d) { C.reports = d || []; }, function (e) { C.reports = []; C.err = friendly(e); }); }
+  function loadCoo() { return rpc('coo_notes').then(function (d) { C.coo = d || []; }, function () { C.coo = []; }); }
   function loadObjectives() {
     return Promise.all([sb.from('owner_vision_versions').select('*').then(LZ.check), sb.from('owner_vision_events').select('*').order('event_seq').then(LZ.check),
       sb.from('owner_objectives').select('*').order('target_date').then(LZ.check), sb.from('owner_objective_events').select('*').order('event_seq').then(LZ.check),
@@ -133,9 +135,16 @@
         (r.close_note ? '<small class="muted">' + esc(r.close_note) + '</small>' : '') + '</article>'; }).join('')
       : '<div class="card stack" style="gap:6px"><strong>No board results yet</strong><p class="muted" style="margin:0">Results show here once the board closes a vote.</p></div>');
   }
+  function cooNotes() { // the COO's weekly operations notes (operations desk, 30 Dec 2026), read only
+    var rs = C.coo || [], part = function (l, t) { return t ? '<div><b>' + l + '</b><p style="margin:2px 0 0;white-space:pre-wrap">' + esc(t) + '</p></div>' : ''; };
+    if (!rs.length) return '<div class="card stack" style="gap:6px"><strong>No operations notes yet</strong><p class="muted" style="margin:0">The COO writes a short note each week. It shows here for the owner and the CEO.</p></div>';
+    return '<p class="muted" style="margin:0;font-size:13px">Read only. The COO writes these each week.</p>' + rs.map(function (r) {
+      return '<article class="card stack" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap"><strong>Week of ' + esc(day(r.week_of)) + '</strong><small class="muted" style="margin-left:auto">' + esc(r.author || '') + '</small></div>' +
+        part('What ran well', r.went_well) + part('What got stuck and why', r.stuck) + part('Fixes for next week', r.fixes) + part('Help needed', r.help) + '</article>'; }).join('');
+  }
   function render() {
     if (C.err && !C.ctx) return '<div class="card stack" style="gap:6px"><strong>The CEO desk did not open</strong><p class="msg err" style="margin:0">' + esc(C.err) + '</p></div>';
-    var b = C.tab === 'company' ? company() : C.tab === 'objectives' ? objectives() : C.tab === 'depts' ? depts() : C.tab === 'report' ? report() : C.tab === 'board' ? board() : home();
+    var b = C.tab === 'company' ? company() : C.tab === 'objectives' ? objectives() : C.tab === 'depts' ? depts() : C.tab === 'report' ? report() : C.tab === 'board' ? board() : C.tab === 'coo' ? cooNotes() : home();
     return head() + '<div class="stack" style="gap:12px">' + b + '</div>';
   }
   function paint() { var b = $('ceo-root'); if (b) b.innerHTML = render(); }
@@ -147,6 +156,7 @@
     if (C.tab === 'objectives') job.push(loadObjectives());
     if (C.tab === 'depts') job.push(loadDepts());
     if (C.tab === 'report') job.push(loadReports());
+    if (C.tab === 'coo') job.push(loadCoo());
     return Promise.all(job).then(paint);
   }
   function open(sub) { return go(sub || 'home'); }

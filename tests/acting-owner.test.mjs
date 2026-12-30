@@ -17,7 +17,7 @@ test('the acting owner sees only Dashboard and Approvals, and no Open buttons', 
   assert.match(owner, /var openBtn = O\.acting \? '' :/);
   assert.match(owner, /sb\.rpc\('owner_payment_decide'/);
   assert.match(admin, /class="nav-i own-staff"[^>]*data-tab="owner" hidden/);
-  assert.match(admin, /'LZShop', 'LZOwner'(, 'LZBoard')?(, 'LZCeo')?\]\.forEach/);
+  assert.match(admin, /'LZShop', 'LZOwner'(, '[A-Za-z]+')*\]\.forEach/);
   assert.match(admin, /\[data-panel="owner"\] \[data-go\^="owner"\]/);
 });
 test('the Acting owner tab offers the one power that works', () => {

@@ -1195,6 +1195,7 @@ body.staff-mode .hq-nav .nav-i.own-staff[data-tab="owner"]:not([hidden]){display
 /* Board room (28 Dec 2026): the staff menu entry while someone holds a board seat, and a vote's tally */
 body.staff-mode .hq-nav .nav-i.bd-staff[data-tab="board"]:not([hidden]){display:flex}body:not(.staff-mode) .hq-nav .nav-i.bd-staff,.hq-nav .nav-i.bd-staff[hidden]{display:none!important}
 body.staff-mode .hq-nav .nav-i.ceo-staff[data-tab="ceo"]:not([hidden]){display:flex}body:not(.staff-mode) .hq-nav .nav-i.ceo-staff,.hq-nav .nav-i.ceo-staff[hidden]{display:none!important}
+body.staff-mode .hq-nav .nav-i.coo-staff[data-tab="coo"]:not([hidden]){display:flex}body:not(.staff-mode) .hq-nav .nav-i.coo-staff,.hq-nav .nav-i.coo-staff[hidden]{display:none!important}
 .bd-tally{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;font-size:14px}.bd-tally b{font-size:18px}
 /* Position KPIs (29 Dec 2026): My KPIs and My team's KPIs on My Workspace, and the Owner's KPIs page. Reuses the .od-* desk look. */
 .kp-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}

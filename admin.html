@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=86">
+<link rel="stylesheet" href="assets/app.css?v=88">
 <link rel="manifest" href="/hq.webmanifest">
 <meta name="theme-color" content="#0E0D0C">
 <meta name="mobile-web-app-capable" content="yes">
@@ -453,6 +453,7 @@
 <script src="assets/services-owner.js?v=1"></script>
 <script src="assets/kpis.js?v=1"></script>
 <script src="assets/home-blocks.js?v=1"></script>
+<script src="assets/dashboard.js?v=1"></script>
 <script src="assets/board-app.js?v=2"></script>
 <script src="assets/ceo-app.js?v=1"></script>
 <script src="assets/timeoff.js?v=4"></script>
@@ -1680,7 +1681,7 @@ window.LZLazy = (function () {
     var sgSlot = $('ws-view').querySelector('[data-sg-mine-slot]'); if (sgSlot && window.LZ && LZ.signPad && LZ.signPad.mineCard) LZ.signPad.mineCard(sgSlot);
     if (ws.tab === 'messages' && ws.dept !== null) { var lastP = co.posts.filter(function (p) { return p.department_id === ws.dept; })[0]; if (lastP) roomMarkRead('dept:' + ws.dept, lastP.id); }
     if (ws.tab.indexOf('b:') === 0) wsBlock(ws.tab.slice(2));
-    if (ws.tab === 'overview') { wsFocusLoad(); myDayLoad(); if (window.LZHomeBlocks) LZHomeBlocks.mount($('wsx-blocks')); if (window.LZRoutines) LZRoutines.staff($('wsx-routine')); }
+    if (ws.tab === 'overview') { wsFocusLoad(); myDayLoad(); if (window.LZDash) LZDash.mount($('wsx-dash')); if (window.LZHomeBlocks) LZHomeBlocks.mount($('wsx-blocks')); if (window.LZRoutines) LZRoutines.staff($('wsx-routine')); }
     if (ws.tab === 'timeoff' && window.LZTimeOff) LZTimeOff.mount($('to-ws'));
     var th = $('ws-thread'); if (th) th.scrollTop = th.scrollHeight;
   }
@@ -2265,7 +2266,7 @@ window.LZLazy = (function () {
       '<section class="wsx-brand"><strong>Work · Collaborate · Grow</strong><span>— Lytmoz</span></section></aside>';
     return '<div class="wsx-hero"><div><h3>Good ' + (h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening') + ', ' + esc(first) + '</h3><p>' + esc((ws.me && ws.me.settings && ws.me.settings.welcome) || 'Your work environment is ready. Let\'s make it happen today.') + '</p></div>' +
       '<div class="wsx-clock">' + IC('activity') + '<div><b id="wsx-day">' + c.day + '</b><span id="wsx-time">' + c.time + '</span></div></div></div>' +
-      '<div id="wsx-blocks"></div>' + '<div id="wsx-routine"></div>' + '<div id="wsx-needs" data-lzf-needs-card data-hide-empty></div>' + '<div id="wsx-myday" class="stack" style="gap:10px"></div>' +
+      '<div id="wsx-dash"></div>' + '<div id="wsx-blocks"></div>' + '<div id="wsx-routine"></div>' + '<div id="wsx-needs" data-lzf-needs-card data-hide-empty></div>' + '<div id="wsx-myday" class="stack" style="gap:10px"></div>' +
       '<div class="wsx-grid"><div class="wsx-main">' +
         wsApps(wc, posts) +
         '<div class="wsx-two">' + wsCard('case', 'My Tasks', 'work', tasks) + wsCard(f.icon, f.title, f.k ? 'b:' + f.k : null, '<div id="wsx-focus"><p class="muted" style="margin:0">Loading…</p></div>') + '</div>' +
@@ -3370,7 +3371,7 @@ window.LZLazy = (function () {
   // click handler above only runs in owner mode, so staff need their own, limited to these workspace buttons.
   document.addEventListener('click', function (e) {
     if (!document.body.classList.contains('staff-mode')) return;
-    var x = e.target.closest('.hq-nav .ws-b[data-go], [data-panel="notifications"] [data-go], #wsx-myday [data-go], #wsx-routine [data-go], #wsx-needs [data-go], #ws-view [data-ws-open][data-go], [data-panel="owner"] [data-go^="owner"], [data-panel="board"] [data-go="meetings"], #wsx-blocks [data-go]'); if (!x) return; // the acting owner moves only between the Owner tabs
+    var x = e.target.closest('.hq-nav .ws-b[data-go], [data-panel="notifications"] [data-go], #wsx-myday [data-go], #wsx-routine [data-go], #wsx-needs [data-go], #ws-view [data-ws-open][data-go], [data-panel="owner"] [data-go^="owner"], [data-panel="board"] [data-go="meetings"], #wsx-blocks [data-go], #wsx-dash [data-go]'); if (!x) return; // the acting owner moves only between the Owner tabs
     e.preventDefault(); goTo(x.dataset.go);
   });
   // Apps whose code loads after the home screen (the "lz-later" list): opening one before it has arrived waits for it.

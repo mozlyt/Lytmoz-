@@ -7,7 +7,7 @@ test('the department desk has a panel, a hidden staff menu entry, its script and
   assert.match(html, /class="nav-i dept-staff"[^>]*data-tab="dept" hidden/);
   assert.match(html, /<script src="assets\/dept-app\.js\?v=\d+"><\/script>/);
   assert.match(html, /if \(tab === 'dept' && window\.LZDept\) LZDept\.open\(sub\);/);
-  assert.match(html, /'LZCoo', 'LZDept'\]\.forEach/);
+  assert.match(html, /'LZCoo', 'LZDept'(, '[A-Za-z]+')*\]\.forEach/);
   assert.match(html, /\[4, 'Organization & People', 'team', \['co:departments', 'dept',/);
   assert.match(html, /\[data-panel="dept"\] \[data-go\]/);
 });
@@ -15,7 +15,7 @@ test('the desk only reads, nudges, writes its note and the owner\'s job tab pick
   assert.doesNotMatch(js, /\.(insert|update|upsert|delete)\(/);
   assert.doesNotMatch(js, /\.from\(/);
   const rpcs = [...new Set([...js.matchAll(/rpc\('([a-z_]+)'/g)].map(m => m[1]))].sort();
-  assert.deepEqual(rpcs, ['dept_desk', 'dept_desk_context', 'dept_desk_kind_set', 'dept_note_save', 'dept_notes', 'dept_nudge', 'is_ceo', 'is_coo', 'is_dept_head']);
+  assert.deepEqual(rpcs, ['dept_desk', 'dept_desk_context', 'dept_desk_kind_set', 'dept_note_save', 'dept_notes', 'dept_nudge', 'is_ceo', 'is_coo', 'is_dept_head', 'team_notes']);
   assert.match(js, /Paying money out stays with the owner\./);
   assert.match(js, /Each signature is the signer\\u2019s own\./);
 });

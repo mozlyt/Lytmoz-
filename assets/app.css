@@ -1288,3 +1288,14 @@ button.kp-card{cursor:pointer}button.kp-card:hover,button.kp-card:focus-visible{
 @media(max-width:760px){.pdx-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.pdx-apps{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:420px){.pdx-tab{padding:6px 9px;font-size:13px}.pdx-kpi b{font-size:21px}.pdx-row{flex-wrap:wrap}}
+/* Staff screens for Contacts, Subscriptions and Quality (31 Dec 2026, assets/staff-apps.js) */
+.hq-nav .nav-i.sx-staff{display:none!important}
+.sx h3{margin:0;font-size:16px}
+.sx-find input{width:100%;min-height:44px;padding:10px 14px;border:1px solid var(--line2);border-radius:14px;background:var(--field);color:var(--text);font:inherit}
+.sx-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.sx-row .pill{flex:none}
+.sx-form{display:flex;flex-direction:column;gap:10px}
+.sx-form label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.sx-form input,.sx-form select,.sx-form textarea{min-height:42px;padding:8px 12px;border:1px solid var(--line2);border-radius:12px;background:var(--field);color:var(--text);font:inherit}
+.sx-pass{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.sx-pass legend{font-size:14px;margin-bottom:4px}
+.sx-pass label{flex-direction:row;align-items:center;gap:8px}.sx-pass input{min-height:0}

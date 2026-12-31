@@ -13,7 +13,7 @@
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('CEO desk', 'case');
   var $ = function (id) { return document.getElementById(id); };
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
-  var C = { tab: 'home', ctx: null, err: null, rep: null, repErr: null, vis: null, objs: null, people: {}, depts: null, reports: null, coo: null, heads: null, edit: null, busy: false };
+  var C = { tab: 'home', ctx: null, err: null, rep: null, repErr: null, vis: null, objs: null, people: {}, depts: null, reports: null, coo: null, heads: null, pm: null, edit: null, busy: false };
   var TABS = [['home', 'overview', 'Overview'], ['company', 'chart', 'Company'], ['objectives', 'target', 'Objectives'], ['depts', 'flow', 'Departments'], ['report', 'doc', 'Weekly report'], ['board', 'gavel', 'Board results'], ['coo', 'activity', 'COO notes'], ['heads', 'flow', 'Head notes']];
   var OBJ = { not_started: 'Not started', on_track: 'On track', at_risk: 'At risk', blocked: 'Blocked', completed: 'Completed', cancelled: 'Cancelled' };
   var RES = { passed: ['Passed', 'green'], failed: ['Did not pass', 'red'], withdrawn: ['Withdrawn', ''] };
@@ -31,7 +31,8 @@
   function loadReport() { C.rep = null; C.repErr = null; return rpc('owner_monthly_report', {}).then(function (d) { C.rep = d; }, function (e) { C.repErr = friendly(e); }); }
   function loadDepts() { return rpc('ceo_departments').then(function (d) { C.depts = d || []; }, function (e) { C.depts = []; C.err = friendly(e); }); }
   function loadReports() { return rpc('ceo_reports').then(function (d) { C.reports = d || []; }, function (e) { C.reports = []; C.err = friendly(e); }); }
-  function loadHeads() { return rpc('dept_notes', { dept: null }).then(function (d) { C.heads = d || []; }, function () { C.heads = []; }); }
+  function loadHeads() { return Promise.all([rpc('dept_notes', { dept: null }).then(function (d) { C.heads = d || []; }, function () { C.heads = []; }),
+    rpc('pm_notes').then(function (d) { C.pm = d || []; }, function () { C.pm = []; })]); } // + the Project Manager's weekly updates (31 Dec 2026)
   function loadCoo() { return rpc('coo_notes').then(function (d) { C.coo = d || []; }, function () { C.coo = []; }); }
   function loadObjectives() {
     return Promise.all([sb.from('owner_vision_versions').select('*').then(LZ.check), sb.from('owner_vision_events').select('*').order('event_seq').then(LZ.check),
@@ -146,10 +147,13 @@
   }
   function headNotes() { // the department Heads' weekly notes (department desk, 30 Dec 2026), read only
     var rs = C.heads || [], part = function (l, t) { return t ? '<div><b>' + l + '</b><p style="margin:2px 0 0;white-space:pre-wrap">' + esc(t) + '</p></div>' : ''; };
-    if (!rs.length) return '<div class="card stack" style="gap:6px"><strong>No Head notes yet</strong><p class="muted" style="margin:0">Each department\u2019s Head writes a short note each week in the department desk. It shows here.</p></div>';
+    var pm = (C.pm || []).map(function (r) { return '<article class="card stack" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap"><strong>Project update · week of ' + esc(day(r.week_of)) + '</strong><small class="muted" style="margin-left:auto">' + esc(r.author || '') + '</small></div>' +
+      part('What went well', r.went_well) + part('What got stuck and why', r.stuck) + part('Fixes for next week', r.fixes) + part('Help needed', r.help) + '</article>'; }).join('');
+    if (!rs.length) return (pm ? '<h3 class="set-sec" style="margin:4px 0 0">Project updates</h3>' + pm : '') + '<div class="card stack" style="gap:6px"><strong>No Head notes yet</strong><p class="muted" style="margin:0">Each department\u2019s Head writes a short note each week in the department desk. It shows here.</p></div>';
     return '<p class="muted" style="margin:0;font-size:13px">Read only. Each department\u2019s Head writes these each week.</p>' + rs.map(function (r) {
       return '<article class="card stack" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap"><strong>' + esc(r.department) + ' · week of ' + esc(day(r.week_of)) + '</strong><small class="muted" style="margin-left:auto">' + esc(r.author || '') + '</small></div>' +
-        part('What went well', r.went_well) + part('What got stuck and why', r.stuck) + part('Fixes for next week', r.fixes) + part('Help needed', r.help) + '</article>'; }).join('');
+        part('What went well', r.went_well) + part('What got stuck and why', r.stuck) + part('Fixes for next week', r.fixes) + part('Help needed', r.help) + '</article>'; }).join('') +
+      (pm ? '<h3 class="set-sec" style="margin:4px 0 0">Project updates</h3>' + pm : '');
   }
   function render() {
     if (C.err && !C.ctx) return '<div class="card stack" style="gap:6px"><strong>The CEO desk did not open</strong><p class="msg err" style="margin:0">' + esc(C.err) + '</p></div>';

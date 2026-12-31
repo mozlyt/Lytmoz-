@@ -1,6 +1,6 @@
 {
   "name": "MOZLYT",
-  "about": "Written from the MOZLYT door (supabase/bridges/mozlyt/door.sql, franchise-desk.sql and orders-bookings-desk.sql) the way Studio will draft it: each part, the kind of work it is, how to list it and what may be done.",
+  "about": "Written from the MOZLYT door (supabase/bridges/mozlyt/door.sql, franchise-desk.sql and orders-bookings-desk.sql, franchise-kyc.sql) the way Studio will draft it: each part, the kind of work it is, how to list it and what may be done.",
   "summary": {
     "fn": "lytmoz_summary"
   },
@@ -568,6 +568,107 @@
               "max": 120,
               "optional": true,
               "label": "Manager's name"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "franchise_applications",
+      "label": "Franchise applications (ID check)",
+      "kind": "partners",
+      "target_minutes": 2880,
+      "list": {
+        "fn": "lytmoz_franchise_applications",
+        "args": {
+          "p_status": {
+            "type": "choice",
+            "choices": [
+              "new",
+              "contacted",
+              "approved",
+              "rejected"
+            ],
+            "optional": true,
+            "label": "Status"
+          }
+        }
+      },
+      "item": {
+        "id": "id",
+        "title": "title",
+        "status": "status",
+        "at": "created_at",
+        "open": {
+          "field": "status",
+          "in": [
+            "new",
+            "contacted"
+          ]
+        },
+        "show": [
+          [
+            "ai_report",
+            "AI check"
+          ],
+          [
+            "face_match",
+            "Selfie matches the ID"
+          ],
+          [
+            "name_match",
+            "Name matches the ID"
+          ],
+          [
+            "documents",
+            "Sent"
+          ],
+          [
+            "phone",
+            "WhatsApp"
+          ],
+          [
+            "email",
+            "Email"
+          ],
+          [
+            "country",
+            "Country"
+          ],
+          [
+            "city",
+            "City or town"
+          ],
+          [
+            "review_note",
+            "Note to the applicant"
+          ]
+        ]
+      },
+      "actions": [
+        {
+          "key": "review",
+          "label": "Approve or decline",
+          "fn": "lytmoz_franchise_application_review",
+          "changes": true,
+          "args": {
+            "p_id": {
+              "type": "int",
+              "from": "id"
+            },
+            "p_decision": {
+              "type": "choice",
+              "choices": [
+                "approve",
+                "decline"
+              ],
+              "label": "Decision"
+            },
+            "p_note": {
+              "type": "text",
+              "max": 500,
+              "optional": true,
+              "label": "Note to the applicant (needed to decline)"
             }
           }
         }

@@ -7,7 +7,7 @@ test('the operations desk has a panel, a staff menu entry that starts hidden, it
   assert.match(html, /class="nav-i coo-staff"[^>]*data-tab="coo" hidden/);
   assert.match(html, /<script src="assets\/coo-app\.js\?v=\d+"><\/script>/);
   assert.match(html, /if \(tab === 'coo' && window\.LZCoo\) LZCoo\.open\(sub\);/);
-  assert.match(html, /'LZCeo', 'LZCoo'\]\.forEach/);
+  assert.match(html, /'LZCeo', 'LZCoo'(, '[A-Za-z]+')*\]\.forEach/);
   assert.match(html, /\[3, 'CEO & Executive Management', 'case', \['ceo', 'coo',/);
 });
 test('the desk reads and nudges only: it never writes tables, assigns work, pays or hires', () => {

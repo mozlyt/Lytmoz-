@@ -34,8 +34,10 @@
 
   // ---------- the apps of HQ, as the menu groups them ----------
   function depts() { return window.LZAppDepts || []; }
+  // A staff member opens some apps through their own screen, not the owner's (31 Dec 2026).
+  var STAFF_GO = { 45: 'sx:contacts', 21: 'sx:subs', 32: 'sx:quality', 34: 'money', 35: 'money', 75: 'audit', 77: 'monitor', 16: 'td', 17: 'av', 46: 'cal', 6: 'ws:timeoff' };
   function appInfo(no) {
-    var hit = null; depts().forEach(function (d) { d.apps.forEach(function (a) { if (a[0] === no && !hit) hit = { area: d.label, areaIcon: d.icon, name: a[1], icon: a[2], go: (a[3] || [])[0] || null, sub: a[4] || '' }; }); });
+    var hit = null; depts().forEach(function (d) { d.apps.forEach(function (a) { if (a[0] === no && !hit) hit = { area: d.label, areaIcon: d.icon, name: a[1], icon: a[2], go: (S.data && !S.data.owner && STAFF_GO[no]) || (a[3] || [])[0] || null, sub: a[4] || '' }; }); });
     return hit;
   }
   function openBtn(go, label) {
@@ -122,13 +124,17 @@
   var OWNER_ONLY = [1, 38, 50, 51, 53, 74, 76];
   function loadOwner() {
     return Promise.all([sb.from('positions').select('id,title,level,is_active').eq('is_active', true).order('level').order('title'), sb.from('position_apps').select('*'),
-      sb.from('hq_everyday_apps').select('app_no'), sb.from('org_permissions').select('key,app_no')]).then(function (r) {
+      sb.from('hq_everyday_apps').select('app_no'), sb.from('org_permissions').select('key,app_no,sensitivity')]).then(function (r) {
       var bad = r.filter(function (x) { return x.error; })[0];
       if (bad) { P.err = missing(bad.error) ? 'missing' : bad.error.message; return; }
       P.err = null; P.pos = r[0].data || []; P.pa = r[1].data || []; P.every = (r[2].data || []).map(function (x) { return x.app_no; }); P.perms = r[3].data || [];
     });
   }
   function noRights(no) { return !(P.perms || []).some(function (p) { return p.app_no === no; }); }
+  // Apps that open without a right of their own (31 Dec 2026), so the page does not call them empty.
+  var OPEN_NOTE = { 46: 'Open to all staff', 16: 'Open to all staff', 17: 'Open to all staff, for what they may approve', 6: 'Open to all staff',
+    2: 'Opens for whoever holds a board position', 3: 'Opens for whoever holds a leadership position', 30: 'Opens with Inventory or Point of Sale rights' };
+  function sensOnly(no) { var mine = (P.perms || []).filter(function (p) { return p.app_no === no; }); return mine.length && mine.every(function (p) { return p.sensitivity === 'sensitive'; }); }
   function posBox(p) {
     var mine = (P.pa || []).filter(function (x) { return x.position_id === p.id; }), open = P.open === p.id;
     var lv = {}; mine.forEach(function (x) { lv[x.app_no] = x.level; });
@@ -137,7 +143,7 @@
       if (!apps.length) return '';
       return '<section class="hb-area"><h5>' + esc(d.label) + ' <small>' + apps.filter(function (a) { return lv[a[0]]; }).length + ' ticked</small></h5>' + apps.map(function (a) {
         var every = P.every.indexOf(a[0]) >= 0;
-        return '<div class="hb-tick"><span class="hb-rt"><strong>' + esc(a[1]) + '</strong><small>' + (every ? 'Everyone has this' : noRights(a[0]) ? 'Opens for staff once this app gets its rights' : esc(a[4] || '')) + '</small></span>' +
+        return '<div class="hb-tick"><span class="hb-rt"><strong>' + esc(a[1]) + '</strong><small>' + (every ? 'Everyone has this' : OPEN_NOTE[a[0]] ? OPEN_NOTE[a[0]] : sensOnly(a[0]) ? 'Its rights are sensitive: give them by hand in Position Catalogue' : noRights(a[0]) ? 'Stays yours for now' : esc(a[4] || '')) + '</small></span>' +
           '<select data-pa-set="' + p.id + ':' + a[0] + '" aria-label="' + esc(a[1] + ' for ' + p.title) + '"><option value=""' + (!lv[a[0]] ? ' selected' : '') + '>' + (every ? 'Everyday' : 'No') + '</option><option value="use"' + (lv[a[0]] === 'use' ? ' selected' : '') + '>Use</option><option value="manage"' + (lv[a[0]] === 'manage' ? ' selected' : '') + '>Manage</option></select></div>';
       }).join('') + '</section>';
     }).join('') : '';

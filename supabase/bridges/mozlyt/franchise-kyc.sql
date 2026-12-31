@@ -51,19 +51,11 @@ end $function$;
 revoke all on function public.submit_franchise_application_v4(text, text, text, text, text, text, text, text, text, boolean, text) from public, anon;
 grant execute on function public.submit_franchise_application_v4(text, text, text, text, text, text, text, text, text, boolean, text) to authenticated;
 
--- older versions: no application without a selfie
-create or replace function public.submit_franchise_application_v3(p_name text, p_phone text, p_location text, p_message text, p_id_path text, p_cert_path text, p_terms boolean, p_country text, p_cert_type text)
- returns bigint language plpgsql security definer set search_path to 'public' as $$
-begin raise exception 'Please refresh the page: franchise applications now need a selfie with your ID, at mozlyt.com/franchise.html'; end $$;
-create or replace function public.submit_franchise_application_v2(p_name text, p_phone text, p_location text, p_message text, p_id_path text, p_cert_path text, p_terms boolean, p_country text, p_cert_type text, p_ocr_ok boolean, p_ocr_note text)
- returns bigint language plpgsql security definer set search_path to 'public' as $$
-begin raise exception 'Please refresh the page: franchise applications now need a selfie with your ID, at mozlyt.com/franchise.html'; end $$;
-create or replace function public.submit_franchise_application(p_name text, p_phone text, p_location text, p_message text, p_id_path text, p_cert_path text, p_terms boolean, p_country text)
- returns bigint language plpgsql security definer set search_path to 'public' as $$
-begin raise exception 'Please refresh the page: franchise applications now need a selfie with your ID, at mozlyt.com/franchise.html'; end $$;
-create or replace function public.submit_franchise_application(p_name text, p_phone text, p_location text, p_message text, p_id_path text, p_cert_path text, p_terms boolean)
- returns bigint language plpgsql security definer set search_path to 'public' as $$
-begin raise exception 'Please refresh the page: franchise applications now need a selfie with your ID, at mozlyt.com/franchise.html'; end $$;
+-- older versions: no application without a selfie (applied once franchise.html was live)
+revoke execute on function public.submit_franchise_application_v3(text, text, text, text, text, text, boolean, text, text) from public, anon, authenticated;
+revoke execute on function public.submit_franchise_application_v2(text, text, text, text, text, text, boolean, text, text, boolean, text) from public, anon, authenticated;
+revoke execute on function public.submit_franchise_application(text, text, text, text, text, text, boolean, text) from public, anon, authenticated;
+revoke execute on function public.submit_franchise_application(text, text, text, text, text, text, boolean) from public, anon, authenticated;
 
 -- ---------- 3. Lytmoz HQ door ----------
 create or replace function public.lytmoz_fapp_row(a public.franchise_applications)

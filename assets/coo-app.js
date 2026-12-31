@@ -9,8 +9,8 @@
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, UI = LZ.ui.for('Operations desk', 'activity');
   var $ = function (id) { return document.getElementById(id); };
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
-  var O = { tab: 'home', ctx: null, err: null, q: null, stuck: null, depts: null, notes: null, kpis: null, busy: false };
-  var TABS = [['home', 'overview', 'Overview'], ['queues', 'inbox', 'Queues'], ['stuck', 'clock', 'Stuck work'], ['depts', 'flow', 'Departments'], ['note', 'doc', 'Weekly note']];
+  var O = { tab: 'home', ctx: null, err: null, q: null, stuck: null, depts: null, notes: null, pm: null, kpis: null, busy: false };
+  var TABS = [['home', 'overview', 'Overview'], ['queues', 'inbox', 'Queues'], ['stuck', 'clock', 'Stuck work'], ['depts', 'flow', 'Departments'], ['note', 'doc', 'Weekly note'], ['pm', 'projects', 'Project updates']];
   var WHY = { late: ['Late', 'red'], returned: ['Sent back', 'amber'], review: ['Waiting review', 'amber'] };
   function rpc(fn, args) { return sb.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
   function friendly(e) { var m = (e && e.message) || 'Something went wrong. Try again.'; return /schema cache|Could not find the function|PGRST202/i.test(m) ? 'The operations desk needs its database update before it can be used.' : m; }
@@ -25,6 +25,7 @@
   function loadQueues() { return rpc('coo_queues').then(function (d) { O.q = d || { queues: [] }; }, function (e) { O.q = { queues: [] }; O.err = friendly(e); }); }
   function loadStuck() { return rpc('coo_stuck').then(function (d) { O.stuck = d || { items: [], people: [] }; }, function (e) { O.stuck = { items: [], people: [] }; O.err = friendly(e); }); }
   function loadDepts() { return rpc('ceo_departments').then(function (d) { O.depts = d || []; }, function (e) { O.depts = []; O.err = friendly(e); }); }
+  function loadPm() { return rpc('pm_notes').then(function (d) { O.pm = d || []; }, function () { O.pm = []; }); } // Project Manager's weekly updates (31 Dec 2026)
   function loadNotes() { return rpc('coo_notes').then(function (d) { O.notes = d || []; }, function () { O.notes = []; }); }
   function loadKpis() { if (!(O.ctx && O.ctx.coo)) { O.kpis = null; return Promise.resolve(); } return rpc('my_kpis').then(function (d) { O.kpis = (d && d.kpis) || []; }, function () { O.kpis = null; }); }
 
@@ -108,9 +109,14 @@
     return h + (rs.length ? '<h3 class="set-sec" style="margin:4px 0 0">' + (c.coo ? 'Earlier notes' : 'The COO\u2019s notes') + '</h3>' + rs.map(noteCard).join('')
       : (c.coo ? '' : '<div class="card stack" style="gap:6px"><strong>No notes yet</strong><p class="muted" style="margin:0">The COO writes one each week.</p></div>'));
   }
+  function pmNotes() { // read only: the Project Manager writes these on the project desk
+    var rs = O.pm || [];
+    if (!rs.length) return '<div class="card stack" style="gap:6px"><strong>No project updates yet</strong><p class="muted" style="margin:0">The Project Manager writes one each week on the project desk.</p></div>';
+    return '<p class="muted" style="margin:0;font-size:13px">Read only. The Project Manager writes these each week.</p>' + rs.map(noteCard).join('');
+  }
   function render() {
     if (O.err && !O.ctx) return '<div class="card stack" style="gap:6px"><strong>The operations desk did not open</strong><p class="msg err" style="margin:0">' + esc(O.err) + '</p></div>';
-    var b = O.tab === 'queues' ? queues() : O.tab === 'stuck' ? stuck() : O.tab === 'depts' ? depts() : O.tab === 'note' ? note() : home();
+    var b = O.tab === 'queues' ? queues() : O.tab === 'stuck' ? stuck() : O.tab === 'depts' ? depts() : O.tab === 'note' ? note() : O.tab === 'pm' ? pmNotes() : home();
     return head() + '<div class="stack" style="gap:12px">' + b + '</div>';
   }
   function paint() { var b = $('coo-root'); if (b) b.innerHTML = render(); }
@@ -120,6 +126,7 @@
     var job = [loadCtx().then(function () { return O.tab === 'home' ? loadKpis() : null; }), loadQueues(), loadStuck()];
     if (O.tab === 'depts') job.push(loadDepts());
     if (O.tab === 'note') job.push(loadNotes());
+    if (O.tab === 'pm') job.push(loadPm());
     return Promise.all(job).then(paint);
   }
   function open(sub) { return go(sub || 'home'); }

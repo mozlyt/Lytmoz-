@@ -7,7 +7,7 @@ test('the team desk has a panel, a hidden staff menu entry, its script and the O
   assert.match(html, /class="nav-i team-staff"[^>]*data-tab="teamdesk" hidden/);
   assert.match(html, /<script src="assets\/team-app\.js\?v=\d+"><\/script>/);
   assert.match(html, /if \(tab === 'teamdesk' && window\.LZTeam\) LZTeam\.open\(sub\);/);
-  assert.match(html, /'LZDept', 'LZTeam'\]\.forEach/);
+  assert.match(html, /'LZDept', 'LZTeam'(, '[A-Za-z]+')*\]\.forEach/);
   assert.match(html, /\['co:departments', 'dept', 'teamdesk',/);
   assert.match(html, /\[data-panel="teamdesk"\] \[data-go\]/);
 });

@@ -1197,6 +1197,8 @@ body.staff-mode .hq-nav .nav-i.bd-staff[data-tab="board"]:not([hidden]){display:
 body.staff-mode .hq-nav .nav-i.ceo-staff[data-tab="ceo"]:not([hidden]){display:flex}body:not(.staff-mode) .hq-nav .nav-i.ceo-staff,.hq-nav .nav-i.ceo-staff[hidden]{display:none!important}
 body.staff-mode .hq-nav .nav-i.coo-staff[data-tab="coo"]:not([hidden]){display:flex}body:not(.staff-mode) .hq-nav .nav-i.coo-staff,.hq-nav .nav-i.coo-staff[hidden]{display:none!important}
 body.staff-mode .hq-nav .nav-i.dept-staff[data-tab="dept"]:not([hidden]){display:flex}body:not(.staff-mode) .hq-nav .nav-i.dept-staff,.hq-nav .nav-i.dept-staff[hidden]{display:none!important}
+body.staff-mode .hq-nav .nav-i.team-staff[data-tab="teamdesk"]:not([hidden]){display:flex}body:not(.staff-mode) .hq-nav .nav-i.team-staff,.hq-nav .nav-i.team-staff[hidden]{display:none!important}
+.td-bar{height:8px;border-radius:99px;background:var(--line2);overflow:hidden}.td-bar>span{display:block;height:100%;border-radius:99px;background:var(--accent,#c47a45)}
 .dd-pick{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}.dd-pick select{min-height:40px;padding:6px 10px;border:1px solid var(--line2);border-radius:12px;background:var(--field);color:var(--text);font:inherit}
 .bd-tally{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;font-size:14px}.bd-tally b{font-size:18px}
 /* Position KPIs (29 Dec 2026): My KPIs and My team's KPIs on My Workspace, and the Owner's KPIs page. Reuses the .od-* desk look. */

@@ -7,12 +7,13 @@
 // Weekly note (the owner, the CEO and the COO read it). The owner picks each department's job tab on the overview.
 // Read only apart from the nudge, the note and the owner's job tab pick.
 // Database: dept_desk_context, dept_desk, dept_nudge, dept_note_save, dept_notes, dept_desk_kind_set, is_dept_head.
+// The Weekly note tab also shows the Team Leaders' notes for this department's teams (team_notes, 31 Dec 2026).
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;
   var $ = function (id) { return document.getElementById(id); };
   var ICN = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
-  var D = { tab: 'home', ctx: null, dept: null, data: null, notes: null, err: null, busy: false };
+  var D = { tab: 'home', ctx: null, dept: null, data: null, notes: null, teamNotes: null, err: null, busy: false };
   var KIND = { business: ['Pipeline', 'target'], technology: ['Tech', 'monitor'], legal: ['Contracts', 'signature'], finance: ['Money', 'cash'] };
   var KIND_LABEL = { '': 'No job tab', business: 'Pipeline (sales and leads)', technology: 'Tech (changes and sites)', legal: 'Contracts (contracts and signatures)', finance: 'Money (payments, expenses, invoices)' };
   var WHY = { late: ['Late', 'red'], returned: ['Sent back', 'amber'], review: ['Waiting review', 'amber'] };
@@ -33,7 +34,9 @@
   function loadCtx() { return rpc('dept_desk_context').then(function (c) { D.ctx = c; D.err = null; var ds = c.departments || [];
     if (!ds.some(function (x) { return x.id === D.dept; })) D.dept = ds.length ? ds[0].id : null; }, function (e) { D.err = friendly(e); }); }
   function loadDept() { if (!D.dept) { D.data = null; return Promise.resolve(); } return rpc('dept_desk', { dept: D.dept }).then(function (d) { D.data = d; }, function (e) { D.data = null; D.err = friendly(e); }); }
-  function loadNotes() { if (!D.dept) { D.notes = []; return Promise.resolve(); } return rpc('dept_notes', { dept: D.dept }).then(function (d) { D.notes = d || []; }, function () { D.notes = []; }); }
+  function loadNotes() { if (!D.dept) { D.notes = []; D.teamNotes = []; return Promise.resolve(); }
+    return Promise.all([rpc('dept_notes', { dept: D.dept }).then(function (d) { D.notes = d || []; }, function () { D.notes = []; }),
+      rpc('team_notes', { tm: null, dept: D.dept }).then(function (d) { D.teamNotes = d || []; }, function () { D.teamNotes = []; })]); }
 
   // ---------- screens ----------
   function head() {
@@ -138,7 +141,11 @@
     }
     var rs = (D.notes || []).filter(function (r) { return !(d.mine && r.week_of === d.week_of); });
     return h + (rs.length ? '<h3 class="set-sec" style="margin:4px 0 0">' + (d.mine ? 'Earlier notes' : esc(d.name) + ' notes') + '</h3>' + rs.map(noteCard).join('')
-      : (d.mine ? '' : '<div class="card stack" style="gap:6px"><strong>No notes yet</strong><p class="muted" style="margin:0">The Head writes one each week.</p></div>'));
+      : (d.mine ? '' : '<div class="card stack" style="gap:6px"><strong>No notes yet</strong><p class="muted" style="margin:0">The Head writes one each week.</p></div>')) + teamNotes();
+  }
+  function teamNotes() { // the Team Leaders' weekly notes for this department's teams (team desk, 31 Dec 2026)
+    var rs = D.teamNotes || []; if (!rs.length) return '';
+    return '<h3 class="set-sec" style="margin:4px 0 0">Team Leaders\u2019 notes</h3>' + rs.map(function (r) { return noteCard(Object.assign({}, r, { author: r.team + ' · ' + (r.author || '') })); }).join('');
   }
   function render() {
     if (D.err && !D.ctx) return '<div class="card stack" style="gap:6px"><strong>The department desk did not open</strong><p class="msg err" style="margin:0">' + esc(D.err) + '</p></div>';

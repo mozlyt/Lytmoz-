@@ -182,20 +182,20 @@ test("Sessions: sign-in ends any earlier session first, and log out reports when
   }
 });
 
-test("Side menu: 10 professional areas, exactly 79 apps numbered 1 to 79, admin tools under Administration", async () => {
+test("Side menu: 10 professional areas, exactly 81 apps numbered 1 to 81, admin tools under Administration", async () => {
   const html = await read("../admin.html");
   const block = html.slice(html.indexOf("var DEPTS = ["), html.indexOf("var PUB = {"));
   const labels = [...block.matchAll(/\{ id: '[a-z]+', icon: '[a-z-]+', label: '([^']+)'/g)].map((m) => m[1]);
   assert.deepEqual(labels, ["Executive Office", "Administration", "Human Resources", "Finance & Accounting", "Sales & Clients", "Marketing & Creative", "Projects & Services", "Operations & Supply", "Communication", "System & Security"]);
   assert.ok(labels.every((l) => !/department/i.test(l)), "no area is called a department");
   const nums = [...block.matchAll(/\[(\d+), '([^']+)', '([a-z-]+)', \[/g)].map((m) => +m[1]);
-  assert.deepEqual([...nums].sort((a, b) => a - b), Array.from({ length: 79 }, (_, i) => i + 1));
+  assert.deepEqual([...nums].sort((a, b) => a - b), Array.from({ length: 81 }, (_, i) => i + 1));
   for (const m of block.matchAll(/\[\d+, '[^']+', '([a-z-]+)', \[/g)) assert.match(html, new RegExp(`<symbol id="i-${m[1]}"`));
   for (const m of block.matchAll(/icon: '([a-z-]+)'/g)) assert.match(html, new RegExp(`<symbol id="i-${m[1]}"`));
   const areas = block.split(/\{ id: '/).slice(1).map((d) => ({ id: d.slice(0, d.indexOf("'")), nums: [...d.matchAll(/\[(\d+), '/g)].map((m) => +m[1]) }));
   const where = (n) => areas.find((d) => d.nums.includes(n)).id;
   for (const n of [4, 17, 37, 43, 51, 53, 72]) assert.equal(where(n), "admin", `app ${n} under Administration`);
-  for (const n of [49, 50, 52, 73, 74, 75, 76, 77, 78]) assert.equal(where(n), "sys", `app ${n} under System & Security`);
+  for (const n of [49, 50, 52, 73, 74, 75, 76, 77, 78, 80]) assert.equal(where(n), "sys", `app ${n} under System & Security`);
   for (const n of [5, 6, 7, 8, 54, 55, 56]) assert.equal(where(n), "hr", `app ${n} under Human Resources`);
   for (const n of [1, 2, 3, 38, 39, 48]) assert.equal(where(n), "exec", `app ${n} under Executive Office`);
   assert.match(html, /d\.id === 'exec' && a\[0\] === 3 \? GS_MENU/, "leadership levels follow App 03");

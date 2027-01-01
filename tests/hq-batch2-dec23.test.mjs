@@ -10,7 +10,7 @@ const apps = [...block.matchAll(/\[(\d+), '([^']+)', '[a-z-]+', \[([^\]]*)\], '[
   .map((m) => ({ n: +m[1], name: m[2], keys: [...m[3].matchAll(/'([^']+)'/g)].map((k) => k[1]), inside: m[4] ? +m[4] : null }));
 
 test('every app is still in the register, and merged apps name the app they sit in', () => {
-  assert.equal(apps.length, 79);
+  assert.equal(apps.length, 81);
   const inside = Object.fromEntries(apps.filter((a) => a.inside).map((a) => [a.n, a.inside]));
   assert.deepEqual(inside, { 25: 40, 50: 76, 51: 53, 52: 48, 60: 72 });
 });

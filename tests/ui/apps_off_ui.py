@@ -10,7 +10,7 @@ _os.makedirs(SHOT, exist_ok=True)
 R=[]
 def ok(n,c,i=''): R.append((n,bool(c),i))
 SHOWN="(k)=>[...document.querySelectorAll('[data-go=\"'+k+'\"]')].filter(e=>!e.hidden&&e.offsetParent!==null).length"
-LIVE="(k)=>[...document.querySelectorAll('.ws-b[data-go=\"'+k+'\"]')].filter(e=>getComputedStyle(e).display!=='none').length"
+LIVE="(k)=>{var st=document.getElementById('lz-apps-off'),sel=st&&st.textContent.indexOf('{')>0?st.textContent.slice(0,st.textContent.indexOf('{')):'';return [...document.querySelectorAll('.ws-b[data-go=\"'+k+'\"]')].filter(e=>!(sel&&e.matches(sel))).length}"
 async def page(b, vp, dsf, role=None, perms=None, off=None):
   ctx=await b.new_context(viewport=vp,device_scale_factor=dsf); pg=await ctx.new_page(); errs=[]
   pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", native(errs))

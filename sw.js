@@ -4,7 +4,7 @@
 // Older copies of a file (an earlier ?v= or an earlier HQ code file) are cleared, so the phone keeps one copy of each.
 // Phone alerts: a push from HQ's push-send function shows as a notification; tapping it opens the HQ screen it names.
 // The small top-bar icon (badge) is a one-colour Lytmoz mark, because Android draws badges as one-colour shapes.
-const CACHE = 'lytmoz-app-v36';
+const CACHE = 'lytmoz-app-v37';
 const SHELL = ['/portal.html', '/admin.html',
   '/assets/favicon.svg', '/assets/icon-192.png', '/assets/hq-192.png', '/assets/hq-badge-96.png', '/offline.html'];
 const PAGE_WAIT = 4000;

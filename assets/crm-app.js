@@ -1,5 +1,7 @@
 // App 18 · CRM. The public consultation request from lytmoz.com is the intake record; CRM stages, owner,
 // follow-up and notes go through permission-checked database functions. Assigning a lead notifies the new owner.
+// Mark as won (1 Jan 2027): one form makes the business, adds the person to Contacts and starts their subscription
+// (crm_lead_win). It sends nothing to the client and makes no invoice. Stages sit in a dropdown, not a row of tabs.
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;
@@ -9,7 +11,7 @@
     ['qualified','Qualified'],['proposal_requested','Proposal requested'],
     ['proposal_sent','Proposal sent'],['won','Won'],['lost','Lost'],['nurture','Nurture']
   ];
-  var M = { rows: [], q: '', stage: 'all', due: 'all', open: null, notes: [], busy: false, err: null, user: null, loaded: false, target: 'leads', team: [], view: 'home' };
+  var M = { rows: [], q: '', stage: 'all', due: 'all', open: null, notes: [], busy: false, err: null, user: null, loaded: false, target: 'leads', team: [], view: 'home', wins: {}, win: null };
   function rpc(name, args) { return sb.rpc(name, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
   function msg(t, kind) { var e = document.getElementById('crm-msg'); if (e) { LZ.setMsg(e, t, kind); e.hidden = !t; } }
   function friendly(e) {
@@ -37,8 +39,9 @@
     return Promise.all([
       rpc('crm_leads_list', { q_: null, stage_: null, due_: null }),
       sb.auth.getUser().then(function (r) { if (r.error) throw r.error; return r.data.user; }),
-      rpc('crm_team').catch(function () { return []; })
-    ]).then(function (r) { M.rows = r[0] || []; M.user = r[1]; M.team = r[2] || []; M.loaded = true; }, function (e) { M.err = friendly(e); });
+      rpc('crm_team').catch(function () { return []; }),
+      rpc('crm_lead_wins').catch(function () { return []; })
+    ]).then(function (r) { M.rows = r[0] || []; M.user = r[1]; M.team = r[2] || []; M.wins = {}; (r[3] || []).forEach(function (w) { M.wins[w.lead_id] = w; }); M.loaded = true; }, function (e) { M.err = friendly(e); });
   }
   function visible() {
     var q = M.q.trim().toLowerCase();
@@ -61,12 +64,38 @@
     stages.forEach(function (s) { o[s[0]] = M.rows.filter(function (r) { return r.stage === s[0]; }).length; });
     return o;
   }
+  // ---------- mark as won ----------
+  function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function nextRenewal(per) { var d = new Date(); if (per === 'year') d.setFullYear(d.getFullYear() + 1); else d.setMonth(d.getMonth() + 1); return iso(d); }
+  // A gig order from lytmoz.com/gigs carries its gig, price and email; the form starts from them.
+  function guess(l) {
+    var m = String(l.message || ''), g = /^Gig:\s*(.+)$/m.exec(m), p = /^Plan:\s*(Monthly|Yearly)\D*([\d,]+(?:\.\d+)?)/mi.exec(m), e = /^Email:\s*(\S+)$/m.exec(m);
+    return { plan: g ? g[1].trim().slice(0, 120) : '', per: p && /year/i.test(p[1]) ? 'year' : 'month', amount: p ? p[2].replace(/,/g, '') : '', email: e ? e[1] : '' };
+  }
+  function money(c, cur) { return LZ.money ? LZ.money(c, cur) : (cur || 'GHS') + ' ' + (Number(c || 0) / 100).toFixed(2); }
+  function wonBox(l) {
+    var w = M.wins[l.lead_id];
+    if (w) return '<div class="crm-won"><strong>Won</strong><p>' + esc(w.plan) + ' for ' + esc(w.business || 'the client') + ' \u00b7 ' + esc(money(w.amount_cents, w.currency)) + (w.interval === 'year' ? ' a year' : ' a month') +
+      (w.renews_on ? ' \u00b7 renews ' + esc(day(w.renews_on + 'T12:00:00')) : '') + '</p><div class="row mk-xrow lz-scrollrow crm-row"><button class="btn small ghost" type="button" data-go="sx:subs">Open in Subscriptions</button><button class="btn small ghost" type="button" data-go="sx:contacts">Open in Contacts</button></div></div>';
+    if (M.win !== l.lead_id) return '<div class="row mk-xrow lz-scrollrow crm-row"><button class="btn small" type="button" data-crm-win="' + l.lead_id + '">Mark as won</button></div>';
+    var g = guess(l);
+    return '<form class="crm-winform" data-crm-won="' + l.lead_id + '"><h3>Mark ' + esc(l.name || 'this lead') + ' as won</h3>' +
+      '<div class="crm-fields"><label>Business name<input name="business" required minlength="2" maxlength="160" value="' + esc(l.name || '') + '"><small>Used again if the business is already in HQ.</small></label>' +
+      '<label>Plan or gig<input name="plan" required minlength="2" maxlength="120" value="' + esc(g.plan) + '" placeholder="Shop gig \u00b7 Standard"></label>' +
+      '<label>Amount<input name="amount" type="number" min="0" step="0.01" required inputmode="decimal" value="' + esc(g.amount) + '"></label>' +
+      '<label>Currency<select name="currency"><option>GHS</option><option>USD</option><option>NGN</option></select></label>' +
+      '<label>Billed<select name="per"><option value="month"' + (g.per === 'month' ? ' selected' : '') + '>Monthly</option><option value="year"' + (g.per === 'year' ? ' selected' : '') + '>Yearly</option></select></label>' +
+      '<label>Next renewal<input name="renews" type="date" required value="' + nextRenewal(g.per) + '"></label>' +
+      '<label class="wide">Client email (optional)<input name="email" type="email" maxlength="254" value="' + esc(g.email) + '"></label></div>' +
+      '<p class="muted crm-small">This adds the business and the person to Contacts and starts the subscription today. Nothing is sent to the client and no invoice is made.</p>' +
+      '<div class="row mk-xrow lz-scrollrow crm-row"><button class="btn small" type="submit">Mark won and start plan</button><button class="btn small ghost" type="button" data-crm-wincancel>Cancel</button></div></form>';
+  }
   function card(l) {
     var open = M.open === l.lead_id;
     var wa = String(l.whatsapp || '').replace(/[^\d]/g,'');
     var contact = wa ? '<a href="https://wa.me/'+esc(wa)+'" target="_blank" rel="noopener">WhatsApp</a>' : '';
     var site = l.website && !/\s/.test(l.website) ? '<a href="'+esc(/^https?:\/\//i.test(l.website)?l.website:'https://'+l.website)+'" target="_blank" rel="noopener">Website</a>' : '';
-    var panel = open ? '<div class="crm-detail"><form class="crm-edit" data-crm-save="'+l.lead_id+'"><div class="crm-fields">' +
+    var panel = open ? '<div class="crm-detail">' + wonBox(l) + '<form class="crm-edit" data-crm-save="'+l.lead_id+'"><div class="crm-fields">' +
       '<label>Pipeline stage<select name="stage">'+stageOptions(l.stage)+'</select></label>' +
       '<label>Lead owner<select name="owner"><option value="none"'+(l.assigned_to?'':' selected')+'>Unassigned</option>'+M.team.map(function(p){return '<option value="'+esc(p.profile_id)+'"'+(p.profile_id===l.assigned_to?' selected':'')+'>'+esc(p.name)+(M.user&&p.profile_id===M.user.id?' (me)':'')+'</option>';}).join('')+'</select><small>The new owner is notified and sees the follow-up in My Day.</small></label>' +
       '<label>Lead source<input name="source" maxlength="80" value="'+esc(l.source||'website')+'"></label>' +
@@ -119,10 +148,9 @@
     if (M.err) { b.innerHTML = '<p id="crm-msg" class="msg err">'+esc(M.err)+'</p><button class="btn ghost" type="button" data-crm-retry>Try again</button>'; return; }
     var c = counts(), list = visible();
     var tabs = [['all','All leads'],['new_prospect','New'],['contacted','Contacted'],['engaged','Engaged'],['qualified','Qualified'],['proposal_requested','Proposal requested'],['proposal_sent','Proposal sent'],['won','Won'],['lost','Lost'],['nurture','Nurture']];
-    b.innerHTML = '<style>.crm-wrap{display:grid;gap:12px}.crm-toolbar{display:flex;gap:8px;flex-wrap:wrap}.crm-toolbar input{flex:1;min-width:180px}.crm-list{display:grid;gap:10px}.crm-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:9px}.crm-card-top,.crm-person,.crm-meta,.crm-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.crm-card-top{justify-content:space-between}.crm-person{flex:1;min-width:180px}.crm-person small{display:block;color:var(--muted)}.crm-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:1px solid var(--line2);color:var(--copper2);font-weight:700}.crm-message{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft)}.crm-meta{font-size:12px;color:var(--muted)}.crm-meta a{color:var(--copper2)}.crm-next{margin:0;font-size:13px}.crm-detail{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:12px}.crm-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.crm-fields label,.crm-note label{display:grid;gap:5px;font-size:13px;font-weight:600}.crm-fields input,.crm-fields select,.crm-fields textarea,.crm-note textarea{width:100%;min-width:0}.crm-fields .wide{grid-column:1/-1}.crm-fields small{font-weight:400;color:var(--muted)}.crm-note{display:grid;gap:8px}.crm-history{display:grid;gap:8px}.crm-event{border-left:2px solid var(--line2);padding-left:10px}.crm-event p{margin:3px 0}.crm-event small{color:var(--muted)}.crm-empty{padding:18px;text-align:center;color:var(--muted)}@media(max-width:560px){.crm-fields{grid-template-columns:1fr}.crm-card{padding:12px}}</style>' +
+    b.innerHTML = '<style>.crm-wrap{display:grid;gap:12px}.crm-toolbar{display:flex;gap:8px;flex-wrap:wrap}.crm-toolbar input{flex:1;min-width:180px}.crm-list{display:grid;gap:10px}.crm-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:9px}.crm-card-top,.crm-person,.crm-meta,.crm-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.crm-card-top{justify-content:space-between}.crm-person{flex:1;min-width:180px}.crm-person small{display:block;color:var(--muted)}.crm-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:1px solid var(--line2);color:var(--copper2);font-weight:700}.crm-message{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft)}.crm-meta{font-size:12px;color:var(--muted)}.crm-meta a{color:var(--copper2)}.crm-next{margin:0;font-size:13px}.crm-detail{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:12px}.crm-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.crm-fields label,.crm-note label{display:grid;gap:5px;font-size:13px;font-weight:600}.crm-fields input,.crm-fields select,.crm-fields textarea,.crm-note textarea{width:100%;min-width:0}.crm-fields .wide{grid-column:1/-1}.crm-fields small{font-weight:400;color:var(--muted)}.crm-note{display:grid;gap:8px}.crm-history{display:grid;gap:8px}.crm-event{border-left:2px solid var(--line2);padding-left:10px}.crm-event p{margin:3px 0}.crm-event small{color:var(--muted)}.crm-empty{padding:18px;text-align:center;color:var(--muted)}.crm-row{display:flex;gap:8px;align-items:center;flex-wrap:nowrap;overflow-x:auto}.crm-row select{width:auto!important;max-width:60vw;min-width:0;flex:0 0 auto}.crm-won{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;display:grid;gap:6px;background:var(--bg)}.crm-won p{margin:0;font-size:13px}.crm-winform{display:grid;gap:10px;border:1px solid var(--line2);border-radius:12px;padding:12px;background:var(--bg)}.crm-winform h3{margin:0;font-size:15px}.crm-small{margin:0;font-size:12px}@media(max-width:560px){.crm-fields{grid-template-columns:1fr}.crm-card{padding:12px}}</style>' +
       '<div class="crm-wrap">' + (M.target === 'leads' && window.LZHome ? window.LZHome.backTo('CRM home', 'data-crm-home') : '') + '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px"><div class="card"><small class="muted">Total leads</small><h3>'+c.all+'</h3></div><div class="card"><small class="muted">Qualified</small><h3>'+c.qualified+'</h3></div><div class="card"><small class="muted">Proposals</small><h3>'+(c.proposal_requested+c.proposal_sent)+'</h3></div><div class="card"><small class="muted">Won</small><h3>'+c.won+'</h3></div><div class="card"><small class="muted">Lost</small><h3>'+c.lost+'</h3></div></div>' +
-      '<div class="crm-toolbar"><input type="search" id="crm-search" value="'+esc(M.q)+'" placeholder="Search name, WhatsApp, website or enquiry"><select id="crm-due"><option value="all">All follow-ups</option><option value="overdue"'+(M.due==='overdue'?' selected':'')+'>Overdue</option><option value="today"'+(M.due==='today'?' selected':'')+'>Due today</option><option value="unscheduled"'+(M.due==='unscheduled'?' selected':'')+'>Unscheduled</option></select><button type="button" class="btn small ghost" data-crm-refresh>Refresh</button></div>' +
-      '<div class="own-tabs" role="tablist" aria-label="Lead stages">'+tabs.map(function(t){return '<button class="own-tab" type="button" data-crm-stage="'+t[0]+'" aria-current="'+(M.stage===t[0]?'page':'false')+'">'+t[1]+' ('+(c[t[0]]||0)+')</button>';}).join('')+'</div>' +
+      '<div class="crm-toolbar"><input type="search" id="crm-search" value="'+esc(M.q)+'" placeholder="Search name, WhatsApp, website or enquiry"></div><div class="row mk-xrow lz-scrollrow crm-row"><select id="crm-stage" aria-label="Pipeline stage">'+tabs.map(function(t){return '<option value="'+t[0]+'"'+(M.stage===t[0]?' selected':'')+'>'+t[1]+' ('+(c[t[0]]||0)+')</option>';}).join('')+'</select><select id="crm-due" aria-label="Follow-up"><option value="all">All follow-ups</option><option value="overdue"'+(M.due==='overdue'?' selected':'')+'>Overdue</option><option value="today"'+(M.due==='today'?' selected':'')+'>Due today</option><option value="unscheduled"'+(M.due==='unscheduled'?' selected':'')+'>Unscheduled</option></select><button type="button" class="btn small ghost" data-crm-refresh>Refresh</button></div>' +
       '<p id="crm-msg" class="msg" role="status" hidden></p><div class="crm-list">'+(list.length?list.map(card).join(''):'<div class="crm-empty">No leads match this view. Try another stage or search.</div>')+'</div></div>';
   }
   function refresh() { return load().then(function(){ M.open=null; M.notes=[]; render(); }); }
@@ -150,20 +178,28 @@
     }).then(function(){M.busy=false;return refresh().then(function(){msg('Lead updated.','ok');});},function(e){M.busy=false;msg(friendly(e),'err');});
   }
   document.addEventListener('click',function(e){
-    var t=e.target.closest&&e.target.closest('[data-crm-open],[data-crm-close],[data-crm-stage],[data-crm-refresh],[data-crm-retry],[data-crm-view],[data-crm-home]');
+    var t=e.target.closest&&e.target.closest('[data-crm-open],[data-crm-close],[data-crm-stage],[data-crm-refresh],[data-crm-retry],[data-crm-view],[data-crm-home],[data-crm-win],[data-crm-wincancel]');
     if(!t)return;
     if(t.hasAttribute('data-crm-view'))return view(t.dataset.crmView);
     if(t.hasAttribute('data-crm-home')){M.view='home';M.open=null;M.notes=[];render();window.scrollTo(0,0);return;}
+    if(t.hasAttribute('data-crm-win')){M.win=+t.dataset.crmWin;render();var wf=document.querySelector('[data-crm-won]');if(wf&&wf.scrollIntoView)wf.scrollIntoView({block:'start'});return;}
+    if(t.hasAttribute('data-crm-wincancel')){M.win=null;render();return;}
     if(t.hasAttribute('data-crm-open')){var id=+t.dataset.crmOpen;M.open=M.open===id?null:id;M.notes=[];render();if(M.open)notes(id);}
     if(t.hasAttribute('data-crm-close')){M.open=null;M.notes=[];render();}
     if(t.hasAttribute('data-crm-stage')){M.stage=t.dataset.crmStage;M.open=null;render();}
     if(t.hasAttribute('data-crm-refresh')||t.hasAttribute('data-crm-retry'))refresh();
   });
   document.addEventListener('input',function(e){if(e.target.id==='crm-search'){M.q=e.target.value;var pos=e.target.selectionStart;render();var x=document.getElementById('crm-search');if(x){x.focus();x.setSelectionRange(pos,pos);}}});
-  document.addEventListener('change',function(e){if(e.target.id==='crm-due'){M.due=e.target.value;render();}});
+  document.addEventListener('change',function(e){if(e.target.id==='crm-due'){M.due=e.target.value;render();}if(e.target.id==='crm-stage'){M.stage=e.target.value;M.open=null;render();}});
   document.addEventListener('submit',function(e){
     var f=e.target;
     if(f.matches('[data-crm-save]')){e.preventDefault();return update(+f.dataset.crmSave,f);}
+    if(f.matches('[data-crm-won]')){e.preventDefault();if(M.busy)return;var wid=+f.dataset.crmWon,amt=Math.round(parseFloat(f.amount.value||'')*100);
+      if(!(amt>=0))return msg('Write the amount.','err');
+      M.busy=true;f.querySelectorAll('button,input,select').forEach(function(x){x.disabled=true;});
+      return rpc('crm_lead_win',{lead_id_:wid,business_:f.business.value.trim(),plan_:f.plan.value.trim(),amount_cents_:amt,currency_:f.currency.value,interval_:f.per.value,renews_on_:f.renews.value,email_:f.email.value.trim()||null})
+        .then(function(){M.busy=false;M.win=null;return load().then(function(){M.open=wid;render();notes(wid);msg('Won. The business is in Contacts and the subscription has started.','ok');});},
+          function(er){M.busy=false;f.querySelectorAll('button,input,select').forEach(function(x){x.disabled=false;});msg(friendly(er),'err');});}
     if(f.matches('[data-crm-note]')){e.preventDefault();var id=+f.dataset.crmNote, note=f.note.value.trim();if(note.length<2)return msg('Write a note of at least two characters.','err');if(M.busy)return;M.busy=true;rpc('crm_lead_note',{lead_id_:id,note_:note}).then(function(){M.busy=false;f.reset();return notes(id).then(function(){msg('Activity note added.','ok');});},function(er){M.busy=false;msg(friendly(er),'err');});}
   });
   window.LZCRM={open:open,refresh:refresh};

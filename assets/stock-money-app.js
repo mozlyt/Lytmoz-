@@ -88,16 +88,16 @@
     var value = ps.reduce(function (a, p) { return a + Math.max(0, p.total) * Number(p.cost || 0); }, 0);
     var k = fr.kpis([{ label: 'Products', value: ps.length }, { label: 'Units in the store', value: store }, { label: 'Units with sellers', value: withS },
       { label: 'Stock value (cost)', value: cedi(value) }, { label: 'Low stock', value: low.length, tone: low.length ? 'warn' : 'good' }]);
-    var needs = low.map(function (p) { return { title: 'Low stock: ' + p.name, meta: p.total + ' left · alert at ' + p.low_stock, actions: can('stock') ? btn('data-sm-act="stock-in" data-product="' + p.id + '"', 'Record stock in', true) : '' }; });
+    var needs = low.map(function (p) { return { title: 'Low stock: ' + p.name, meta: p.total + ' left · alert at ' + p.low_stock, actions: can('stock') ? btn('data-sm-act="stock-in" data-product="' + p.id + '"', 'Record stock in', true) + ' ' + btn('data-sm-act="order-more"', 'Order more') : '' }; });
     var holders = (S.data.sellers || []).map(function (s) { var n = (s.holding || []).reduce(function (a, h) { return a + h.qty; }, 0); return { name: s.name, units: n, items: (s.holding || []).map(function (h) { var p = prod(h.product_id); return (p ? p.name : 'Item') + ' × ' + h.qty; }).join(', ') }; }).filter(function (x) { return x.units > 0; });
     var ht = fr.table('inv-holders', [{ k: 'name', label: 'Seller' }, { k: 'units', label: 'Units held', main: true }, { k: 'items', label: 'What they hold' }], holders, { empty: 'No seller is holding stock. Use "Give to seller" when stock goes out.' });
     var mv = (S.data.moves || []).slice(0, 8).map(function (m) { var p = prod(m.product_id); return { when: m.at, ref: p ? p.name : '', what: moveLabel(m), who: m.by, note: m.note }; });
     return k + fr.needs(needs, 'Every product is above its low-stock level.') + fr.section("Who's holding stock", ht, { count: holders.length }) + fr.section('Latest stock movements', fr.feed(mv, 'No stock has moved yet.'), { count: mv.length });
   }
-  function moveLabel(m) { return m.kind === 'in' ? 'Stock in · ' + m.qty : m.kind === 'out' ? 'Given to ' + (m.seller_name || 'seller') + ' · ' + m.qty : m.kind === 'return' ? 'Returned by ' + (m.seller_name || 'seller') + ' · ' + m.qty : 'Count adjustment · ' + (m.qty > 0 ? '+' : '') + m.qty; }
+  function moveLabel(m) { if (m.source === 'franchise') return 'To a franchise · ' + Math.abs(m.qty); return m.kind === 'in' ? 'Stock in · ' + m.qty : m.kind === 'out' ? 'Given to ' + (m.seller_name || 'seller') + ' · ' + m.qty : m.kind === 'return' ? 'Returned by ' + (m.seller_name || 'seller') + ' · ' + m.qty : 'Count adjustment · ' + (m.qty > 0 ? '+' : '') + m.qty; }
   function invProducts() {
     var fr = F(), cost = can('stock_view') && (S.data.products || []).some(function (p) { return p.cost != null; });
-    var cols = [{ k: 'name', label: 'Product', html: function (p) { return '<b>' + esc(p.name) + '</b><span class="lzf-sub">' + esc(p.code) + (p.active ? '' : ' · not sold any more') + '</span>'; }, text: function (p) { return p.code + ' ' + p.name; } },
+    var cols = [{ k: 'name', label: 'Product', html: function (p) { return '<b>' + esc(p.name) + '</b><span class="lzf-sub">' + esc(p.code) + (p.linked ? ' · from ' + esc(p.linked) : '') + (p.active ? '' : ' · not sold any more') + '</span>'; }, text: function (p) { return p.code + ' ' + p.name; } },
       { k: 'store', label: 'In the store', main: true, html: function (p) { return '<span class="pill' + (p.tracked && p.total <= p.low_stock ? ' amber' : '') + '">' + p.store + '</span>'; }, text: function (p) { return p.store; } },
       { k: 'with_sellers', label: 'With sellers' }, { k: 'total', label: 'Total' },
       { k: 'price', label: 'Price', text: function (p) { return cedi(p.price); } }];
@@ -376,13 +376,14 @@
         { attrs: 'data-sm-act="count"', icon: 'list', title: 'Count stock', help: 'Check what is really here against the records.' }]
         : [{ attrs: 'data-sm-tab="products"', icon: 'list', title: 'Products', help: 'Every product and how many are left.', count: ps.length },
           { attrs: 'data-sm-tab="moves"', icon: 'renew', title: 'Movements', help: 'Stock in, given out and returned.' }, { attrs: 'data-sm-tab="counts"', icon: 'doc', title: 'Counts', help: 'Every stock count and its difference.' }],
-      sections: [{ title: 'Latest stock movements', link: mv.length ? { label: 'See all', attrs: 'data-sm-tab="moves"' } : null,
-          html: mv.length ? H.list(mv.map(function (m) { var p = prod(m.product_id); return { attrs: 'data-sm-tab="moves"', title: p ? p.name : 'Product', pill: H.pill(moveLabel(m)), sub: F().when(m.at) + (m.by ? ' · ' + m.by : '') }; }))
+      sections: (low.length ? [{ title: 'Running low',
+          html: H.list(low.map(function (p) { return { attrs: st ? 'data-sm-act="order-more"' : 'data-sm-tab="products"', title: p.name, pill: H.pill(st ? 'Order more' : p.total + ' left', 'amber'), sub: p.total + ' left · alert at ' + p.low_stock }; })) }] : []).concat([{ title: 'Latest stock movements', link: mv.length ? { label: 'See all', attrs: 'data-sm-tab="moves"' } : null,
+          html: mv.length ? H.list(mv.map(function (m) { var p = prod(m.product_id); return { attrs: 'data-sm-tab="moves"', title: p ? p.name : 'Product', pill: H.pill(moveLabel(m)), sub: F().when(m.at) + (m.source === 'franchise' && m.note ? ' · ' + m.note : m.by ? ' · ' + m.by : '') }; }))
             : H.empty('list', 'No stock has moved yet.', st ? 'Record your first stock in to start.' : 'Stock movements show here.') },
         { title: 'At a glance', html: H.stats([{ label: 'Products', value: String(ps.length), attrs: 'data-sm-tab="products"' },
           { label: 'Units in the store', value: String(ps.reduce(function (a, p) { return a + Math.max(0, p.store); }, 0)), attrs: 'data-sm-tab="products"' },
           { label: 'Low stock', value: String(low.length), tone: low.length ? 'warn' : '', attrs: 'data-sm-tab="products"' },
-          { label: 'Stock value (cost)', value: cedi(ps.reduce(function (a, p) { return a + Math.max(0, p.total) * Number(p.cost || 0); }, 0)) }]) }],
+          { label: 'Stock value (cost)', value: cedi(ps.reduce(function (a, p) { return a + Math.max(0, p.total) * Number(p.cost || 0); }, 0)) }]) }]),
       foot: 'Stock with sellers still belongs to the business until it is sold.' });
   }
   function posHome() {
@@ -468,6 +469,10 @@
         { name: 'cost', label: 'Cost per item (GH₵)', type: 'number', step: '0.01', value: p ? p.cost : '', inputmode: 'decimal', hint: 'Used for profit. A new stock-in at a different cost updates it.' },
         { name: 'low', label: 'Alert me when stock falls to', type: 'number', value: p ? p.low_stock : 5, inputmode: 'numeric' }].concat(p ? [{ name: 'active', label: 'Still sold?', type: 'select', options: [['yes', 'Yes'], ['no', 'No, hide it from selling']], value: p.active ? 'yes' : 'no' }] : []),
         action: p ? 'Save' : 'Add product', run: function (v) { return rpc('inv_product_save', { id_: p ? p.id : null, code_: v.code, name_: v.name, price_: num(v.price), cost_: num(v.cost) || 0, low_stock_: num(v.low) == null ? 5 : num(v.low), active_: v.active !== 'no' }); }, done: 'Product saved.', after: refresh });
+    },
+    'order-more': function () { // Purchase's own low-stock list drafts the order with the usual supplier
+      if (document.querySelector('.hq-nav .nav-i[data-tab="purchase"]')) { var g = document.createElement('button'); g.hidden = true; g.dataset.go = 'purchase'; document.body.appendChild(g); g.click(); g.remove(); return; }
+      return UI().tell({ title: 'Purchase is not open to you', body: 'Ask the owner to give your position the Purchase app, or to order it.' });
     },
     'stock-in': function (b) { return stockMove('in', b); }, 'stock-out': function (b) { return stockMove('out', b); }, 'stock-return': function (b) { return stockMove('return', b); },
     count: function () {

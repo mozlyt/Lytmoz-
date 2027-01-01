@@ -1,4 +1,4 @@
-// App 11 · Timesheets ("Billable hours"). Staff log time against their own tasks or as internal work,
+// App 11 · Timesheets ("Hours & rates"). Staff log time against their own tasks, site jobs, tickets or as internal work,
 // submit each week, and the person who reviews their work approves or returns it. Every read and write
 // goes through the database functions ts_*; access and locking are decided by the database.
 (function () {
@@ -95,13 +95,18 @@
     var e = T.edit ? (d.entries || []).filter(function (x) { return x.id === T.edit; })[0] : null;
     var days = DAYS.map(function (n, i) { return [addDays(mon, i), n]; }).filter(function (x) { return x[0] <= today(); });
     var defDay = e ? e.entry_date : (today() >= mon && today() <= addDays(mon, 6) ? today() : days.length ? days[days.length - 1][0] : mon);
-    var tasks = d.tasks || [];
+    var tasks = d.tasks || [], jobs = d.jobs || [], tickets = d.tickets || [];
     if (e && e.work_item_id && !tasks.some(function (t) { return t.id === e.work_item_id; })) tasks = [{ id: e.work_item_id, title: e.task_title, project_name: e.project_name }].concat(tasks);
+    if (e && e.field_job_id && !jobs.some(function (t) { return t.id === e.field_job_id; })) jobs = [{ id: e.field_job_id, title: String(e.task_title || '').replace(/^Site job: /, ''), project_name: e.project_name }].concat(jobs);
+    if (e && e.ticket_id && !tickets.some(function (t) { return t.id === e.ticket_id; })) tickets = [{ id: e.ticket_id, subject: String(e.task_title || '').replace(/^Ticket: /, ''), project_name: e.project_name }].concat(tickets);
+    var cur = e ? (e.work_item_id ? 't:' + e.work_item_id : e.field_job_id ? 'j:' + e.field_job_id : e.ticket_id ? 'k:' + e.ticket_id : '') : '';
+    var opt = function (key, label, proj) { return '<option value="' + key + '" data-proj="' + (proj ? 1 : 0) + '"' + (cur === key ? ' selected' : '') + '>' + esc(label) + (proj ? ' · ' + esc(proj) : '') + '</option>'; };
+    var group = function (label, list, pre, title) { return list.length ? '<optgroup label="' + label + '">' + list.map(function (t) { return opt(pre + t.id, t[title], t.project_name); }).join('') + '</optgroup>' : ''; };
     return '<form id="ts-form" class="card stack" style="gap:8px" data-id="' + (e ? e.id : '') + '" novalidate><strong>' + (e ? 'Change entry' : 'Log time') + '</strong>' +
       '<div class="row" style="gap:10px;flex-wrap:wrap"><label style="flex:1;min-width:140px">Day<select name="day">' + days.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === defDay ? ' selected' : '') + '>' + x[1] + ' ' + day(x[0]) + '</option>'; }).join('') + '</select></label>' +
       '<label style="flex:1;min-width:110px">Hours<input name="hours" type="number" inputmode="decimal" min="0.25" max="24" step="0.25" required value="' + (e ? +(e.minutes / 60).toFixed(2) : '') + '" placeholder="e.g. 1.5"></label></div>' +
-      '<label>Task<select name="task"><option value="">Other work (describe it below)</option>' + tasks.map(function (t) { return '<option value="' + t.id + '" data-proj="' + (t.project_name ? 1 : 0) + '"' + (e && e.work_item_id === t.id ? ' selected' : '') + '>' + esc(t.title) + (t.project_name ? ' · ' + esc(t.project_name) : '') + '</option>'; }).join('') + '</select></label>' +
-      '<label style="display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px"><input type="checkbox" name="bill" style="width:auto;flex:none;margin:0"' + (!e || e.billable ? ' checked' : '') + '><span>Billable to the client (project tasks only)</span></label>' +
+      '<label>What you worked on<select name="task"><option value="">Other work (describe it below)</option>' + group('My tasks', tasks, 't:', 'title') + group('My site jobs', jobs, 'j:', 'title') + group('My tickets', tickets, 'k:', 'subject') + '</select></label>' +
+      '<label style="display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px"><input type="checkbox" name="bill" style="width:auto;flex:none;margin:0"' + (!e || e.billable ? ' checked' : '') + '><span>Billable to the client (only work on a client project)</span></label>' +
       '<label>Note<input name="note" maxlength="500" value="' + esc(e ? e.note || '' : '') + '" placeholder="What you did"></label>' +
       '<p id="ts-form-msg" class="msg" role="alert" hidden></p><div class="row" style="gap:8px"><button class="btn" type="submit">' + (e ? 'Save' : 'Add time') + '</button>' + (e ? '<button class="btn ghost" type="button" data-ts-cancel>Cancel</button>' : '') + '</div></form>';
   }
@@ -121,7 +126,17 @@
     return '<form id="ts-rep" class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><label>From<input type="date" name="from" value="' + esc(T.repFrom) + '"></label><label>To<input type="date" name="to" value="' + esc(T.repTo) + '"></label>' +
       '<label style="display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px"><input type="checkbox" name="sub" style="width:auto;flex:none;margin:0"' + (T.repSub ? ' checked' : '') + '><span>Include weeks waiting for approval</span></label><button class="btn small" type="submit">Show</button></form>' +
       '<div class="row" style="gap:8px;flex-wrap:wrap">' + pill('Total ' + hm(r.total_minutes)) + pill('Billable ' + hm(r.billable_minutes), ' green') + '</div>' +
-      table('By project', r.by_project || []) + table('By person', r.by_person || []);
+      (r.to_bill ? toBill(r.to_bill) : '') + table('By project', r.by_project || []) + table('By person', r.by_person || []);
+  }
+  function cash(c, cur) { return (cur === 'USD' ? 'US$' : cur === 'NGN' ? '₦' : 'GH₵') + ' ' + (Math.round(c) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function toBill(rows) {
+    var tot = {}; rows.forEach(function (x) { if (x.amount_cents != null) tot[x.currency] = (tot[x.currency] || 0) + x.amount_cents; });
+    var sum = Object.keys(tot).map(function (c) { return cash(tot[c], c); }).join(' + ');
+    return '<h3 style="margin:6px 0 0">Hours to bill</h3><p class="muted" style="margin:0;font-size:13.5px">Approved billable hours at each project\'s rate. Only you see this. Nothing is invoiced or sent: add the invoice yourself under Client updates &amp; invoices.</p>' +
+      '<div class="card stack" style="gap:0;padding:6px 14px">' +
+      (rows.length ? rows.map(function (x) { return '<div class="row between" style="gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start;flex-wrap:nowrap"><div style="min-width:0"><strong>' + esc(x.name) + '</strong><div class="muted" style="font-size:13px">' + esc(x.client) + ' · ' + hm(x.minutes) + (x.rate_cents != null ? ' at ' + cash(x.rate_cents, x.currency) + ' an hour' : '') + '</div></div><strong style="white-space:nowrap">' + (x.amount_cents != null ? cash(x.amount_cents, x.currency) : '<span class="muted" style="font-weight:400">No rate yet</span>') + '</strong></div>'; }).join('') : '<p class="muted" style="margin:8px 0">No approved billable hours in this period.</p>') +
+      (sum ? '<div class="row between" style="gap:10px;padding:10px 0"><strong>Total to bill</strong><strong>' + sum + '</strong></div>' : '') + '</div>' +
+      (rows.some(function (x) { return x.rate_cents == null; }) ? '<p class="muted" style="margin:0;font-size:13px">Set a project\'s rate on its page in the Projects board.</p>' : '');
   }
 
   // ---------- events ----------
@@ -151,11 +166,13 @@
     var f = e.target;
     if (f.id === 'ts-form') {
       e.preventDefault();
-      var h = parseFloat(String(f.hours.value).replace(',', '.')), min = Math.round(h * 60), task = f.task.value ? +f.task.value : null, note = f.note.value.trim();
+      var h = parseFloat(String(f.hours.value).replace(',', '.')), min = Math.round(h * 60), pick = f.task.value, note = f.note.value.trim();
+      var kind = pick ? pick.charAt(0) : '', ref = pick ? +pick.slice(2) : null;
       if (!(min >= 1 && min <= 1440)) return formErr('Enter the hours, between 0.25 and 24.');
-      if (!task && !note) return formErr('Choose a task or describe the work.');
+      if (!pick && !note) return formErr('Choose what you worked on, or describe the work.');
       var opt = f.task.selectedOptions[0], proj = opt && opt.dataset.proj === '1';
-      return void act(rpc('ts_log', { eid: f.dataset.id ? +f.dataset.id : null, task: task, day_: f.day.value, minutes_: min, billable_: proj ? f.bill.checked : false, note_: note || null }))
+      return void act(rpc('ts_log', { eid: f.dataset.id ? +f.dataset.id : null, task: kind === 't' ? ref : null, day_: f.day.value, minutes_: min, billable_: proj ? f.bill.checked : false, note_: note || null,
+        job_: kind === 'j' ? ref : null, ticket_: kind === 'k' ? ref : null }))
         .then(function () { T.edit = null; return go(); }).catch(function (er) { formErr(friendly(er)); });
     }
     if (f.id === 'ts-rep') {

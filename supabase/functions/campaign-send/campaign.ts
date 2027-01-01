@@ -4,7 +4,7 @@ export type Fetch = (url: string, init?: any) => Promise<{ ok: boolean; status: 
 export const API = "https://api.resend.com";
 
 export type Item = { send_id: number; to: string; from: string; subject: string; preview?: string | null; body: string; text: string; unsubscribe: string; org: string;
-  html?: string; provider?: string };
+  html?: string; provider?: string; picture_path?: string | null; picture?: string | null };
 // An order update for a buyer (the database writes the whole email in the company's brand kit).
 export type OrderItem = { update_id: number; to: string; from: string; subject: string; text: string; html: string; provider?: string };
 export type Result = { send_id: number; ok: boolean; provider_id?: string; retry?: boolean; error?: string };
@@ -39,9 +39,17 @@ export function emailHtml(it: Item) {
     '<p style="max-width:560px;font-size:12px;color:#7d6f60;line-height:1.5;margin:16px auto 0">You get this email because you agreed to hear from ' + esc(it.org) +
     '.<br><a href="' + esc(it.unsubscribe) + '" style="color:#7d6f60">Unsubscribe</a></p></td></tr></table></body></html>';
 }
+// A campaign can carry one approved Design Studio picture (1 Jan 2027). The database leaves a marker where it goes; the
+// marker becomes the picture when there is a signed https link for it, and is taken out when there is none.
+export const PIC = "<!--LZPIC-->";
+export function withPicture(html: string, url?: string | null) {
+  if (!html.includes(PIC)) return html;
+  const ok = typeof url === "string" && /^https:\/\/[^\s"'<>]+$/.test(url);
+  return html.replace(PIC, ok ? '<img src="' + esc(url!) + '" alt="" width="512" style="display:block;width:100%;max-width:512px;height:auto;border:0;border-radius:12px;margin:0 0 18px">' : "");
+}
 // The database now writes each campaign email in its company's brand kit (it.html); the plain layout is the fallback.
 export function payload(it: Item) {
-  const html = typeof it.html === "string" && it.html.startsWith("<!doctype html>") ? it.html : emailHtml(it);
+  const html = withPicture(typeof it.html === "string" && it.html.startsWith("<!doctype html>") ? it.html : emailHtml(it), it.picture);
   return { from: it.from, to: [it.to], subject: it.subject, text: it.text, html, headers: { "List-Unsubscribe": "<" + it.unsubscribe + ">" } };
 }
 

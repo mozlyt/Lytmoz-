@@ -2,7 +2,8 @@
 -- Lytmoz shop kit, 31 Dec 2026. Every client shop Lytmoz builds keeps its orders and bookings in these tables, and the
 -- same door lets Lytmoz HQ see and handle them, exactly as MOZLYT's door does:
 --   1. shop_orders and shop_bookings: where the client's website saves customers' orders and bookings, through
---      shop_place_order and shop_book (the website calls these with the project's public key).
+--      shop_place_order and shop_book (the website calls these with the project's public key). shop_products: the
+--      shop's products; the website and Lytmoz marketplaces both read them through shop_catalogue (1 Jan 2027).
 --   2. The Lytmoz HQ door: lytmoz_orders, lytmoz_order_set, lytmoz_bookings, lytmoz_booking_set, lytmoz_summary.
 --      They open only with HQ's door key. Only its SHA-256 fingerprint is kept here; the key itself stays in the
 --      Lytmoz HQ Vault. Every action from HQ is recorded in lytmoz_actions with the HQ worker's name and role.
@@ -96,6 +97,32 @@ begin
   returning * into b;
   return jsonb_build_object('id', b.id, 'status', b.status);
 end $$;
+
+
+-- the shop's products (1 Jan 2027). The website shows them, and a Lytmoz marketplace lists them, through shop_catalogue.
+create table if not exists public.shop_products (
+  id bigint generated always as identity primary key,
+  name text not null check (char_length(btrim(name)) between 1 and 160),
+  description text check (description is null or char_length(description) <= 4000),
+  price numeric(12, 2) check (price is null or price >= 0),
+  currency text not null default 'GHS' check (currency ~ '^[A-Z]{3}$'),
+  photo text check (photo is null or (photo ~ '^https://' and char_length(photo) <= 1000)),
+  category text check (category is null or char_length(category) <= 60),
+  status text not null default 'visible' check (status in ('visible', 'hidden', 'out_of_stock')),
+  sort integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists shop_products_sort_idx on public.shop_products (sort, id);
+alter table public.shop_products enable row level security;
+revoke all on public.shop_products from public, anon, authenticated;
+
+create or replace function public.shop_catalogue()
+ returns jsonb language sql stable security definer set search_path to 'public' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'description', p.description, 'price', p.price, 'currency', p.currency,
+    'photo', p.photo, 'category', p.category, 'status', p.status) order by p.sort, p.id), '[]'::jsonb)
+  from (select * from public.shop_products where status <> 'hidden' order by sort, id limit 2000) p;
+$$;
 
 -- ---------- 2. the Lytmoz HQ door ----------
 create table if not exists public.lytmoz_link (
@@ -286,14 +313,14 @@ begin
 end $$;
 
 -- ---------- rights ----------
--- The website may only place orders and bookings. The lytmoz_* doors can be called with the public key, but each one
+-- The website may only place orders and bookings and read the catalogue. The lytmoz_* doors can be called with the public key, but each one
 -- refuses unless HQ's door key is right and the door is on. lytmoz_connect is for the SQL editor only.
-revoke all on function public.shop_place_order(text, text, text, text, text, jsonb, text), public.shop_book(text, text, text, date, text, text, text, numeric),
+revoke all on function public.shop_place_order(text, text, text, text, text, jsonb, text), public.shop_book(text, text, text, date, text, text, text, numeric), public.shop_catalogue(),
   public.lytmoz_actions_no_edit(), public.lytmoz_open(text), public.lytmoz_log(jsonb, text, text, jsonb),
   public.lytmoz_order_row(public.shop_orders), public.lytmoz_orders(text, text), public.lytmoz_order_set(text, jsonb, bigint, text, text),
   public.lytmoz_booking_row(public.shop_bookings), public.lytmoz_bookings(text, text), public.lytmoz_booking_set(text, jsonb, bigint, text, text, numeric),
   public.lytmoz_summary(text), public.lytmoz_work_notify(), public.lytmoz_connect(text, text, text) from public, anon, authenticated;
-grant execute on function public.shop_place_order(text, text, text, text, text, jsonb, text), public.shop_book(text, text, text, date, text, text, text, numeric) to anon, authenticated;
+grant execute on function public.shop_place_order(text, text, text, text, text, jsonb, text), public.shop_book(text, text, text, date, text, text, text, numeric), public.shop_catalogue() to anon, authenticated;
 grant execute on function public.lytmoz_orders(text, text), public.lytmoz_order_set(text, jsonb, bigint, text, text), public.lytmoz_bookings(text, text),
   public.lytmoz_booking_set(text, jsonb, bigint, text, text, numeric), public.lytmoz_summary(text) to anon, authenticated;
 

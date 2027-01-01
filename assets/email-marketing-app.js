@@ -27,7 +27,26 @@
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong'); return d; }); });
     });
   }
-  function load() { return rpc('email_marketing_context').then(function (d) { S.d = d; S.error = null; if (S.cur) S.cur = camp(S.cur.id); }, function (e) { S.error = friendly(e); }); }
+  function load() {
+    return Promise.all([rpc('email_marketing_context'), rpc('email_picture_choices').catch(function () { return null; })]).then(function (x) {
+      var d = x[0], p = x[1] || { pictures: [], campaigns: {}, can_pick: false };
+      (d.campaigns || []).forEach(function (c) { c.design_id = p.campaigns[String(c.id)] || null; });
+      S.d = d; S.pics = p; S.error = null; if (S.cur) S.cur = camp(S.cur.id);
+    }, function (e) { S.error = friendly(e); });
+  }
+  // Pictures from Design Studio (approved designs only, 1 Jan 2027). They stay private: HQ shows them through a short signed link.
+  function pics() { return (S.pics && S.pics.pictures) || []; }
+  function picOf(id) { return pics().filter(function (x) { return x.id === id; })[0] || null; }
+  function picUrl(path) {
+    S.urls = S.urls || {}; if (!path) return null;
+    if (S.urls[path] === undefined) { S.urls[path] = null; sb.storage.from('hq-design').createSignedUrl(path, 3600).then(function (r) { if (r.data && r.data.signedUrl) { S.urls[path] = r.data.signedUrl; paint(); } }); }
+    return S.urls[path];
+  }
+  function withPic(html, path) {
+    if (!html || html.indexOf('<!--LZPIC-->') < 0) return html;
+    var u = picUrl(path);
+    return html.replace('<!--LZPIC-->', u ? '<img src="' + esc(u) + '" alt="" width="512" style="display:block;width:100%;max-width:512px;height:auto;border:0;border-radius:12px;margin:0 0 18px">' : '');
+  }
   function camp(id) { return (S.d.campaigns || []).filter(function (c) { return String(c.id) === String(id); })[0] || null; }
   function contactOf(id) { return (S.d.contacts || []).filter(function (c) { return String(c.id) === String(id); })[0] || null; }
   function brands() { return S.d.brands || []; }
@@ -38,10 +57,10 @@
   function alias(id, dom) { var l = aliasesFor(dom); return l.filter(function (a) { return a.id === id; })[0] || l.filter(function (a) { return a.is_default; })[0] || l.filter(function (a) { return /^info@/.test(a.address); })[0] || l[0] || null; }
   // an email exactly as it goes out, in a sealed frame (no scripts, no links to this page)
   function frame(html, h) { return '<iframe class="em-frame" sandbox="" referrerpolicy="no-referrer" title="Email preview" style="display:block;width:100%;height:' + (h || 520) + 'px;border:1px solid var(--line);border-radius:12px;background:#fff" srcdoc="' + esc(html) + '"></iframe>'; }
-  function preview2(key, brand, subject, pre, body) {
-    var k = key + '|' + brand + '|' + subject + '|' + pre + '|' + body;
+  function preview2(key, brand, subject, pre, body, design) {
+    var k = key + '|' + brand + '|' + subject + '|' + pre + '|' + body + '|' + (design || '');
     if (S.prev[k] && S.prev[k].html) return S.prev[k];
-    if (!S.prev[k]) { S.prev[k] = { loading: true }; rpc('email_marketing_preview', { brand_: brand, subject_: subject || '', preview_text_: pre || '', body_text_: body || '' }).then(function (r) { S.prev[k] = r || {}; paint(); }, function () { S.prev[k] = { failed: true }; paint(); }); }
+    if (!S.prev[k]) { S.prev[k] = { loading: true }; rpc('email_marketing_preview', { brand_: brand, subject_: subject || '', preview_text_: pre || '', body_text_: body || '', design_: design || null }).then(function (r) { S.prev[k] = r || {}; paint(); }, function () { S.prev[k] = { failed: true }; paint(); }); }
     return S.prev[k];
   }
   function fromLine(c) { var a = alias(c && c.from_alias_id, c && c.brand_domain); return a ? a.name + ' <' + a.address + '>' : 'Your default address'; }
@@ -104,14 +123,14 @@
     var rows = (S.d.campaigns || []).filter(function (c) { return S.list === 'archived' ? c.status === 'archived' : c.status !== 'archived'; });
     return backBtn('Back', 'home') + '<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Campaigns</h3>' +
       (S.d.can_manage ? '<button type="button" class="btn small" data-em-new>New campaign</button>' : '') + '</div>' +
-      '<div class="row" style="gap:6px"><button type="button" class="btn small ' + (S.list === 'archived' ? 'ghost' : '') + '" data-em-filter="">Current</button><button type="button" class="btn small ' + (S.list === 'archived' ? '' : 'ghost') + '" data-em-filter="archived">Archived</button></div>' +
+      '<div class="row mk-xrow lz-scrollrow" role="toolbar" aria-label="Show campaigns"><button type="button" class="btn small ' + (S.list === 'archived' ? 'ghost' : '') + '" data-em-filter="">Current</button><button type="button" class="btn small ' + (S.list === 'archived' ? '' : 'ghost') + '" data-em-filter="archived">Archived</button></div>' +
       (rows.length ? H().list(rows.map(item)) : '<div class="card"><p class="muted" style="margin:0">' + (S.list === 'archived' ? 'Nothing archived.' : 'No campaigns yet.') + '</p></div>');
   }
 
   // What the email looks like: the same HTML the campaign-send function sends, in the company's brand kit.
   function preview(c) {
-    var p = preview2('c' + c.id, c.brand_domain || mainDomain(), c.subject, c.preview_text, c.body_text);
-    if (p.html) return '<div class="muted" style="font-size:12.5px;margin:0 0 6px;overflow-wrap:anywhere">From ' + esc(fromLine(c)) + '<br><b style="color:var(--text)">' + esc(p.subject || c.subject || 'No subject yet') + '</b></div>' + frame(p.html, 560);
+    var p = preview2('c' + c.id, c.brand_domain || mainDomain(), c.subject, c.preview_text, c.body_text, c.design_id);
+    if (p.html) return '<div class="muted" style="font-size:12.5px;margin:0 0 6px;overflow-wrap:anywhere">From ' + esc(fromLine(c)) + '<br><b style="color:var(--text)">' + esc(p.subject || c.subject || 'No subject yet') + '</b></div>' + frame(withPic(p.html, p.picture_path), c.design_id ? 760 : 560);
     return plainPreview(c);
   }
   function plainPreview(c) {
@@ -148,7 +167,7 @@
       if ((c.status === 'scheduled' || c.status === 'sending') && d.can_send) rows.push('<button type="button" class="btn small ghost" data-em-stop>' + (c.status === 'scheduled' ? 'Cancel the schedule' : 'Stop sending') + '</button>');
       if (d.can_manage && (c.status === 'sent' || open)) rows.push('<button type="button" class="btn small ghost" data-em-copy>Make a copy</button>');
       if (d.can_manage && open) rows.push('<button type="button" class="btn small ghost" data-em-archive>Archive</button>');
-      if (rows.length) h += '<div class="row" style="gap:8px;flex-wrap:wrap">' + rows.join('') + '</div>';
+      if (rows.length) h += '<div class="row mk-xrow lz-scrollrow" role="toolbar" aria-label="Campaign actions">' + rows.join('') + '</div>';
       if (open && !d.can_send) h += '<p class="muted" style="margin:0;font-size:13px">Someone with the right \u201cSend email campaigns\u201d sends the test and presses Send. The owner gives that right in Position catalogue.</p>';
       if (open && d.can_send && !c.eligible_count) h += '<p class="muted" style="margin:0;font-size:13px">Nobody in this list has agreed to get emails yet. Mark people as agreed in People and lists.</p>';
     }
@@ -168,6 +187,14 @@
       '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" type="submit"' + (S.busy ? ' disabled' : '') + '>Schedule it</button><button type="button" class="btn ghost" data-em-confirm="">Not now</button></div></form>';
   }
 
+  function picField(c) {
+    var list = pics(), cur = S.picPick !== undefined ? S.picPick : (c.design_id || null), p = picOf(cur), u = p ? picUrl(p.thumb_path || p.path) : null;
+    if (!list.length) return '<p class="muted" style="margin:0;font-size:13px">A picture from Design Studio can go at the top of the email. None is approved yet: approve a design in Creative Hub, Design Studio, then come back.</p>';
+    return '<label>Picture at the top <span class="muted" style="font-weight:400">\u00b7 optional, approved designs from Design Studio</span><select name="design" data-em-pic>' +
+      '<option value="">No picture</option>' + list.map(function (x) { return '<option value="' + x.id + '"' + (x.id === cur ? ' selected' : '') + '>' + esc(x.title) + '</option>'; }).join('') + '</select></label>' +
+      (p ? '<div class="row" style="gap:10px;align-items:center">' + (u ? '<img src="' + esc(u) + '" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)">' : '<span class="muted" style="font-size:13px">Loading the picture\u2026</span>') +
+        '<span class="muted" style="font-size:13px">It shows above the message, in every email of this campaign.</span></div>' : '');
+  }
   function campaignForm() {
     var c = S.edit || {}, d = S.d, dom = c.brand_domain || mainDomain(), lists = (d.lists || []).filter(function (l) { return !l.brand_domain || l.brand_domain === dom; });
     var al = aliasesFor(dom), dflt = alias(null, dom), pick = (al.filter(function (a) { return a.id === c.from_alias_id; })[0] || dflt || {}).id;
@@ -180,6 +207,7 @@
       '<label>Who gets it<select name="tag"><option value="">Everyone who agreed</option>' + lists.map(function (l) { return '<option value="' + esc(l.tag) + '"' + (l.tag === c.audience_tag ? ' selected' : '') + '>' + esc(l.tag) + ' (' + l.agreed + ' agreed)</option>'; }).join('') + '</select></label>' +
       '<label>Subject<input name="subject" required maxlength="200" value="' + esc(c.subject || '') + '"></label>' +
       '<label>Preview line <span class="muted" style="font-weight:400">· optional, shown after the subject in the inbox</span><input name="preview" maxlength="240" value="' + esc(c.preview_text || '') + '"></label>' +
+      picField(c) +
       '<label>Message<textarea name="body" required rows="10" maxlength="30000">' + esc(c.body_text || '') + '</textarea></label>' +
       '<p class="muted" style="margin:0;font-size:12.5px">Write {name} where you want the person\u2019s first name. Leave an empty line between paragraphs. Web links become clickable. The unsubscribe line is added for you.</p>' +
       '<div class="row" style="gap:8px;align-items:center"><button class="btn" type="submit">Save</button></div>' + msg() + '</form>';
@@ -193,9 +221,10 @@
     return backBtn('Back', 'home') + '<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">People and lists</h3>' +
       '<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn small" data-em-contact-new>Add a person</button><button type="button" class="btn small ghost" data-em-clients' + (S.busy ? ' disabled' : '') + '>Bring in HQ clients</button></div></div>' +
       '<p class="muted" style="margin:0;font-size:13.5px">Mark someone as agreed only when they said yes to getting your emails, and write down how. Clients you bring in wait for their OK and get nothing until then.</p>' + msg() +
-      (brands().length > 1 ? '<div class="row" role="group" aria-label="Show company" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn small ' + (cb ? 'ghost' : '') + '" data-em-cbrand="">All companies</button>' +
+      (brands().length > 1 ? '<div class="row mk-xrow lz-scrollrow" role="toolbar" aria-label="Show company"><button type="button" class="btn small ' + (cb ? 'ghost' : '') + '" data-em-cbrand="">All companies</button>' +
         brands().map(function (x) { return '<button type="button" class="btn small ' + (cb === x.domain ? '' : 'ghost') + '" data-em-cbrand="' + esc(x.domain) + '">' + esc(x.brand) + '</button>'; }).join('') + '</div>' : '') +
-      (lists.length ? '<div class="row" role="group" aria-label="Show list" style="gap:6px;flex-wrap:wrap">' + chip('', 'Everyone') + lists.map(function (l) { return chip(l.tag, l.tag + ' (' + l.contacts + ')'); }).join('') + '</div>' : '') +
+      (lists.length > 5 ? '<label style="max-width:360px">Show list<select data-em-listpick><option value="">Everyone</option>' + lists.map(function (l) { return '<option value="' + esc(l.tag) + '"' + (f === l.tag ? ' selected' : '') + '>' + esc(l.tag + ' (' + l.contacts + ')') + '</option>'; }).join('') + '</select></label>'
+        : lists.length ? '<div class=\"row mk-xrow lz-scrollrow\" role=\"toolbar\" aria-label="Show list">' + chip('', 'Everyone') + lists.map(function (l) { return chip(l.tag, l.tag + ' (' + l.contacts + ')'); }).join('') + '</div>' : '') +
       (shown.length ? H().list(shown.map(function (c) { return { attrs: 'data-em-contact="' + c.id + '"', title: c.display_name || c.email, pill: pill(CS, c.consent_status), sub: (brands().length > 1 ? brandName(c.brand_domain) + ' · ' : '') + (c.display_name ? c.email + ' · ' : '') + ((c.tags || []).join(', ') || 'No list') }; }))
         : '<div class="card"><p class="muted" style="margin:0">No people yet.</p></div>');
   }
@@ -331,9 +360,9 @@
     else if (t.dataset.emOup) { S.sample = t.dataset.emOup; go('oupreview'); }
     else if (t.dataset.emOuset) { var q = t.dataset.emOuset.split(':'); S.busy = true; paint();
       rpc('ou_switch', { business_: q[0], on_: q[1] === 'on' }).then(function (r) { return loadOu().then(function () { S.busy = false; S.confirm = null; S.note = r && r.enabled ? 'Order updates are on. Buyers of new orders get emails from now on.' : 'Order updates are off.'; paint(); }); }, fail); }
-    else if (t.hasAttribute('data-em-new')) { S.edit = { brand_domain: S.cbrand || mainDomain() }; go('edit'); }
+    else if (t.hasAttribute('data-em-new')) { S.edit = { brand_domain: S.cbrand || mainDomain() }; S.picPick = undefined; go('edit'); }
     else if (t.dataset.emOpen) { S.cur = camp(t.dataset.emOpen); go('campaign'); }
-    else if (t.hasAttribute('data-em-edit')) { S.edit = c; go('edit'); }
+    else if (t.hasAttribute('data-em-edit')) { S.edit = c; S.picPick = undefined; go('edit'); }
     else if (t.hasAttribute('data-em-filter')) { S.list = t.dataset.emFilter; paint(); }
     else if (t.hasAttribute('data-em-confirm')) { S.confirm = t.dataset.emConfirm || null; S.note = ''; paint(); }
     else if (t.hasAttribute('data-em-retry')) open();
@@ -341,6 +370,7 @@
     else if (t.hasAttribute('data-em-send')) { S.busy = true; paint(); rpc('email_marketing_send', { campaign_id_: c.id, at_: null }).then(function (r) { return after('Sending started. ' + spread(r.people)); }, fail); }
     else if (t.hasAttribute('data-em-stop')) { S.busy = true; rpc('email_marketing_cancel', { campaign_id_: c.id }).then(function (r) { return after(r.not_sent ? r.not_sent + ' emails were stopped before they went.' : 'Stopped.'); }, fail); }
     else if (t.hasAttribute('data-em-copy')) { rpc('email_marketing_campaign_save', { campaign_id_: null, name_: (c.name + ' (copy)').slice(0, 140), subject_: c.subject, preview_text_: c.preview_text || '', body_text_: c.body_text, audience_tag_: c.audience_tag || '', status_: 'draft', from_alias_: c.from_alias_id || null, brand_: c.brand_domain || null })
+      .then(function (id) { return (c.design_id ? rpc('email_marketing_campaign_picture', { campaign_id_: id, design_id_: c.design_id }).catch(function () {}) : Promise.resolve()).then(function () { return id; }); })
       .then(function (id) { return load().then(function () { S.cur = camp(id); S.note = 'Copy made. Send yourself a test before sending it.'; S.view = 'campaign'; paint(); }); }, fail); }
     else if (t.hasAttribute('data-em-archive')) { rpc('email_marketing_campaign_save', { campaign_id_: c.id, name_: c.name, subject_: c.subject, preview_text_: c.preview_text || '', body_text_: c.body_text, audience_tag_: c.audience_tag || '', status_: 'archived', from_alias_: c.from_alias_id || null, brand_: c.brand_domain || null })
       .then(function () { return after('Archived.', 'campaigns'); }, fail); }
@@ -355,7 +385,8 @@
       e.preventDefault(); v = Object.fromEntries(new FormData(f)); var c = S.edit || {};
       rpc('email_marketing_campaign_save', { campaign_id_: c.id || null, name_: v.name, subject_: v.subject, preview_text_: v.preview || '', body_text_: v.body, audience_tag_: v.tag || '', status_: 'draft',
         from_alias_: v.from_alias ? Number(v.from_alias) : ((alias(null, v.brand || c.brand_domain || mainDomain()) || {}).id || null), brand_: v.brand || c.brand_domain || mainDomain() })
-        .then(function (id) { return load().then(function () { S.cur = camp(id); S.edit = null; S.view = 'campaign'; S.note = 'Saved. Send yourself a test next.'; paint(); }); }, fail);
+        .then(function (id) { var want = v.design ? Number(v.design) : null; return (want !== (c.design_id || null) ? rpc('email_marketing_campaign_picture', { campaign_id_: id, design_id_: want }) : Promise.resolve()).then(function () { return id; }); })
+        .then(function (id) { S.picPick = undefined; return load().then(function () { S.cur = camp(id); S.edit = null; S.view = 'campaign'; S.note = 'Saved. Send yourself a test next.'; paint(); }); }, fail);
     } else if (f.id === 'em-schedule') {
       e.preventDefault(); v = new FormData(f).get('at'); var at = new Date(v);
       if (isNaN(at) || at.getTime() < Date.now() + 120e3) { S.note = 'Choose a time at least a few minutes from now.'; paint(); return; }
@@ -370,6 +401,10 @@
   });
 
   // picking another company in the campaign form keeps what was typed and shows that company's addresses and lists
+  document.addEventListener('change', function (e) { // a long list of lists shows as a dropdown (1 Jan 2027)
+    var t = e.target; if (t && t.hasAttribute && t.hasAttribute('data-em-listpick')) { S.list = t.value; paint(); }
+    if (t && t.hasAttribute && t.hasAttribute('data-em-pic')) { var f = t.form, v = Object.fromEntries(new FormData(f)); S.edit = Object.assign({}, S.edit || {}, { name: v.name, subject: v.subject, preview_text: v.preview, body_text: v.body, audience_tag: v.tag || '' }); S.picPick = v.design ? Number(v.design) : null; paint(); }
+  });
   document.addEventListener('change', function (e) {
     var t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-em-brand-pick')) return;
     var f = t.form, v = Object.fromEntries(new FormData(f)), c = S.edit || {};

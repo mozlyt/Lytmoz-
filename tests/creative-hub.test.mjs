@@ -74,7 +74,7 @@ test("Creative House home has design and video templates; website templates stay
   assert.match(ch, /data-ch-go="design:ready"/);
   assert.doesNotMatch(ch, /wb:templates|Website templates|LZSiteTemplates/, "website templates stay in Website Builder only");
   assert.match(wb, /sub === 'templates' && window\.LZSiteEditor \? 'tpl'/);
-  for (const v of ["design-core.js?v=2", "design-app.js?v=4", "creative-app.js?v=10", "websites-app.js?v=9", "studio.js?v=12"]) assert.ok(admin.includes("assets/" + v), v);
+  for (const v of ["design-core.js?v=2", "design-app.js?v=4", "creative-app.js?v=10", "websites-app.js?v=10", "studio.js?v=12"]) assert.ok(admin.includes("assets/" + v), v);
 });
 
 test("video templates are finished editor projects with empty places for the person's own photos", () => {

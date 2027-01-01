@@ -68,5 +68,19 @@ reset role;
 create temp table hook2 as select public.lytmoz_connect('site_1', (select val from v where k='fp'), 'https://rfcyjjtujrgzneokjfmd.supabase.co/functions/v1/biz-hook') as fp;
 select pg_temp.c('kit: running the line again makes a new hook key, same Vault entry', (select h.fp <> (select fp from hook) from hook2 h) and (select count(*) = 1 from vault.secrets where name = 'lytmoz_hook'));
 
+
+-- products and the public catalogue (1 Jan 2027)
+insert into public.shop_products (name, price, photo, category, status, sort) values
+  ('Massage gun', 200, 'https://cdn.example.net/gun.jpg', 'Wellness', 'visible', 1),
+  ('Old oil', 10, null, 'Oils', 'hidden', 2),
+  ('Neck massager', 350, null, 'Wellness', 'out_of_stock', 3);
+set role anon;
+select pg_temp.c('catalogue: the public key can read it', (select jsonb_array_length(public.shop_catalogue()) = 2));
+select pg_temp.c('catalogue: hidden products stay out, out of stock is marked', (select public.shop_catalogue() -> 1 ->> 'status' = 'out_of_stock' and public.shop_catalogue() -> 0 ->> 'name' = 'Massage gun'));
+select pg_temp.t('catalogue: the public key can''t read the table itself', $q$select count(*) from public.shop_products$q$, 'permission denied');
+select pg_temp.t('catalogue: the public key can''t add products', $q$insert into public.shop_products (name) values ('x')$q$, 'permission denied');
+reset role;
+select pg_temp.t('catalogue: a photo must be https', $q$insert into public.shop_products (name, photo) values ('x', 'http://a.com/x.jpg')$q$, 'check');
+
 select case when ok then 'ok   ' else 'FAIL ' end || name from r order by n;
 select count(*) filter (where ok) || '/' || count(*) || ' passed' from r;

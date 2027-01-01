@@ -13,6 +13,18 @@ const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ORIGINS = ["https://lytmoz.com", "https://www.lytmoz.com"];
 const admin = createClient(URL_, SERVICE, { auth: { persistSession: false } });
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// A campaign picture stays in the private hq-design bucket; each email links to it with a signed link that lasts two years.
+const PIC_SECONDS = 60 * 60 * 24 * 365 * 2;
+async function addPictures(items: any[]) {
+  const urls = new Map<string, string | null>();
+  for (const it of items) {
+    const p = typeof it?.picture_path === "string" ? it.picture_path : "";
+    if (!p) continue;
+    if (!urls.has(p)) { const { data } = await admin.storage.from("hq-design").createSignedUrl(p, PIC_SECONDS); urls.set(p, data?.signedUrl || null); }
+    it.picture = urls.get(p);
+  }
+  return items;
+}
 
 function cors(req: Request) {
   const o = req.headers.get("origin") || "";
@@ -39,7 +51,7 @@ Deno.serve(async (req) => {
     const keyFor = async (p: string) => { if (!keys.has(p)) { const { data } = await admin.rpc("integration_secret", { provider_: p }); keys.set(p, (data as string) || null); } return keys.get(p)!; };
     const { data: claim, error } = await admin.rpc("em_claim", { max_: 50 });
     if (error) return json(req, { error: error.message }, 500);
-    const items = Array.isArray(claim?.items) ? claim.items : [];
+    const items = await addPictures(Array.isArray(claim?.items) ? claim.items : []);
     const results: any[] = [];
     for (const [p, list] of byProvider(items)) {
       const key = await keyFor(p);
@@ -79,7 +91,8 @@ Deno.serve(async (req) => {
     const prov = /^[a-z_]{2,40}$/.test(String(t.provider || "")) ? String(t.provider) : "resend";
     const { data: key } = await admin.rpc("integration_secret", { provider_: prov });
     if (!key) return json(req, { error: "This company's email is not connected yet. The owner adds its Resend key." }, 400);
-    const r = await sendOne(fetch as any, key as string, { ...t, send_id: 0, subject: "[Test] " + t.subject });
+    const [tt] = await addPictures([{ ...t }]);
+    const r = await sendOne(fetch as any, key as string, { ...tt, send_id: 0, subject: "[Test] " + t.subject });
     await admin.rpc("em_test_done", { campaign_id_: id, to_: t.to, ok_: r.ok, provider_id_: r.provider_id || null, error_: r.error || null });
     return r.ok ? json(req, { ok: true, to: t.to }) : json(req, { error: r.error }, 502);
   }

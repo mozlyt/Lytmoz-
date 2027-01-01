@@ -40,6 +40,9 @@ button[disabled]{opacity:.6}.err{color:#F09A8A}.card{border:1px solid #2A2622;bo
       f.appendChild(field('Email','email','email',{maxLength:254,autocomplete:'email'}));
       f.appendChild(field('Phone or WhatsApp','phone','tel',{maxLength:40,autocomplete:'tel'}));
       f.appendChild(el('p','muted','Give your email or phone number so the organisers can reach you.'));
+      // "keep me posted" (1 Jan 2027): a tick here is the person's own yes to Lytmoz's emails; it needs an email
+      var kl=el('label','keep');kl.style.cssText='display:flex;flex-direction:row;gap:10px;align-items:flex-start;font-weight:400;cursor:pointer';var kb=el('input');kb.type='checkbox';kb.name='keep';kb.value='1';kb.style.cssText='width:22px;height:22px;min-height:0;margin:2px 0 0;padding:0;flex:none;accent-color:#C98A5E';
+      kl.appendChild(kb);kl.appendChild(el('span',null,'Keep me posted by email about news and other events. I can unsubscribe at any time.'));f.appendChild(kl);
     } else {
       (d.questions||[]).forEach(function(qn,i){f.appendChild(field(qn.prompt,'q'+i,'textarea',{rows:3,maxLength:3000}));});
       var rl=el('label',null,'Overall rating');var sel=el('select');sel.name='rating';[['','No rating'],['5','5 · Excellent'],['4','4 · Good'],['3','3 · Fair'],['2','2 · Poor'],['1','1 · Very poor']].forEach(function(o){var op=el('option',null,o[1]);op.value=o[0];sel.appendChild(op);});rl.appendChild(sel);f.appendChild(rl);
@@ -50,7 +53,7 @@ button[disabled]{opacity:.6}.err{color:#F09A8A}.card{border:1px solid #2A2622;bo
     var msg=el('p','err');msg.setAttribute('role','status');var btn=el('button',null,kind==='event'?'Sign me up':'Send my answers');btn.type='submit';f.appendChild(msg);f.appendChild(btn);box.appendChild(f);
     f.addEventListener('submit',function(ev){ev.preventDefault();msg.textContent='';var v=Object.fromEntries(new FormData(f));
       var call;
-      if(kind==='event'){if(!v.email.trim()&&!v.phone.trim()){msg.textContent='Enter your email or phone number.';return;}call=sb.rpc('pub_event_signup',{key_:key,name_:v.name,email_:v.email,phone_:v.phone});}
+      if(kind==='event'){if(!v.email.trim()&&!v.phone.trim()){msg.textContent='Enter your email or phone number.';return;}if(v.keep&&!v.email.trim()){msg.textContent='Enter your email so we can keep you posted.';return;}var a={key_:key,name_:v.name,email_:v.email,phone_:v.phone};if(v.keep)a.keep_posted_=true;call=sb.rpc('pub_event_signup',a);}
       else{var ans={};(d.questions||[]).forEach(function(qn,i){ans[qn.prompt]=v['q'+i]||'';});call=sb.rpc('pub_survey_answer',{key_:key,name_:v.name,email_:v.email,answers_:ans,rating_:v.rating?Number(v.rating):null,feedback_:v.feedback});}
       btn.disabled=true;
       call.then(function(r){if(r.error){btn.disabled=false;msg.textContent=r.error.message||'Something went wrong. Please try again.';return;}

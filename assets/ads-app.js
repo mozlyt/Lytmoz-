@@ -61,7 +61,7 @@
       '<div class="card" style="flex:1 1 110px;padding:12px"><small class="muted">Running</small><div style="font-size:26px;font-weight:700">' + running + '</div></div>' +
       '<div class="card" style="flex:1 1 110px;padding:12px"><small class="muted">Leads so far</small><div style="font-size:26px;font-weight:700">' + leads.toLocaleString() + '</div></div>' +
       (d.money ? '<div class="card" style="flex:1 1 110px;padding:12px"><small class="muted">Spent (cedi campaigns)</small><div style="font-size:26px;font-weight:700">' + money(spent, 'GHS') + '</div></div>' : '') + '</div>';
-    var bar = '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">' + (d.record ? '<button type="button" class="btn small" data-as-new>New campaign</button>' : '') +
+    var bar = '<div class="row mk-xrow lz-scrollrow" role="toolbar" aria-label="Ad campaigns">' + (d.record ? '<button type="button" class="btn small" data-as-new>New campaign</button>' : '') +
       '<button type="button" class="btn small ' + (S.filter === 'active' ? '' : 'ghost') + '" data-as-filter="active">Current</button><button type="button" class="btn small ' + (S.filter === 'all' ? '' : 'ghost') + '" data-as-filter="all">All, with ended</button></div>';
     var note = d.money ? '' : '<p class="muted" style="margin:0;font-size:13px">Budgets and money spent are the client\'s money, so they show only to people the owner gives the money right.</p>';
     return head + bar + note + (list.length ? list.map(function (c) { return card(c, d); }).join('') : '<div class="card"><p class="muted" style="margin:0">No campaigns yet.' + (d.record ? ' Add the first one with New campaign.' : '') + '</p></div>');

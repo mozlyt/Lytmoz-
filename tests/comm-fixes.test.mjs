@@ -31,3 +31,10 @@ test('the bell counts unread email conversations and unread alerts, and rechecks
   assert.ok(mail.includes('function bell() { if (window.LZHQ && LZHQ.bell) LZHQ.bell(); }') && nc.includes('LZHQ.bell()'));
   assert.ok(admin.includes('assets/mail-app.js?v=10') && admin.includes('assets/notifications-center-app.js?v=3'));
 });
+
+test('buttons sit in one row that scrolls sideways, and longer choices are dropdowns', () => {
+  const kb = read('assets/knowledge-app.js');
+  assert.ok(mail.includes('flex-wrap:nowrap;overflow-x:auto') && kb.includes('flex-wrap:nowrap;overflow-x:auto'));
+  assert.ok(mail.includes('data-mail-show-pick') && mail.includes('data-mail-alias-pick') && kb.includes('data-kb-catsel'));
+  assert.ok(admin.includes('assets/knowledge-app.js?v=2'));
+});

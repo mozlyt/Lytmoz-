@@ -53,6 +53,11 @@ ok('Knowledge opens when tapped', kbShown.includes('Welcome to Lytmoz'), kbShown
 ok('Knowledge: no sideways scroll', await noSide(pg));
 await pg.evaluate(() => window.scrollTo(0, 0)); await wait(300);
 await pg.screenshot({ path: OUT + '/1-knowledge-opens.png' });
+const kr = await pg.evaluate(() => { var r = document.querySelector('#kb-root [role="toolbar"]'); return r ? { h: r.getBoundingClientRect().height, sel: !!r.querySelector('select[data-kb-catsel]') } : null; });
+ok('Knowledge: categories are a dropdown on one line', kr && kr.sel && kr.h < 70, JSON.stringify(kr));
+await pg.evaluate(() => { var x = document.querySelector('#kb-root select[data-kb-catsel]'); x.value = 'mine'; x.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(500);
+ok('Knowledge: picking My drafts shows only drafts', await pg.evaluate(() => { var t = document.getElementById('kb-root').innerText; return t.includes('Build your first site') && !t.includes('How to answer a client email'); }));
+await pg.evaluate(() => { var x = document.querySelector('#kb-root select[data-kb-catsel]'); x.value = 'all'; x.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(500);
 // 2. Email & Inbox opens straight to the Inbox
 await go(pg, 'mail'); await wait(1500);
 let mt = await pg.evaluate(() => (document.getElementById('mail-root') || {}).innerText || '');
@@ -60,6 +65,14 @@ ok('Email & Inbox opens on the Inbox', mt.includes('Akosua Darko') && mt.include
 ok('Inbox: no sideways scroll', await noSide(pg));
 await pg.evaluate(() => window.scrollTo(0, 0)); await wait(300);
 await pg.screenshot({ path: OUT + '/2-inbox-opens-first.png' });
+const row = await pg.evaluate(() => { var r = document.querySelector('#mail-root [role="toolbar"]'); return r ? { h: r.getBoundingClientRect().height, sw: r.scrollWidth, cw: r.clientWidth, sel: !!r.querySelector('select[data-mail-show-pick]') } : null; });
+ok('Inbox buttons sit on one line that scrolls sideways', row && row.h < 70 && row.sw > row.cw, JSON.stringify(row));
+ok('Open, Waiting, Mine and Done is a dropdown', row && row.sel, JSON.stringify(row));
+await pg.evaluate(() => { var r = document.querySelector('#mail-root [role="toolbar"]'); r.scrollLeft = r.scrollWidth; }); await wait(300);
+await pg.screenshot({ path: OUT + '/2b-inbox-row-scrolled.png', clip: { x: 0, y: 250, width: 390, height: 300 } });
+await pg.evaluate(() => { var x = document.querySelector('#mail-root select[data-mail-show-pick]'); x.value = 'mine'; x.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(700);
+ok('picking Mine from the dropdown asks for Mine', await pg.evaluate(() => window.__RPC.some(function (r) { return r[0] === 'mail_convs' && r[1] && r[1].show_ === 'mine'; })));
+await pg.evaluate(() => { var x = document.querySelector('#mail-root select[data-mail-show-pick]'); x.value = 'open'; x.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(700);
 // 3. Settings holds the rest, with a way back
 await tap(pg, '#mail-root [data-mail-home]'); await wait(800);
 mt = await pg.evaluate(() => (document.getElementById('mail-root') || {}).innerText || '');

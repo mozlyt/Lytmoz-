@@ -24,7 +24,10 @@
   var chips=[['all','All']].concat((d.categories||[]).map(function(c){return [String(c.id),c.name];}));
   if(d.can_write||d.can_manage)chips.push(['mine','My drafts']);if(d.can_manage)chips.push(['archived','Archived']);
   var shown=arts.filter(function(a){if(S.cat==='mine')return a.status==='draft';if(S.cat==='archived')return a.status==='archived';if(a.status==='archived')return false;return S.cat==='all'||String(a.category_id)===S.cat;});
-  var top='<div class="row between" style="gap:8px;flex-wrap:wrap"><div class="row" style="gap:6px;flex-wrap:wrap">'+chips.map(function(c){return '<button class="btn small '+(S.cat===c[0]?'':'ghost')+'" data-kb-cat="'+esc(c[0])+'">'+esc(c[1])+'</button>';}).join('')+'</div>'+(d.can_write?'<button class="btn small" data-kb-new>New article</button>':'')+'</div>';
+  // One row that scrolls sideways; more than two choices are a dropdown (1 Jan 2027).
+  var pick=chips.length>2?'<label style="flex:none;display:flex"><span class="sr">Show articles</span><select data-kb-catsel aria-label="Show articles" style="width:auto;min-width:0;padding:7px 30px 7px 12px;border-radius:999px;font-size:14px">'+chips.map(function(c){return '<option value="'+esc(c[0])+'"'+(S.cat===c[0]?' selected':'')+'>'+esc(c[1])+'</option>';}).join('')+'</select></label>'
+   :chips.map(function(c){return '<button class="btn small '+(S.cat===c[0]?'':'ghost')+'" data-kb-cat="'+esc(c[0])+'">'+esc(c[1])+'</button>';}).join('');
+  var top='<style>.kb-xrow>*{flex:none;white-space:nowrap}.kb-xrow::-webkit-scrollbar{display:none}</style><div class="row kb-xrow" role="toolbar" aria-label="Knowledge" style="gap:8px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;align-items:center;padding:2px 2px 6px;margin:0 -2px">'+pick+(d.can_write?'<button class="btn small" data-kb-new>New article</button>':'')+'</div>';
   var cats=d.can_manage?'<form id="kb-catf" class="card row" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label style="flex:1;min-width:160px">New category<input name="name" required minlength="2" maxlength="60" placeholder="Client care"></label><button class="btn small ghost">Add category</button><p class="msg" role="status" hidden style="width:100%"></p></form>':'';
   var guide='<div class="card row between" style="gap:8px;flex-wrap:wrap"><span class="muted">Looking for what a button in HQ does?</span><button type="button" class="btn small ghost" data-go="help">How HQ works</button></div>';
   return search+top+(shown.length?'<div class="stack">'+shown.map(card).join('')+'</div>':'<div class="card"><p class="muted" style="margin:0">'+(arts.length?'Nothing here yet.':'No articles yet.'+(d.can_write?' Tap New article to write the first one.':' Articles your team writes will show here.'))+'</p></div>')+cats+guide;
@@ -69,5 +72,6 @@
   else if(f.id==='kb-catf'){e.preventDefault();v=Object.fromEntries(new FormData(f));rpc('kb_category_add',{name_:v.name}).then(function(){UI.ok('Category added.');}).then(load).then(paint).catch(function(x){fail(f,x);});}
   else if(f.id==='kb-edit'){e.preventDefault();v=Object.fromEntries(new FormData(f));var id=S.edit&&S.edit.id||null;
    rpc('kb_article_save',{id_:id,title_:v.title,body_:v.body,category_id_:v.category?Number(v.category):null,tags_:tagList(v.tags)}).then(function(newId){S.edit=null;UI.ok(id?'Changes saved.':'Draft saved.');return load().then(function(){return openArt(newId||id);});}).catch(function(x){fail(f,x);});}});
+ document.addEventListener('change',function(e){var t=e.target;if(!t||!t.hasAttribute||!t.hasAttribute('data-kb-catsel')||!root()||!root().contains(t))return;S.cat=t.value;paint();});
  window.LZKnowledge={open:open};
 })();

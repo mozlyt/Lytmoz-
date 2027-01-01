@@ -2,7 +2,7 @@
 // checks only (rules are tested in tests/db/connections_foundation_test.sql and tests/bridge).
 (function(){
 var orig=window.supabase.createClient, staff=window.__ROLE==='staff', JOB=window.__JOB||'order', ME=staff?'s1':'u1';
-var names={u1:'Mensah Augustus',s1:JOB==='order'?'Ama Mensah':'Esi Reception',s2:'Efua Orders'};
+var names={u1:'Mensah Augustus',s1:JOB==='order'?'Ama Mensah':JOB==='delivery'?'Akos Stock':'Esi Reception',s2:'Efua Orders'};
 function ago(h){return new Date(Date.now()-h*3600000).toISOString()}
 function ok(v){return Promise.resolve({data:v,error:null})} function err(m){return Promise.resolve({data:null,error:{message:m}})}
 var MOZ={orders:{label:'Customer orders',kind:'orders',app:19,id:'id',show:[['customer_phone','Phone'],['address','Address'],['delivery_method','Delivery'],['items','Items']],
@@ -12,25 +12,30 @@ var MOZ={orders:{label:'Customer orders',kind:'orders',app:19,id:'id',show:[['cu
  stock_orders:{label:'Franchise stock orders',kind:'business_orders',app:19,id:'id',show:[['reference','Reference'],['pieces','Pieces']],
    actions:[{key:'decide',label:'Confirm or reject',changes:true,args:{p_id:{type:'int',from:'id'},p_confirm:{type:'bool',label:'Confirm'},p_note:{type:'text',max:500,optional:true}}}],
    rows:[{id:7,franchise:'MOZLYT GH Madina',reference:'MS200A',pieces:30,status:'pending',amount:900,created_at:ago(30)}]},
+ deliveries:{label:'MOZLYT deliveries',kind:'deliveries',app:66,id:'id',show:[['needs','Needs'],['items','Items'],['address','Deliver to'],['customer_phone',"Customer's phone"],['rider','Rider'],['free_riders','Riders you can send it to'],['vehicle','Vehicle'],['stage_times','Times'],['franchise','Franchise'],['hq_note','Notes so far']],
+   actions:[{key:'send',label:'Send to a rider',changes:true,args:{p_id:{type:'int',from:'id'},p_phone:{type:'text',max:30,label:"The rider's phone number"}}},{key:'handled',label:'Problem handled',changes:true,args:{p_id:{type:'int',from:'id'},p_note:{type:'text',max:500,label:'What was done about it'}}}],
+   rows:[{id:61,title:'Abena Ofori · order #102',status:'new',needs_person:true,needs:'No rider yet',items:'Massage chair x1',address:'Tema Community 25',customer_phone:'0240000003',free_riders:'Kwame Mensah · 0245551111 (online), Esi Owusu · 0206667777',vehicle:'bike',franchise:'MOZLYT GH (GH)',fee:15,created_at:ago(0.4)},
+         {id:62,title:'Kofi Asante · order #98',status:'out',needs_person:true,needs:'Rider reported a problem: Customer not answering',items:'Massage gun x1',address:'Osu, Oxford Street',customer_phone:'0240000009',rider:'Kwame Mensah · 0245551111',vehicle:'bike',stage_times:'accepted 09:12 · picked up 09:40 · out 09:46',franchise:'MOZLYT GH (GH)',fee:20,created_at:ago(1.5)},
+         {id:63,title:'Yaw Boateng · order #101',status:'accepted',needs_person:false,needs:null,items:'Massage mat x2',address:'Madina',rider:'Esi Owusu · 0206667777',vehicle:'bike',stage_times:'accepted 10:02',franchise:'MOZLYT GH (GH)',fee:15,created_at:ago(0.7)}]},
  support:{label:'Customer chats',kind:'conversations',app:15,id:'user_id',show:[['last','Last message'],['phone','Phone']],
    actions:[{key:'open',label:'Open the conversation',changes:true,args:{p_user:{type:'uuid',from:'user_id'}}},{key:'reply',label:'Reply',changes:true,args:{p_user:{type:'uuid',from:'user_id'},p_body:{type:'text',max:1000,label:'Reply'}}}],
    rows:[{user_id:'00000000-0000-0000-0000-00000000cc01',name:'Kwame Buyer',phone:'0550000001',last:'Where is my order?',waiting:true,last_at:ago(2)}]}};
 var FARM={produce_orders:{label:'Produce orders',kind:'orders',app:19,id:'order_no',show:[['produce','Produce'],['kilos','Kilos']],
    actions:[{key:'step',label:'Move the order',changes:true,args:{p_order:{type:'int',from:'order_no'},p_step:{type:'choice',choices:['packed','collected','cancelled']}}}],
    rows:[{order_no:1,buyer:'Adwoa Market Stall',produce:'Tomatoes',kilos:50,stage:'placed',total:900,placed_at:ago(3)}]}};
-var BIZ={mozlyt:{name:'MOZLYT',parts:MOZ,title:{orders:'customer_name',stock_orders:'franchise',support:'name'},status:{orders:'status',stock_orders:'status'},at:{orders:'created_at',stock_orders:'created_at',support:'last_at'},amount:{orders:'total',stock_orders:'amount'}},
+var BIZ={mozlyt:{name:'MOZLYT',parts:MOZ,title:{orders:'customer_name',stock_orders:'franchise',support:'name',deliveries:'title'},status:{orders:'status',stock_orders:'status',deliveries:'status'},at:{orders:'created_at',stock_orders:'created_at',support:'last_at',deliveries:'created_at'},amount:{orders:'total',stock_orders:'amount',deliveries:'fee'}},
  farm:{name:'Green Valley Farm',parts:FARM,title:{produce_orders:'buyer'},status:{produce_orders:'stage'},at:{produce_orders:'placed_at'},amount:{produce_orders:'total'}}};
-var JOBS={order:['mozlyt.orders','farm.produce_orders'],reception:['mozlyt.support']};
+var JOBS={order:['mozlyt.orders','farm.produce_orders'],reception:['mozlyt.support'],delivery:['mozlyt.deliveries']};
 function can(b,p){return !staff||JOBS[JOB].indexOf(b+'.'+p)>=0}
 var THREAD=[{id:1,from_admin:false,body:'Where is my order?',created_at:ago(2)}];
 var cards=[], seq=1, hist={};
-function openOf(b,p,r){ if(p==='support') return r.waiting; var s=r.status||r.stage; return ['new','confirmed','paid','pending','placed','packed'].indexOf(s)>=0; }
+function openOf(b,p,r){ if(p==='support') return r.waiting; if(p==='deliveries') return r.needs_person; var s=r.status||r.stage; return ['new','confirmed','paid','pending','placed','packed'].indexOf(s)>=0; }
 function sync(b,p){ var B=BIZ[b],P=B.parts[p]; P.rows.forEach(function(r){ var sid=String(r[P.id]), c=cards.filter(function(x){return x.business===b&&x.part===p&&x.source_id===sid})[0], o=openOf(b,p,r);
    if(!c){ c={id:seq++,business:b,business_name:B.name,part:p,label:P.label,kind:P.kind,app_no:P.app,source_id:sid,opened_at:r[B.at[p]],due_at:new Date(new Date(r[B.at[p]]).getTime()+4*3600000).toISOString(),assigned_to:null,assignee:null,escalation:0,first_action_at:null}; cards.push(c); hist[c.id]=[{at:c.opened_at,event:'arrived',who:null,detail:{}}]; }
    c.title=r[B.title[p]]; c.status=B.status[p]?r[B.status[p]]:null; c.amount=B.amount[p]!=null?r[B.amount[p]]:null; if(c.open&&!o){c.closed_at=new Date().toISOString();hist[c.id].push({at:c.closed_at,event:'closed',detail:{}})} c.open=o; }); }
 function view(c){ var x=Object.assign({},c); x.mine=c.assigned_to===ME; x.overdue=c.open&&new Date(c.due_at)<new Date(); x.needs_cover=c.open&&c.assigned_to==='s2'; return x; }
 var F={
- bz_who:function(){ var parts=[]; Object.keys(BIZ).forEach(function(b){ Object.keys(BIZ[b].parts).forEach(function(p){ var P=BIZ[b].parts[p]; if(can(b,p)) parts.push({business:b,name:BIZ[b].name,part:p,label:P.label,kind:P.kind,app_no:P.app,app_name:P.app===19?'Sales':'Helpdesk',id_field:P.id,show:P.show,actions:P.actions}); }); }); return ok({owner:!staff,manager:!staff,parts:parts}); },
+ bz_who:function(){ var parts=[]; Object.keys(BIZ).forEach(function(b){ Object.keys(BIZ[b].parts).forEach(function(p){ var P=BIZ[b].parts[p]; if(can(b,p)) parts.push({business:b,name:BIZ[b].name,part:p,label:P.label,kind:P.kind,app_no:P.app,app_name:P.app===19?'Sales':P.app===66?'Shipping & Delivery':'Helpdesk',id_field:P.id,show:P.show,actions:P.actions}); }); }); return ok({owner:!staff,manager:!staff,parts:parts}); },
  wr_stats:function(a){ var mine=cards.filter(function(c){return c.open&&c.assigned_to===ME&&c.app_no===a.app_no_&&can(c.business,c.part)}).length, un=cards.filter(function(c){return c.open&&!c.assigned_to&&c.app_no===a.app_no_&&can(c.business,c.part)}).length;
    return ok({mine:mine,unassigned:un,overdue:cards.filter(function(c){return c.open&&c.app_no===a.app_no_&&new Date(c.due_at)<new Date()}).length,escalated:cards.filter(function(c){return c.open&&c.escalation&&c.app_no===a.app_no_}).length,done_today:0,first_action_minutes:12}); },
  wr_queue:function(a){ var v=a.view_; return ok(cards.filter(function(c){ if(!can(c.business,c.part)||(a.app_no_&&c.app_no!==a.app_no_)||(a.business_&&c.business!==a.business_)) return false; if(a.q_&&c.title.toLowerCase().indexOf(a.q_.toLowerCase())<0&&c.source_id!==a.q_) return false;
@@ -65,6 +70,8 @@ window.fetch=function(u,o){
     else if(b.action==='decide'){ if(b.args.p_confirm===null||b.args.p_confirm===undefined) res=[400,{error:'Choose yes or no for confirm.'}]; else { r.status=b.args.p_confirm?'confirmed':'rejected'; res=[200,{data:r.status,business:b.business,name:B.name}]; } }
     else if(b.action==='open'){ res=[200,{data:THREAD,business:b.business,name:B.name}]; }
     else if(b.action==='reply'){ if(!b.args.p_body) res=[400,{error:'Fill in body.'}]; else { THREAD.push({id:THREAD.length+1,from_admin:true,body:b.args.p_body,created_at:new Date().toISOString()}); r.waiting=false; res=[200,{data:THREAD,business:b.business,name:B.name}]; } }
+    else if(b.action==='send'){ var ph=String(b.args.p_phone||'').replace(/\D/g,'').slice(-9); if(ph.length<9) res=[400,{error:"Write the rider's phone number."}]; else if(ph!=='245551111'&&ph!=='206667777') res=[400,{error:'No approved rider of this franchise has that phone number.'}]; else { r.status='offered'; r.rider=ph==='245551111'?'Kwame Mensah · 0245551111':'Esi Owusu · 0206667777'; r.needs_person=false; r.needs=null; r.free_riders=null; r.hq_note='01 Jan 10:20 · '+names[ME]+' (Lytmoz HQ): sent it to '+r.rider.split(' · ')[0]; sync(b.business,b.part); res=[200,{data:r,business:b.business,name:B.name}]; } }
+    else if(b.action==='handled'){ if(!b.args.p_note||b.args.p_note.trim().length<3) res=[400,{error:'Write what was done about the problem.'}]; else { r.hq_note='01 Jan 10:25 · '+names[ME]+' (Lytmoz HQ): problem "Customer not answering" handled: '+b.args.p_note; r.needs_person=false; r.needs=null; sync(b.business,b.part); res=[200,{data:r,business:b.business,name:B.name}]; } }
     else if(b.action==='step'){ r.stage=b.args.p_step; res=[200,{data:{order_no:r.order_no,stage:r.stage},business:b.business,name:B.name}]; }
     else res=[403,{error:'That action is not allowed.'}];
     if(res[0]===200&&c){ c.first_action_at=c.first_action_at||new Date().toISOString(); if(!c.assigned_to){c.assigned_to=ME;c.assignee=names[ME];} hist[c.id].push({at:new Date().toISOString(),event:'action',who:names[ME],detail:{action:b.action}}); }

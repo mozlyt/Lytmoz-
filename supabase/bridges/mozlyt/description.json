@@ -1,6 +1,6 @@
 {
   "name": "MOZLYT",
-  "about": "Written from the MOZLYT door (supabase/bridges/mozlyt/door.sql, franchise-desk.sql and orders-bookings-desk.sql, franchise-kyc.sql) the way Studio will draft it: each part, the kind of work it is, how to list it and what may be done.",
+  "about": "Written from the MOZLYT door (supabase/bridges/mozlyt/door.sql, franchise-desk.sql and orders-bookings-desk.sql, franchise-kyc.sql, deliveries-desk.sql) the way Studio will draft it: each part, the kind of work it is, how to list it and what may be done.",
   "summary": {
     "fn": "lytmoz_summary"
   },
@@ -669,6 +669,127 @@
               "max": 500,
               "optional": true,
               "label": "Note to the applicant (needed to decline)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "deliveries",
+      "label": "MOZLYT deliveries",
+      "kind": "deliveries",
+      "target_minutes": 60,
+      "list": {
+        "fn": "lytmoz_deliveries",
+        "args": {
+          "p_status": {
+            "type": "choice",
+            "choices": [
+              "new",
+              "offered",
+              "accepted",
+              "to_pickup",
+              "picked_up",
+              "out",
+              "delivered",
+              "cancelled"
+            ],
+            "optional": true,
+            "label": "Status"
+          }
+        }
+      },
+      "item": {
+        "id": "id",
+        "title": "title",
+        "status": "status",
+        "at": "created_at",
+        "amount": "fee",
+        "open": {
+          "field": "needs_person",
+          "in": [
+            "true"
+          ]
+        },
+        "show": [
+          [
+            "needs",
+            "Needs"
+          ],
+          [
+            "items",
+            "Items"
+          ],
+          [
+            "address",
+            "Deliver to"
+          ],
+          [
+            "customer_phone",
+            "Customer's phone"
+          ],
+          [
+            "rider",
+            "Rider"
+          ],
+          [
+            "free_riders",
+            "Riders you can send it to"
+          ],
+          [
+            "vehicle",
+            "Vehicle"
+          ],
+          [
+            "stage_times",
+            "Times"
+          ],
+          [
+            "franchise",
+            "Franchise"
+          ],
+          [
+            "note",
+            "Customer's note"
+          ],
+          [
+            "hq_note",
+            "Notes so far"
+          ]
+        ]
+      },
+      "actions": [
+        {
+          "key": "send",
+          "label": "Send to a rider",
+          "fn": "lytmoz_delivery_send",
+          "changes": true,
+          "args": {
+            "p_id": {
+              "type": "int",
+              "from": "id"
+            },
+            "p_phone": {
+              "type": "text",
+              "max": 30,
+              "label": "The rider's phone number"
+            }
+          }
+        },
+        {
+          "key": "handled",
+          "label": "Problem handled",
+          "fn": "lytmoz_delivery_handled",
+          "changes": true,
+          "args": {
+            "p_id": {
+              "type": "int",
+              "from": "id"
+            },
+            "p_note": {
+              "type": "text",
+              "max": 500,
+              "label": "What was done about it"
             }
           }
         }

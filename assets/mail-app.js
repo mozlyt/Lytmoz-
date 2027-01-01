@@ -165,7 +165,7 @@
       .concat(c.can.read ? [['other', 'Other addresses' + (S.view !== 'sent' && c.other_unread ? ' · ' + c.other_unread : '')]] : []), S.alias || 'all') : '';
     var k = S.counts || {}, cnt = function (l, n) { return l + (n ? ' (' + n + ')' : ''); };
     var shows = S.view === 'inbox' && rd(c) ? sel('data-mail-show-pick', 'Show conversations', [['open', cnt('Open', k.open)], ['waiting', cnt('Waiting', k.waiting)], ['mine', cnt('Mine', k.mine)], ['done', 'Done']], S.show) : '';
-    var row = '<div class="row lz-xrow" style="gap:8px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;align-items:center;padding:2px 2px 6px;margin:0 -2px">';
+    var row = '<div class="row lz-xrow lz-scrollrow" style="gap:8px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;align-items:center;padding:2px 2px 6px;margin:0 -2px">';
     return '<style>.lz-xrow>*{flex:none;white-space:nowrap}.lz-xrow::-webkit-scrollbar{display:none}</style>' + row.replace('<div', '<div role="toolbar" aria-label="Email"') + (rd(c) ? b('inbox', 'Inbox', (c.counts || {}).unread) : '') + shows + addr + b('sent', 'Sent') +
       (c.can.send && c.ready ? '<button type="button" class="btn small" data-mail-write>Write</button>' : '') +
       (rd(c) && (c.ready || own(c)) && S.view !== 'sent' ? '<button type="button" class="btn small ghost" data-mail-sync' + (S.syncing ? ' disabled' : '') + '>' + (S.syncing ? 'Checking…' : 'Check for mail') + '</button>' : '') + '<button type="button" class="btn small ghost" data-mail-home>Settings</button></div>' +

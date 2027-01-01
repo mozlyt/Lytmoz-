@@ -30,7 +30,7 @@ test('handed-over chats: the owner\'s pick first, then customer service, then th
   assert.match(sql, /join public\.positions p on p\.id = a\.position_id and p\.code = 'csr'/);
   assert.match(sql, /union select p\.id from public\.profiles p where to_ is null and p\.role = 'admin'/);
   assert.match(mail, /a\.auto_to_name \? a\.auto_to_name \+ ' \(customer service\)' : 'the owner'/);
-  assert.match(admin, /assets\/mail-app\.js\?v=10/);
+  assert.match(admin, /assets\/mail-app\.js\?v=11/);
 });
 test('Head of Finance gets only the ordinary expenses right', () => {
   assert.match(sql, /select 'expenses\.record', p\.id,/);

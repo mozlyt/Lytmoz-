@@ -16,15 +16,6 @@
   var UIS = { inventory: LZ.ui.for('Inventory', 'box'), pos: LZ.ui.for('Point of Sale', 'register'), expenses: LZ.ui.for('Expenses', 'receipt'), money: LZ.ui.for('Money', 'calc') };
   function UI() { return UIS[S.panel]; }
   function rpc(fn, args) { return sb.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
-  // MOZLYT's product list, through the connected-business door (part "MOZLYT products", look-up only; 1 Jan 2027)
-  function bridge(body) {
-    return sb.auth.getSession().then(function (s) {
-      var h = { 'Content-Type': 'application/json', apikey: LZ.cfg.supabaseKey };
-      if (s.data.session) h.Authorization = 'Bearer ' + s.data.session.access_token;
-      return fetch(LZ.cfg.supabaseUrl + '/functions/v1/biz-bridge', { method: 'POST', headers: h, body: JSON.stringify(body) })
-        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'MOZLYT did not answer.'); return d.data; }); });
-    });
-  }
   function friendly(e) {
     var m = e && e.message || 'Something went wrong.';
     if (/schema cache|PGRST202|Could not find the function/i.test(m)) return 'This app needs its database update before it can be used.';
@@ -85,7 +76,7 @@
   }
   function invActions() {
     if (!can('stock')) return '';
-    return bar([btn('data-sm-act="stock-in"', '+ Stock in', true), btn('data-sm-act="stock-out"', 'Give to seller'), btn('data-sm-act="stock-return"', 'Seller return'), btn('data-sm-act="count"', 'Count stock'), btn('data-sm-act="from-business"', 'Add from MOZLYT'), btn('data-sm-act="product"', 'Add product')]);
+    return bar([btn('data-sm-act="stock-in"', '+ Stock in', true), btn('data-sm-act="stock-out"', 'Give to seller'), btn('data-sm-act="stock-return"', 'Seller return'), btn('data-sm-act="count"', 'Count stock'), btn('data-sm-act="product"', 'Add product')]);
   }
   function invOverview() {
     var fr = F(), ps = (S.data.products || []).filter(function (p) { return p.active; });
@@ -100,7 +91,7 @@
     var mv = (S.data.moves || []).slice(0, 8).map(function (m) { var p = prod(m.product_id); return { when: m.at, ref: p ? p.name : '', what: moveLabel(m), who: m.by, note: m.note }; });
     return k + fr.needs(needs, 'Every product is above its low-stock level.') + fr.section("Who's holding stock", ht, { count: holders.length }) + fr.section('Latest stock movements', fr.feed(mv, 'No stock has moved yet.'), { count: mv.length });
   }
-  function moveLabel(m) { if (m.source === 'order') return 'Sold online · ' + Math.abs(m.qty); return m.kind === 'in' ? 'Stock in · ' + m.qty : m.kind === 'out' ? 'Given to ' + (m.seller_name || 'seller') + ' · ' + m.qty : m.kind === 'return' ? 'Returned by ' + (m.seller_name || 'seller') + ' · ' + m.qty : 'Count adjustment · ' + (m.qty > 0 ? '+' : '') + m.qty; }
+  function moveLabel(m) { if (m.source === 'franchise') return 'To a franchise · ' + Math.abs(m.qty); return m.kind === 'in' ? 'Stock in · ' + m.qty : m.kind === 'out' ? 'Given to ' + (m.seller_name || 'seller') + ' · ' + m.qty : m.kind === 'return' ? 'Returned by ' + (m.seller_name || 'seller') + ' · ' + m.qty : 'Count adjustment · ' + (m.qty > 0 ? '+' : '') + m.qty; }
   function invProducts() {
     var fr = F(), cost = can('stock_view') && (S.data.products || []).some(function (p) { return p.cost != null; });
     var cols = [{ k: 'name', label: 'Product', html: function (p) { return '<b>' + esc(p.name) + '</b><span class="lzf-sub">' + esc(p.code) + (p.linked ? ' · from ' + esc(p.linked) : '') + (p.active ? '' : ' · not sold any more') + '</span>'; }, text: function (p) { return p.code + ' ' + p.name; } },
@@ -316,13 +307,12 @@
       lead: 'Know what is in the store, what sellers hold and when to buy more.',
       starts: st ? [{ attrs: 'data-sm-act="stock-in"', icon: 'plus', title: 'Record stock in', help: 'Stock you bought or made comes into the store.' },
         { attrs: 'data-sm-act="stock-out"', icon: 'person', title: 'Give to a seller', help: 'Stock goes out with a seller and stays the business\'s until sold.' },
-        { attrs: 'data-sm-act="count"', icon: 'list', title: 'Count stock', help: 'Check what is really here against the records.' },
-        { attrs: 'data-sm-act="from-business"', icon: 'folder', title: 'Add from MOZLYT', help: 'Pick a product from the MOZLYT shop list, with its prices.' }]
+        { attrs: 'data-sm-act="count"', icon: 'list', title: 'Count stock', help: 'Check what is really here against the records.' }]
         : [{ attrs: 'data-sm-tab="products"', icon: 'list', title: 'Products', help: 'Every product and how many are left.', count: ps.length },
           { attrs: 'data-sm-tab="moves"', icon: 'renew', title: 'Movements', help: 'Stock in, given out and returned.' }, { attrs: 'data-sm-tab="counts"', icon: 'doc', title: 'Counts', help: 'Every stock count and its difference.' }],
       sections: (low.length ? [{ title: 'Running low',
           html: H.list(low.map(function (p) { return { attrs: st ? 'data-sm-act="order-more"' : 'data-sm-tab="products"', title: p.name, pill: H.pill(st ? 'Order more' : p.total + ' left', 'amber'), sub: p.total + ' left · alert at ' + p.low_stock }; })) }] : []).concat([{ title: 'Latest stock movements', link: mv.length ? { label: 'See all', attrs: 'data-sm-tab="moves"' } : null,
-          html: mv.length ? H.list(mv.map(function (m) { var p = prod(m.product_id); return { attrs: 'data-sm-tab="moves"', title: p ? p.name : 'Product', pill: H.pill(moveLabel(m)), sub: F().when(m.at) + (m.source === 'order' && m.note ? ' · ' + m.note : m.by ? ' · ' + m.by : '') }; }))
+          html: mv.length ? H.list(mv.map(function (m) { var p = prod(m.product_id); return { attrs: 'data-sm-tab="moves"', title: p ? p.name : 'Product', pill: H.pill(moveLabel(m)), sub: F().when(m.at) + (m.source === 'franchise' && m.note ? ' · ' + m.note : m.by ? ' · ' + m.by : '') }; }))
             : H.empty('list', 'No stock has moved yet.', st ? 'Record your first stock in to start.' : 'Stock movements show here.') },
         { title: 'At a glance', html: H.stats([{ label: 'Products', value: String(ps.length), attrs: 'data-sm-tab="products"' },
           { label: 'Units in the store', value: String(ps.reduce(function (a, p) { return a + Math.max(0, p.store); }, 0)), attrs: 'data-sm-tab="products"' },
@@ -390,17 +380,6 @@
     return c.money ? moneyRender() : F().empty('The Money overview is for the owner and people with the "See finances" permission.');
   }
   function num(v) { return v === '' || v == null ? null : Number(v); }
-  function pickFromBusiness(list) {
-    var byId = {}; list.forEach(function (x) { byId[String(x.id)] = x; });
-    var price = function (x) { return x.shop_price != null ? x.shop_price : x.suggested != null ? x.suggested : ''; };
-    return UI().ask({ title: 'Add a MOZLYT product', body: list.length + (list.length === 1 ? ' product matches.' : ' products match.') + ' The price starts at what the MOZLYT shop shows; change it if you sell for another price.',
-      fields: [{ name: 'ref', label: 'Product', type: 'select', required: true, options: list.map(function (x) { return [String(x.id), x.name + ' · #' + x.id + (price(x) !== '' ? ' · ' + cedi(price(x)) : '')]; }), value: String(list[0].id) },
-        { name: 'price', label: 'Selling price (GH₵)', type: 'number', step: '0.01', required: true, value: price(list[0]), inputmode: 'decimal' },
-        { name: 'cost', label: 'Cost per item (GH₵)', type: 'number', step: '0.01', value: list[0].wholesale != null ? list[0].wholesale : '', inputmode: 'decimal', hint: 'What one costs you. Starts at the MOZLYT wholesale price when there is one.' },
-        { name: 'low', label: 'Alert me when stock falls to', type: 'number', value: 5, inputmode: 'numeric' }],
-      action: 'Add to Inventory', run: function (v) { var x = byId[v.ref]; return rpc('inv_product_link', { business_: 'mozlyt', ref_: v.ref, name_: x ? x.name : '', price_: num(v.price), cost_: num(v.cost) || 0, low_stock_: num(v.low) == null ? 5 : num(v.low) }); },
-      done: 'Added. Record how many you hold with Stock in.', after: refresh });
-  }
   var ACT = {
     product: function (b) {
       var p = b.dataset.id ? prod(b.dataset.id) : null;
@@ -413,13 +392,6 @@
     'order-more': function () { // Purchase's own low-stock list drafts the order with the usual supplier
       if (document.querySelector('.hq-nav .nav-i[data-tab="purchase"]')) { var g = document.createElement('button'); g.hidden = true; g.dataset.go = 'purchase'; document.body.appendChild(g); g.click(); g.remove(); return; }
       return UI().tell({ title: 'Purchase is not open to you', body: 'Ask the owner to give your position the Purchase app, or to order it.' });
-    },
-    'from-business': function () {
-      return UI().ask({ title: 'Add a MOZLYT product', body: 'Look it up in MOZLYT, then add only what you actually hold. You record how many with Stock in.',
-        fields: [{ name: 'q', label: 'Product name or number', required: true, min: 2, maxlength: 80, placeholder: 'e.g. massage gun' }], action: 'Look up',
-        run: function (v) { return bridge({ business: 'mozlyt', part: 'products', action: 'find', args: { p_q: v.q } }).then(function (list) {
-          if (!Array.isArray(list) || !list.length) throw new Error('No MOZLYT product matches "' + v.q + '". Try another word.'); return list; }); },
-        after: function (list) { pickFromBusiness(list); } });
     },
     'stock-in': function (b) { return stockMove('in', b); }, 'stock-out': function (b) { return stockMove('out', b); }, 'stock-return': function (b) { return stockMove('return', b); },
     count: function () {

@@ -5,5 +5,5 @@ set -e
 DB="$1"; [ -n "$DB" ] || { echo "Give a throwaway database name"; exit 1; }
 HERE=$(dirname "$0"); MIG="$HERE/../../../supabase/migrations/20270101110000_inventory_from_mozlyt.sql"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$HERE/stand-in.sql"
-sed -n '/^-- ---------- 1. links/,/^-- ou_queue runs for every/p' "$MIG" | sed '$d' | psql -q -v ON_ERROR_STOP=1 -d "$DB"
+sed -n '/^-- ---------- links and once-only moves/,/^-- ---------- 3. Inventory shows/p' "$MIG" | sed '$d' | psql -q -v ON_ERROR_STOP=1 -d "$DB"
 psql -q -At -d "$DB" -f "$HERE/test.sql"

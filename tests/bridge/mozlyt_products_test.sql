@@ -1,4 +1,4 @@
--- Tests for supabase/bridges/mozlyt/products-desk.sql on a private copy of the MOZLYT tables it touches
+-- Tests for supabase/bridges/mozlyt/products-desk.sql (head-office product list and confirmed franchise stock orders) on a private copy of the MOZLYT tables it touches
 -- (mozlyt_copy_schema.sql, door.sql, mozlyt_products_copy.sql, then products-desk.sql). Rolled back.
 \set ON_ERROR_STOP 1
 begin;
@@ -20,16 +20,20 @@ insert into public.products (id, name, category, wholesale_price, suggested_pric
  (94, 'Old Massage Gun', 'Massage tools', 100, 200, 'hidden'),
  (95, 'Yoga mat 50% off_special', 'Fitness', 20, 60, 'available');
 insert into public.product_wholesale values (7, 150);
-insert into public.franchise_product_prices values ('00000000-0000-0000-0000-00000000ff01', 7, 450);
+insert into public.profiles (id, full_name, store_name) values ('00000000-0000-0000-0000-00000000ff01', 'Kofi', 'MOZLYT Kumasi') on conflict (id) do update set store_name = excluded.store_name;
+insert into public.franchise_product_orders (id, franchise_id, reference, amount, status, created_at, confirmed_at) overriding system value values
+ (21, '00000000-0000-0000-0000-00000000ff01', 'FPO-21', 600, 'confirmed', now() - interval '1 hour', now()),
+ (22, '00000000-0000-0000-0000-00000000ff01', 'FPO-22', 300, 'pending', now(), null),
+ (23, '00000000-0000-0000-0000-00000000ff01', 'FPO-23', 100, 'rejected', now(), null);
+insert into public.franchise_product_order_items (order_id, product_id, qty, unit_price) values (21, 7, 2, 150), (21, 93, 1, 120), (22, 7, 5, 150);
 select pg_temp.as_anon();
-select pg_temp.v('the list part gives no work', $q$select public.lytmoz_products((select key from k))::text$q$, '[]');
-select pg_temp.t('the list needs the key', $q$select public.lytmoz_products('wrong-key-0123456789-0123456789-0123456789-xx')$q$, false);
-select pg_temp.v('finding by name gives available products only, with MOZLYT''s prices', $q$select string_agg((x->>'id')||':'||coalesce(x->>'shop_price','-')||':'||coalesce(x->>'wholesale','-'), ' ' order by x->>'id') from jsonb_array_elements(public.lytmoz_product_find((select key from k), 'massage gun')) x$q$, '7:450:150 93:-:120');
-select pg_temp.v('finding by number works', $q$select public.lytmoz_product_find((select key from k), '93')->0->>'name'$q$, 'Percussion Mini Massage Gun');
-select pg_temp.v('% and _ are plain letters, not wildcards', $q$select jsonb_array_length(public.lytmoz_product_find((select key from k), '50%'))::text || jsonb_array_length(public.lytmoz_product_find((select key from k), '5_%'))::text$q$, '10');
-select pg_temp.t('one letter is refused', $q$select public.lytmoz_product_find((select key from k), 'm')$q$, false);
-select pg_temp.t('a wrong key is refused', $q$select public.lytmoz_product_find('wrong-key-0123456789-0123456789-0123456789-xx', 'massage')$q$, false);
+select pg_temp.v('the list gives every admin product with its status and head-office price, never as work', $q$select string_agg((x->>'id')||':'||(x->>'status')||':'||coalesce(x->>'wholesale','-')||':'||(x->>'work'), ' ' order by (x->>'id')::int) from jsonb_array_elements(public.lytmoz_products((select key from k), null)) x$q$, '7:available:150:false 93:available:120:false 94:hidden:100:false 95:available:20:false');
+select pg_temp.t('the list needs the key', $q$select public.lytmoz_products('wrong-key-0123456789-0123456789-0123456789-xx', null)$q$, false);
+select pg_temp.v('stock out gives confirmed orders only, with their lines and franchise', $q$select string_agg((x->>'reference')||'/'||(x->>'franchise')||'/'||(select string_agg((l->>'product_id')||'x'||(l->>'qty'), ',' order by (l->>'product_id')::int) from jsonb_array_elements(x->'lines') l), ' ') from jsonb_array_elements(public.lytmoz_stock_out((select key from k), null)) x$q$, 'FPO-21/MOZLYT Kumasi/7x2,93x1');
+select pg_temp.t('stock out needs the key', $q$select public.lytmoz_stock_out('wrong-key-0123456789-0123456789-0123456789-xx', null)$q$, false);
+select pg_temp.t('the notice to HQ is not open to callers', $q$select public.lytmoz_stock_notify_hq('products')$q$, false);
 select pg_temp.t('the product table stays closed', $q$select * from public.products$q$, false);
+select pg_temp.t('franchise stock stays closed', $q$select * from public.franchise_stock$q$, false);
 reset role;
 select case when ok then 'PASS' else 'FAIL' end, name, case when ok then '' else left(info,200) end from r order by n;
 select count(*) filter (where ok) || ' passed, ' || count(*) filter (where not ok) || ' failed' from r;

@@ -8,10 +8,11 @@ on:
       - 'tests/ui/stock-money-stub.js'
       - 'tests/ui/inventory-mozlyt-stub.js'
       - 'tests/ui/inventory_mozlyt_ui.py'
+      - 'supabase/functions/biz-hook/**'
       - '.github/workflows/inventory-mozlyt-browser.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   inventory-mozlyt-browser:
@@ -19,6 +20,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -45,3 +48,12 @@ jobs:
           name: inventory-mozlyt-pictures
           path: tests/ui/out/inventory-mozlyt/
           retention-days: 14
+      - name: Keep the pictures with the change (docs/evidence), for review on a phone
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          mkdir -p docs/evidence/inventory-mozlyt
+          cp tests/ui/out/inventory-mozlyt/*.png docs/evidence/inventory-mozlyt/ || exit 0
+          git add docs/evidence/inventory-mozlyt
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -m "Inventory and MOZLYT head office: browser pictures"
+          git push

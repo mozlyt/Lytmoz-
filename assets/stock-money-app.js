@@ -16,6 +16,15 @@
   var UIS = { inventory: LZ.ui.for('Inventory', 'box'), pos: LZ.ui.for('Point of Sale', 'register'), expenses: LZ.ui.for('Expenses', 'receipt'), money: LZ.ui.for('Money', 'calc') };
   function UI() { return UIS[S.panel]; }
   function rpc(fn, args) { return sb.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
+  // MOZLYT's product list, through the connected-business door (part "MOZLYT products", look-up only; 1 Jan 2027)
+  function bridge(body) {
+    return sb.auth.getSession().then(function (s) {
+      var h = { 'Content-Type': 'application/json', apikey: LZ.cfg.supabaseKey };
+      if (s.data.session) h.Authorization = 'Bearer ' + s.data.session.access_token;
+      return fetch(LZ.cfg.supabaseUrl + '/functions/v1/biz-bridge', { method: 'POST', headers: h, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'MOZLYT did not answer.'); return d.data; }); });
+    });
+  }
   function friendly(e) {
     var m = e && e.message || 'Something went wrong.';
     if (/schema cache|PGRST202|Could not find the function/i.test(m)) return 'This app needs its database update before it can be used.';
@@ -76,7 +85,7 @@
   }
   function invActions() {
     if (!can('stock')) return '';
-    return bar([btn('data-sm-act="stock-in"', '+ Stock in', true), btn('data-sm-act="stock-out"', 'Give to seller'), btn('data-sm-act="stock-return"', 'Seller return'), btn('data-sm-act="count"', 'Count stock'), btn('data-sm-act="product"', 'Add product')]);
+    return bar([btn('data-sm-act="stock-in"', '+ Stock in', true), btn('data-sm-act="stock-out"', 'Give to seller'), btn('data-sm-act="stock-return"', 'Seller return'), btn('data-sm-act="count"', 'Count stock'), btn('data-sm-act="from-business"', 'Add from MOZLYT'), btn('data-sm-act="product"', 'Add product')]);
   }
   function invOverview() {
     var fr = F(), ps = (S.data.products || []).filter(function (p) { return p.active; });
@@ -85,16 +94,16 @@
     var value = ps.reduce(function (a, p) { return a + Math.max(0, p.total) * Number(p.cost || 0); }, 0);
     var k = fr.kpis([{ label: 'Products', value: ps.length }, { label: 'Units in the store', value: store }, { label: 'Units with sellers', value: withS },
       { label: 'Stock value (cost)', value: cedi(value) }, { label: 'Low stock', value: low.length, tone: low.length ? 'warn' : 'good' }]);
-    var needs = low.map(function (p) { return { title: 'Low stock: ' + p.name, meta: p.total + ' left · alert at ' + p.low_stock, actions: can('stock') ? btn('data-sm-act="stock-in" data-product="' + p.id + '"', 'Record stock in', true) : '' }; });
+    var needs = low.map(function (p) { return { title: 'Low stock: ' + p.name, meta: p.total + ' left · alert at ' + p.low_stock, actions: can('stock') ? btn('data-sm-act="stock-in" data-product="' + p.id + '"', 'Record stock in', true) + ' ' + btn('data-sm-act="order-more"', 'Order more') : '' }; });
     var holders = (S.data.sellers || []).map(function (s) { var n = (s.holding || []).reduce(function (a, h) { return a + h.qty; }, 0); return { name: s.name, units: n, items: (s.holding || []).map(function (h) { var p = prod(h.product_id); return (p ? p.name : 'Item') + ' × ' + h.qty; }).join(', ') }; }).filter(function (x) { return x.units > 0; });
     var ht = fr.table('inv-holders', [{ k: 'name', label: 'Seller' }, { k: 'units', label: 'Units held', main: true }, { k: 'items', label: 'What they hold' }], holders, { empty: 'No seller is holding stock. Use "Give to seller" when stock goes out.' });
     var mv = (S.data.moves || []).slice(0, 8).map(function (m) { var p = prod(m.product_id); return { when: m.at, ref: p ? p.name : '', what: moveLabel(m), who: m.by, note: m.note }; });
     return k + fr.needs(needs, 'Every product is above its low-stock level.') + fr.section("Who's holding stock", ht, { count: holders.length }) + fr.section('Latest stock movements', fr.feed(mv, 'No stock has moved yet.'), { count: mv.length });
   }
-  function moveLabel(m) { return m.kind === 'in' ? 'Stock in · ' + m.qty : m.kind === 'out' ? 'Given to ' + (m.seller_name || 'seller') + ' · ' + m.qty : m.kind === 'return' ? 'Returned by ' + (m.seller_name || 'seller') + ' · ' + m.qty : 'Count adjustment · ' + (m.qty > 0 ? '+' : '') + m.qty; }
+  function moveLabel(m) { if (m.source === 'order') return 'Sold online · ' + Math.abs(m.qty) + (m.note ? ' (' + m.note + ')' : ''); return m.kind === 'in' ? 'Stock in · ' + m.qty : m.kind === 'out' ? 'Given to ' + (m.seller_name || 'seller') + ' · ' + m.qty : m.kind === 'return' ? 'Returned by ' + (m.seller_name || 'seller') + ' · ' + m.qty : 'Count adjustment · ' + (m.qty > 0 ? '+' : '') + m.qty; }
   function invProducts() {
     var fr = F(), cost = can('stock_view') && (S.data.products || []).some(function (p) { return p.cost != null; });
-    var cols = [{ k: 'name', label: 'Product', html: function (p) { return '<b>' + esc(p.name) + '</b><span class="lzf-sub">' + esc(p.code) + (p.active ? '' : ' · not sold any more') + '</span>'; }, text: function (p) { return p.code + ' ' + p.name; } },
+    var cols = [{ k: 'name', label: 'Product', html: function (p) { return '<b>' + esc(p.name) + '</b><span class="lzf-sub">' + esc(p.code) + (p.linked ? ' · from ' + esc(p.linked) : '') + (p.active ? '' : ' · not sold any more') + '</span>'; }, text: function (p) { return p.code + ' ' + p.name; } },
       { k: 'store', label: 'In the store', main: true, html: function (p) { return '<span class="pill' + (p.tracked && p.total <= p.low_stock ? ' amber' : '') + '">' + p.store + '</span>'; }, text: function (p) { return p.store; } },
       { k: 'with_sellers', label: 'With sellers' }, { k: 'total', label: 'Total' },
       { k: 'price', label: 'Price', text: function (p) { return cedi(p.price); } }];
@@ -379,6 +388,17 @@
     return c.money ? moneyRender() : F().empty('The Money overview is for the owner and people with the "See finances" permission.');
   }
   function num(v) { return v === '' || v == null ? null : Number(v); }
+  function pickFromBusiness(list) {
+    var byId = {}; list.forEach(function (x) { byId[String(x.id)] = x; });
+    var price = function (x) { return x.shop_price != null ? x.shop_price : x.suggested != null ? x.suggested : ''; };
+    return UI().ask({ title: 'Add a MOZLYT product', body: list.length + (list.length === 1 ? ' product matches.' : ' products match.') + ' The price starts at what the MOZLYT shop shows; change it if you sell for another price.',
+      fields: [{ name: 'ref', label: 'Product', type: 'select', required: true, options: list.map(function (x) { return [String(x.id), x.name + ' · #' + x.id + (price(x) !== '' ? ' · ' + cedi(price(x)) : '')]; }), value: String(list[0].id) },
+        { name: 'price', label: 'Selling price (GH₵)', type: 'number', step: '0.01', required: true, value: price(list[0]), inputmode: 'decimal' },
+        { name: 'cost', label: 'Cost per item (GH₵)', type: 'number', step: '0.01', value: list[0].wholesale != null ? list[0].wholesale : '', inputmode: 'decimal', hint: 'What one costs you. Starts at the MOZLYT wholesale price when there is one.' },
+        { name: 'low', label: 'Alert me when stock falls to', type: 'number', value: 5, inputmode: 'numeric' }],
+      action: 'Add to Inventory', run: function (v) { var x = byId[v.ref]; return rpc('inv_product_link', { business_: 'mozlyt', ref_: v.ref, name_: x ? x.name : '', price_: num(v.price), cost_: num(v.cost) || 0, low_stock_: num(v.low) == null ? 5 : num(v.low) }); },
+      done: 'Added. Record how many you hold with Stock in.', after: refresh });
+  }
   var ACT = {
     product: function (b) {
       var p = b.dataset.id ? prod(b.dataset.id) : null;
@@ -387,6 +407,17 @@
         { name: 'cost', label: 'Cost per item (GH₵)', type: 'number', step: '0.01', value: p ? p.cost : '', inputmode: 'decimal', hint: 'Used for profit. A new stock-in at a different cost updates it.' },
         { name: 'low', label: 'Alert me when stock falls to', type: 'number', value: p ? p.low_stock : 5, inputmode: 'numeric' }].concat(p ? [{ name: 'active', label: 'Still sold?', type: 'select', options: [['yes', 'Yes'], ['no', 'No, hide it from selling']], value: p.active ? 'yes' : 'no' }] : []),
         action: p ? 'Save' : 'Add product', run: function (v) { return rpc('inv_product_save', { id_: p ? p.id : null, code_: v.code, name_: v.name, price_: num(v.price), cost_: num(v.cost) || 0, low_stock_: num(v.low) == null ? 5 : num(v.low), active_: v.active !== 'no' }); }, done: 'Product saved.', after: refresh });
+    },
+    'order-more': function () { // Purchase's own low-stock list drafts the order with the usual supplier
+      if (document.querySelector('.hq-nav .nav-i[data-tab="purchase"]')) { var g = document.createElement('button'); g.hidden = true; g.dataset.go = 'purchase'; document.body.appendChild(g); g.click(); g.remove(); return; }
+      return UI().tell({ title: 'Purchase is not open to you', body: 'Ask the owner to give your position the Purchase app, or to order it.' });
+    },
+    'from-business': function () {
+      return UI().ask({ title: 'Add a MOZLYT product', body: 'Look it up in MOZLYT, then add only what you actually hold. You record how many with Stock in.',
+        fields: [{ name: 'q', label: 'Product name or number', required: true, min: 2, maxlength: 80, placeholder: 'e.g. massage gun' }], action: 'Look up',
+        run: function (v) { return bridge({ business: 'mozlyt', part: 'products', action: 'find', args: { p_q: v.q } }).then(function (list) {
+          if (!Array.isArray(list) || !list.length) throw new Error('No MOZLYT product matches "' + v.q + '". Try another word.'); return list; }); },
+        after: function (list) { pickFromBusiness(list); } });
     },
     'stock-in': function (b) { return stockMove('in', b); }, 'stock-out': function (b) { return stockMove('out', b); }, 'stock-return': function (b) { return stockMove('return', b); },
     count: function () {

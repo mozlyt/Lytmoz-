@@ -1,6 +1,6 @@
 {
   "name": "MOZLYT",
-  "about": "Written from the MOZLYT door (supabase/bridges/mozlyt/door.sql, franchise-desk.sql and orders-bookings-desk.sql, franchise-kyc.sql, deliveries-desk.sql) the way Studio will draft it: each part, the kind of work it is, how to list it and what may be done.",
+  "about": "Written from the MOZLYT door (supabase/bridges/mozlyt/door.sql, franchise-desk.sql and orders-bookings-desk.sql, franchise-kyc.sql, deliveries-desk.sql, products-desk.sql) the way Studio will draft it: each part, the kind of work it is, how to list it and what may be done.",
   "summary": {
     "fn": "lytmoz_summary"
   },
@@ -790,6 +790,42 @@
               "type": "text",
               "max": 500,
               "label": "What was done about it"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "products",
+      "label": "MOZLYT products",
+      "kind": "stock",
+      "target_minutes": 1440,
+      "list": {
+        "fn": "lytmoz_products",
+        "args": {}
+      },
+      "item": {
+        "id": "id",
+        "title": "name",
+        "open": {
+          "field": "work",
+          "in": [
+            "true"
+          ]
+        },
+        "show": []
+      },
+      "actions": [
+        {
+          "key": "find",
+          "label": "Look up a product",
+          "fn": "lytmoz_product_find",
+          "changes": false,
+          "args": {
+            "p_q": {
+              "type": "text",
+              "max": 80,
+              "label": "Product name or number"
             }
           }
         }

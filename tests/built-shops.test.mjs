@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
 
 test("Built shops: the migration is additive and keeps owner-only steps owner-only", async () => {
-  const sql = await read("../supabase/migrations/20261231220000_built_by_lytmoz_shops.sql");
+  const sql = await read("../supabase/migrations/20261231230000_built_by_lytmoz_shops.sql");
   assert.doesNotMatch(sql, /\bdrop (table|function|column)\b/i);
   for (const fn of ["pf_shop_connect", "pf_shop_hook", "pf_shop_switch"]) {
     const body = sql.slice(sql.indexOf("function public." + fn + "("), sql.indexOf("end $$;", sql.indexOf("function public." + fn + "(")));

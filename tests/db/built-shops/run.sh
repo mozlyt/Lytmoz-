@@ -9,7 +9,7 @@ case "${PGHOST:-}" in *supabase*) echo "Refusing a Supabase host"; exit 1;; esac
 P="psql -q -v ON_ERROR_STOP=1"
 $P -d postgres -c "drop database if exists bs_hq" -c "create database bs_hq" -c "drop database if exists bs_client" -c "create database bs_client"
 $P -d bs_hq -f "$C/stubs.sql" -f "$R/supabase/migrations/20261231210000_client_database.sql" -f "$D/stubs.sql" \
-  -f "$R/supabase/migrations/20261231220000_built_by_lytmoz_shops.sql"
+  -f "$R/supabase/migrations/20261231230000_built_by_lytmoz_shops.sql"
 echo "-- HQ checks"
 psql -q -At -d bs_hq -f "$D/test.sql"
 KEY=$(psql -At -d bs_hq -c "select s.secret from public.connected_businesses b join vault.secrets s on s.id = b.secret_id where b.key like 'site_%' limit 1")

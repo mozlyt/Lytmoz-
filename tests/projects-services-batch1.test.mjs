@@ -2,7 +2,7 @@
 // approved time off, Timesheets on site jobs and tickets with hours to bill, filter dropdown.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
-const sql = read('../supabase/migrations/20270101100000_projects_services_batch1.sql');
+const sql = read('../supabase/migrations/20270101130000_projects_services_batch1.sql');
 const pt = read('../assets/projects-app.js'), pl = read('../assets/planning-app.js'), ts = read('../assets/timesheets-app.js'), admin = read('../admin.html');
 
 test('client stage is changed through pt_set_stage by the accountable owner or a project manager only', () => {

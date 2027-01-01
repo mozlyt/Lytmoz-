@@ -7,7 +7,7 @@
 // Nothing about the apps changes: the arrows are two extra buttons that sit inside the row at its two ends (they take no
 // room of their own), and they are put back whenever an app redraws its row.
 (function () {
-  var ROWS = '.own-tabs,.bar-menu,.wsx-tabs,.hq-nav,.se-chips,.se-tabs,.ch-tabs,.ch-tpls,.ds-tabs,.ds-pages,.gx-jump,.lz-scrollrow';
+  var ROWS = '.own-tabs,.bar-menu,.wsx-tabs,.hq-nav,.se-chips,.se-tabs,.ch-tabs,.ch-tpls,.ds-tabs,.ds-pages,.gx-jump,.mk-xrow,.lz-scrollrow';
   var W = 44; // arrow width in px
   var CHEV = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 

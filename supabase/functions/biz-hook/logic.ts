@@ -3,6 +3,8 @@
 // Router's cards in step (wr_sync). The database then gives each new card to the franchise's manager and sends the
 // phone alert (fm_route). Nothing in the call is trusted beyond "look at this part again": the list comes from the door.
 // For customer orders it also hands the list to ou_queue, which emails buyers about new stages when switched on.
+// Two parts are never work (1 Jan 2027): "products" (the head-office product list) keeps Inventory's products in step,
+// and "stock_out" (confirmed franchise stock orders) takes head-office stock out. They skip the Work Router.
 export type Deps = {
   hookOk: (business: string, key: string) => Promise<boolean>;
   part: (business: string, part: string) => Promise<{ door_url: string; door_public_key: string | null; fn: string; name: string } | null>;
@@ -12,7 +14,10 @@ export type Deps = {
   // Order updates for buyers: the database queues an email for each new stage of an order (only when the owner has
   // switched them on for that business). A failure here never stops the cards from syncing.
   orderUpdates?: (business: string, items: unknown[]) => Promise<number>;
+  // Head-office stock in Inventory: keep the linked products in step, and take confirmed franchise stock orders out.
+  stock?: { products: (business: string, items: unknown[]) => Promise<number>; stockOut: (business: string, items: unknown[]) => Promise<number> };
 };
+const STOCK_PARTS: Record<string, "products" | "stockOut"> = { products: "products", stock_out: "stockOut" };
 const NAME = /^[a-z][a-z0-9_]{1,62}$/;
 function json(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }); }
 
@@ -37,6 +42,12 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
   });
   let data: any = null; try { data = await r.json(); } catch { data = null; }
   if (!r.ok || !Array.isArray(data)) return json({ error: (data && data.message) || p.name + " did not answer." }, 502);
+  const sp = STOCK_PARTS[part];
+  if (sp) {
+    if (!d.stock) return json({ skipped: "stock is not set up here" });
+    const changed = await d.stock[sp](business, data);
+    return json({ ok: true, items: data.length, stock: changed });
+  }
   const n = await d.sync(business, part, data);
   let updates = 0;
   if (part === "orders" && d.orderUpdates) { try { updates = await d.orderUpdates(business, data); } catch { updates = 0; } }

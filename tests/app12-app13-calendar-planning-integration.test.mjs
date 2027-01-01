@@ -32,7 +32,7 @@ test('Planning reserves attendee minutes without creating duplicate editable pla
   assert.match(sql,/total\+reserved\+minutes_/);
   assert.doesNotMatch(sql.split('create or replace function public.sync_appointment_projections')[1].split('create or replace function public.appointment_projection_trigger')[0],/insert into public\.plan_items/);
   assert.match(plan,/p\.commitments/);
-  assert.match(plan,/Appointment · /);
+  assert.match(plan,/'Appointment'\) \+ ' · '/);
 });
 test('fixed reservations are read-only to authenticated clients', () => {
   assert.match(sql,/revoke all on public\.plan_commitments from public,anon,authenticated/);

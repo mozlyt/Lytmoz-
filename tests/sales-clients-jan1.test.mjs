@@ -48,5 +48,5 @@ test('screens: dropdowns in one sideways row, owner opens the same screens', () 
   assert.ok(sx.includes('data-sx-show'));
   assert.ok(admin.includes("[45, 'Contacts', 'contacts', ['sx:contacts', 'members', 'orgs'], 'Clients & partners']"));
   assert.ok(admin.includes("[21, 'Subscriptions', 'subs', ['sx:subs', 'subs'], 'Recurring services']"));
-  assert.ok(admin.includes('assets/staff-apps.js?v=2') && admin.includes('assets/crm-app.js?v=4'));
+  assert.ok(admin.includes('assets/staff-apps.js?v=2') && admin.includes('assets/crm-app.js?v=5'));
 });

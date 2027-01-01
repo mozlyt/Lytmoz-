@@ -9,6 +9,7 @@ test("HQ hides every link into a switched-off app, the owner's too, and brings i
   assert.match(html, /select\('app_no'\)\.eq\('is_enabled', false\)/);
   assert.match(html, /'\[data-go="' \+ String\(k\)/);
   assert.match(html, /function deptMenu\(\) \{\n    window\.LZAppsOff\.once\(\);/);
+  assert.match(html, /anchor\.insertAdjacentHTML\('afterend', html\);\n    if \(window\.LZAppsOff\) window\.LZAppsOff\.once\(\);/, "staff workspaces load the list too");
   assert.equal((gov.match(/window\.LZAppsOff\.refresh\(\)/g) || []).length, 2, "switching on and off both refresh the menus");
 });
 

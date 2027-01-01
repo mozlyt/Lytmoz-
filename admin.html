@@ -1836,6 +1836,7 @@ window.LZLazy = (function () {
     if (hasPerm('budget.view') || hasPerm('budget.manage') || hasPerm('budget.approve')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="budget">' + IC('chart') + '<span>Budgets &amp; Forecasting</span></button>' + html;
     if (hasPerm('work.assign') || hasPerm('work.review')) html = '<button type="button" class="nav-i ws-b" role="tab" aria-selected="' + (ws.tab === 'team') + '" data-tab="ws" data-ws-tab="team">' + IC('team') + '<span>Team Work</span><span class="nb" hidden></span></button>' + html;
     anchor.insertAdjacentHTML('afterend', html);
+    if (window.LZAppsOff) window.LZAppsOff.once(); // switched-off apps leave the workspace too (1 Jan 2027)
     if (!coOwner() && LZ.sb) LZ.sb.rpc('sc_my_caps').then(function (r) { // governance capabilities open Apps 74, 75 and 77
       var caps = (r && r.data) || [], extra = '', box = anchor.parentNode, has = function (g) { return box && box.querySelector('.ws-b[data-go="' + g + '"]'); };
       if (caps.indexOf('security') >= 0 && !has('security')) extra += '<button type="button" class="nav-i ws-b" role="tab" aria-selected="false" data-go="security">' + IC('shield') + '<span>Security &amp; Access</span></button>';

@@ -1,11 +1,13 @@
 // market-sync (pure part): reads a marketplace source's catalogue and normalises it into listings
 // {ref, name, description, price, photo, category, buy_url, hidden}. Sources and their addresses come only from
 // mk_sync_ticket (checked in the database): a proven shop's own site, or a connected business's registered door.
-// No passwords: Shopify products.json, the WooCommerce Store API and a business's public catalogue function.
+// No passwords: Shopify products.json, the WooCommerce Store API, a business's public catalogue function, and a custom
+// product list (feed) that a registered shop publishes on its own verified website: Lytmoz's JSON list or the CSV product
+// feed Google and Facebook shops use.
 
-export type Fetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) =>
+export type Fetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal; redirect?: "follow" | "error" | "manual" }) =>
   Promise<{ ok: boolean; status: number; headers?: { get(n: string): string | null }; text(): Promise<string> }>;
-export type Ticket = { source: number; kind: "shop" | "connected"; type?: "shopify" | "woocommerce"; site?: string; door_url?: string; public_key?: string;
+export type Ticket = { source: number; kind: "shop" | "connected" | "feed"; type?: "shopify" | "woocommerce"; site?: string; url?: string; door_url?: string; public_key?: string;
   fn?: string; args?: Record<string, unknown>; map?: Record<string, unknown>; currency?: string; buy_url?: string | null };
 export type Listing = { ref: string; name: string; description: string | null; price: string | null; photo: string | null; category: string | null; buy_url: string | null; hidden: boolean };
 
@@ -92,6 +94,83 @@ export function mapped(rows: any[], map: Record<string, unknown>, buyUrl: string
   });
 }
 
+
+// ---------- custom product lists (feeds) ----------
+function onSite(u: URL, site: URL): boolean { const h = u.hostname.toLowerCase(), d = site.hostname.toLowerCase(); return h === d || h.endsWith("." + d); }
+async function getText(f: Fetch, url: string): Promise<string> {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), PAGE_MS);
+  try {
+    // no redirects: the list must come from the address that was checked
+    const r = await f(url, { headers: { accept: "application/json, text/csv, text/tab-separated-values, text/plain" }, signal: ctl.signal, redirect: "error" });
+    if (!r.ok) throw new Error("answered " + r.status);
+    const body = await r.text();
+    if (body.length > MAX_BYTES) throw new Error("sent too much data");
+    return body;
+  } catch (e) {
+    throw new Error(ctl.signal.aborted ? "did not answer in time" : String((e as Error).message || e).slice(0, 160));
+  } finally { clearTimeout(t); }
+}
+// "1,200.50 GHS", "GHS 45", 45 -> "1200.50", "45.00"
+export function feedPrice(v: unknown): string | null {
+  if (typeof v === "number") return money(v);
+  const m = String(v ?? "").replace(/\s/g, "").match(/[0-9][0-9,]*(\.[0-9]+)?/);
+  return m ? money(m[0].replace(/,/g, "")) : null;
+}
+// one CSV or TSV text into rows of {header: value}; quoted fields may hold commas, quotes ("") and new lines
+export function csvRows(textIn: string): Record<string, string>[] {
+  const t = textIn.replace(/^\uFEFF/, ""), firstLine = t.split(/\r?\n/, 1)[0] || "";
+  const sep = firstLine.includes("\t") && !firstLine.includes(",") ? "\t" : firstLine.split("\t").length > firstLine.split(",").length ? "\t" : ",";
+  const rows: string[][] = []; let row: string[] = [], cell = "", q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; continue; }
+    if (c === '"' && cell === "") q = true;
+    else if (c === sep) { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(cell); cell = ""; if (row.some((x) => x.trim())) rows.push(row); row = []; }
+    else cell += c;
+    if (rows.length > MAX_ITEMS + 1) break;
+  }
+  row.push(cell); if (row.some((x) => x.trim())) rows.push(row);
+  if (rows.length < 2) return [];
+  const head = rows[0].map((h) => h.trim().toLowerCase().replace(/^g:/, "").replace(/\s+/g, "_"));
+  return rows.slice(1).map((r) => { const o: Record<string, string> = {}; head.forEach((h, i) => { if (h) o[h] = (r[i] ?? "").trim(); }); return o; });
+}
+function pick(r: Record<string, unknown>, keys: string[]): unknown { for (const k of keys) if (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== "") return r[k]; return null; }
+function outOfStock(v: unknown): boolean {
+  if (v === false) return true;
+  const s = String(v ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return ["out_of_stock", "false", "no", "0", "discontinued", "sold_out", "hidden"].includes(s);
+}
+export function feed(body: string, site: URL): Listing[] {
+  const t = body.trim();
+  let rows: Record<string, unknown>[];
+  if (t.startsWith("[") || t.startsWith("{")) {
+    let j: any; try { j = JSON.parse(t); } catch { throw new Error("The product list is not valid JSON."); }
+    const list = Array.isArray(j) ? j : Array.isArray(j && j.products) ? j.products : Array.isArray(j && j.items) ? j.items : null;
+    if (!list) throw new Error("The product list must be a JSON list, or an object with a products list.");
+    rows = list.filter((x: unknown) => x && typeof x === "object").map((x: any) => { const o: Record<string, unknown> = {}; for (const k of Object.keys(x)) o[k.toLowerCase()] = x[k]; return o; });
+  } else {
+    rows = csvRows(t);
+    if (!rows.length) throw new Error("The product list is empty, or it is not JSON or CSV with a header row.");
+  }
+  return rows.slice(0, MAX_ITEMS).map((r) => {
+    const link = https(pick(r, ["link", "url", "buy_url", "product_url"]), site);
+    let buy: string | null = null;
+    if (link) { try { if (onSite(new URL(link), site)) buy = link; } catch { buy = null; } }
+    const sale = pick(r, ["sale_price"]);
+    return {
+      ref: String(pick(r, ["id", "sku", "ref", "item_group_id"]) ?? "").slice(0, 120),
+      name: text(pick(r, ["name", "title"]), 160) || "",
+      description: text(pick(r, ["description", "summary"])),
+      price: feedPrice(sale ?? pick(r, ["price"])),
+      photo: https(pick(r, ["photo", "image", "image_link", "image_url"]), site),
+      category: text(pick(r, ["category", "product_type", "google_product_category"]), 60),
+      buy_url: buy,
+      hidden: outOfStock(pick(r, ["available", "availability", "in_stock", "status"])),
+    };
+  });
+}
+
 // reads one source; returns listings or throws a short, plain reason
 export async function read(f: Fetch, t: Ticket): Promise<Listing[]> {
   let out: Listing[] = [];
@@ -121,6 +200,10 @@ export async function read(f: Fetch, t: Ticket): Promise<Listing[]> {
       headers: { "content-type": "application/json", apikey: t.public_key, authorization: "Bearer " + t.public_key }, body: JSON.stringify(t.args || {}) });
     if (!Array.isArray(j)) throw new Error("The business's catalogue did not return a list.");
     out = mapped(j, t.map || {}, t.buy_url);
+  } else if (t.kind === "feed") {
+    const site = safeBase(t.site), url = safeBase(t.url);
+    if (!site || !url || !onSite(url, site)) throw new Error("The product list must be on the shop's own website.");
+    out = feed(await getText(f, url.href), new URL(site.origin));
   } else throw new Error("This source needs no sync.");
   return out.filter((x) => x.ref && x.name).slice(0, MAX_ITEMS);
 }

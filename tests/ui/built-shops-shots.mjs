@@ -50,7 +50,7 @@ const confirmYes = async () => { await wait(400); await pg.evaluate(() => { var 
 // ---------- 1. eCommerce: Register a shop ----------
 await tab('ec'); await click('#ec-root [data-ec-form="new-shop"]');
 let t = await text('#ec-register-shop');
-ok('form says what it is for and points Lytmoz-built shops to Website Builder', t.includes('Shopify or WooCommerce') && t.includes('Connect shop to HQ') && t.includes('does not bring orders into HQ'), t.slice(0, 500));
+ok('form says what it is for and points Lytmoz-built shops to Website Builder', t.includes('Shopify, WooCommerce') && t.includes('Connect shop to HQ') && t.includes('does not bring orders into HQ'), t.slice(0, 500));
 ok('form has a client list', await pg.evaluate(() => [...document.querySelectorAll('#ec-register-shop select[name=client] option')].map(o => o.textContent).join('|') === 'Lytmoz itself (no client)|Ama Bakes|Kofi Tours'));
 await pg.evaluate(() => { var f = document.getElementById('ec-register-shop'); f.name.value = 'Ama Fashion'; f.name.dispatchEvent(new Event('input', { bubbles: true })); f.domain.value = 'https://shop.amafashion.com/products'; f.client.value = 'c1'; });
 ok('link name fills in from the shop name', await pg.evaluate(() => document.getElementById('ec-register-shop').slug.value === 'ama-fashion'));

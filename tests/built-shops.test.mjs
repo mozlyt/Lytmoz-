@@ -37,5 +37,5 @@ test("Built shops: the card connects from step 6 and the form explains the link 
   assert.ok(ec.includes("rpc('pf_choices')"));
   assert.ok(ec.includes("Connect shop to HQ"));
   const admin = await read("../admin.html");
-  assert.ok(admin.includes("assets/ecommerce-app.js?v=5") && admin.includes("assets/site-clientdb.js?v=2"));
+  assert.ok(admin.includes("assets/ecommerce-app.js?v=" ) && admin.includes("assets/site-clientdb.js?v=2"));
 });

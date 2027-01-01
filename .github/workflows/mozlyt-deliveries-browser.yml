@@ -1,0 +1,47 @@
+name: MOZLYT deliveries browser check
+
+on:
+  pull_request:
+    paths:
+      - 'admin.html'
+      - 'assets/connected-work.js'
+      - 'assets/shipping-delivery-app.js'
+      - 'tests/ui/work-stub.js'
+      - 'tests/ui/mozlyt_deliveries_ui.py'
+      - '.github/workflows/mozlyt-deliveries-browser.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mozlyt-deliveries-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Serve HQ locally
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 > /tmp/lytmoz-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --fail http://127.0.0.1:8765/admin.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Run phone and laptop checks
+        run: python tests/ui/mozlyt_deliveries_ui.py
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mozlyt-deliveries-pictures
+          path: tests/ui/out/mozlyt-deliveries/
+          retention-days: 14

@@ -65,8 +65,10 @@
     if (f.type === 'textarea') input = '<textarea rows="' + (f.rows || 3) + '"' + attrs + '>' + esc(v) + '</textarea>';
     else if (f.type === 'select') input = '<select' + attrs + '>' + (f.options || []).map(function (o) { var val = Array.isArray(o) ? o[0] : o, l = Array.isArray(o) ? o[1] : o;
       return '<option value="' + esc(val) + '"' + (String(val) === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select>';
+    else if (f.type === 'file') input = '<input type="file"' + attrs + (f.accept ? ' accept="' + esc(f.accept) + '"' : '') + '>'; // the value is the chosen File (1 Jan 2027)
     else input = '<input type="' + esc(f.type || 'text') + '"' + attrs + ' value="' + esc(v) + '"' + (f.type === 'number' && f.step ? ' step="' + esc(f.step) + '"' : '') +
-      (f.inputmode ? ' inputmode="' + esc(f.inputmode) + '"' : '') + ' autocomplete="' + esc(f.autocomplete || 'off') + '">';
+      (f.inputmode ? ' inputmode="' + esc(f.inputmode) + '"' : '') + ' autocomplete="' + esc(f.autocomplete || 'off') + '"' + (f.list && f.list.length ? ' list="' + id + '-l"' : '') + '>' +
+      (f.list && f.list.length ? '<datalist id="' + id + '-l">' + f.list.map(function (o) { return '<option value="' + esc(o) + '">'; }).join('') + '</datalist>' : ''); // suggestions, any text still allowed
     return '<label class="lz-field" for="' + id + '">' + lab + input + hint + '</label>';
   }
   function check(fields, form) {
@@ -74,6 +76,10 @@
     fields.forEach(function (f) {
       if (bad) return;
       var el = form.elements[f.name], v = el ? String(el.value).trim() : '';
+      if (f.type === 'file') { var fl = el && el.files && el.files[0] || null;
+        if (f.required && !fl) bad = [f, (f.label || 'A file') + ' is needed.'];
+        else if (fl && f.maxBytes && fl.size > f.maxBytes) bad = [f, 'That file is too big. The most is ' + Math.round(f.maxBytes / 1048576) + ' MB.'];
+        out[f.name] = fl; return; }
       if (f.required && !v) bad = [f, (f.label || 'This') + ' is needed.'];
       else if (v && f.min && v.length < f.min) bad = [f, (f.label || 'This') + ' needs at least ' + f.min + ' characters.'];
       else if (v && f.pattern && !new RegExp(f.pattern).test(v)) bad = [f, f.patternMsg || 'Check ' + (f.label || 'this') + '.'];

@@ -9,7 +9,7 @@ test("Shared home screen uses the Website Builder cream design", async () => {
   for (const s of ["#F4EFE7", "#0E0D0C", "#E2A97F", "LYTMOZ", 'data-go="home"', "lzh-starts", "lzh-foot", "repeat(3,1fr)"]) assert.ok(js.includes(s), s);
   const admin = await read("../admin.html");
   assert.ok(admin.includes('<script src="assets/lz-home.js?v=4"></script>'));
-  for (const v of ["crm-app.js?v=3", "projects-app.js?v=5", "stock-money-app.js?v=7", "employees-contracts-app.js?v=2"]) assert.ok(admin.includes("assets/" + v), v);
+  for (const v of ["crm-app.js?v=3", "projects-app.js?v=5", "stock-money-app.js?v=8", "employees-contracts-app.js?v=2"]) assert.ok(admin.includes("assets/" + v), v);
 });
 
 test("CRM opens on its home only in the CRM app, not in a staff workspace", async () => {
@@ -65,7 +65,7 @@ test("Inner app screens use the light cream look inside the app's panel only", a
 
 test("Third set: Inventory, Point of Sale, Expenses, To-do, Helpdesk and Recruitment open on the cream home", async () => {
   const admin = await read("../admin.html");
-  for (const v of ["stock-money-app.js?v=7", "recruitment-app.js?v=7", "helpdesk-app.js?v=3", "todo-app.js?v=3"]) assert.ok(admin.includes("assets/" + v), v);
+  for (const v of ["stock-money-app.js?v=8", "recruitment-app.js?v=7", "helpdesk-app.js?v=3", "todo-app.js?v=3"]) assert.ok(admin.includes("assets/" + v), v);
   const sm = await read("../assets/stock-money-app.js");
   for (const s of ["Record stock in", "Give to a seller", "Inventory home", "Record a sale", "Customers who owe", "Point of Sale home", "Record an expense", "Waiting for approval", "Expenses home"]) assert.ok(sm.includes(s), s);
   assert.match(sm, /if \(homeShown\(\)\) return S\.panel === 'inventory' \? invHome\(\) : S\.panel === 'pos' \? posHome\(\) : S\.panel === 'expenses' \? expHome\(\) : moneyHome\(\);/);

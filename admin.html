@@ -447,7 +447,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=4"></script>
 <script src="assets/api.js?v=6"></script>
-<script src="assets/lz-ui.js?v=2"></script>
+<script src="assets/lz-ui.js?v=3"></script>
 <script src="assets/lz-appframe.js?v=17"></script>
 <script src="assets/lz-home.js?v=4"></script>
 <script src="assets/chat.js?v=6"></script>
@@ -484,7 +484,7 @@
 <script src="assets/attendance-shifts-app.js?v=1"></script>
 <script src="assets/learning-skills-app.js?v=1"></script>
 <script src="assets/notifications-center-app.js?v=3"></script>
-<script src="assets/fixed-assets-app.js?v=1"></script>
+<script src="assets/fixed-assets-app.js?v=2"></script>
 <script src="assets/service-contracts-app.js?v=2"></script>
 <script src="assets/email-marketing-app.js?v=4"></script>
 <script src="assets/social-media-app.js?v=6"></script>
@@ -499,8 +499,8 @@
 <script src="assets/projects-app.js?v=5"></script>
 <script src="assets/timesheets-app.js?v=3"></script>
 <script src="assets/planning-app.js?v=3"></script>
-<script src="assets/budgets-app.js?v=3"></script>
-<script src="assets/stock-money-app.js?v=7"></script>
+<script src="assets/budgets-app.js?v=4"></script>
+<script src="assets/stock-money-app.js?v=8"></script>
 <script src="assets/partners-app.js?v=3"></script>
 <script src="assets/data-transfer-app.js?v=1"></script>
 <script src="assets/video-call.js?v=1"></script><script src="assets/weekly-planning.js?v=2"></script><script src="assets/meetings-app.js?v=3"></script>
@@ -954,11 +954,11 @@ window.LZLazy = (function () {
     var oweText = Object.keys(owe).filter(function (k) { return owe[k] > 0; }).map(function (k) { return money(owe[k], k); }).join(' + ') || money(0, 'GHS');
     var tones = { pending: 'amber', confirmed: 'green', rejected: '' }, words = { pending: 'To check', confirmed: 'Confirmed', rejected: 'Not received' };
     box.innerHTML = H.page({
-      title: 'Invoicing', action: H.canGo('projects') ? { label: 'Send an invoice', attrs: 'data-go="projects"' } : null,
+      title: 'Invoicing', action: co.role === 'owner' ? { label: 'New invoice', attrs: 'data-bx-new' } : null,
       lead: 'Bill clients, confirm what they pay and see who still owes.',
       starts: [
         { attrs: 'data-pay-view="pay-list"', icon: 'inbox', title: 'Payments to check', help: 'Confirm once the money is in your MoMo, bank or Paystack.', count: pend.length },
-        { attrs: 'data-go="projects"', icon: 'doc', title: 'Send an invoice', help: 'Open the client\'s project and add the invoice there.' },
+        { attrs: 'data-go="billx:inv"', icon: 'doc', title: 'All invoices', help: 'Every invoice, with the overdue ones first and how late each is.', count: payDue.length },
         { attrs: 'data-go="billx:bal"', icon: 'wallet', title: 'Who still owes', help: 'Clients with invoices that are not fully paid.' }],
       sections: [
         { title: 'Recent payments', link: payRows.length ? { label: 'See all', attrs: 'data-pay-view="pay-list"' } : null,
@@ -971,7 +971,7 @@ window.LZLazy = (function () {
           { label: 'Payments to check', value: String(pend.length), tone: pend.length ? 'warn' : '', attrs: 'data-pay-view="pay-list"' },
           { label: 'Confirmed this month', value: money(gotGhs, 'GHS'), tone: gotGhs ? 'good' : '' },
           { label: 'Clients still owe', value: oweText, tone: Object.keys(owe).some(function (k) { return owe[k] > 0; }) ? 'warn' : '', attrs: 'data-go="billx:bal"' },
-          { label: 'Invoices due', value: String(payDue.length), attrs: 'data-go="billx:bal"' }]) }],
+          { label: 'Invoices due', value: String(payDue.length), attrs: 'data-go="billx:inv"' }]) }],
       foot: 'Clients see your payment details in Billing. Change them under Your payment details.'
     }) + '<p style="margin:10px 2px 0"><button type="button" class="btn ghost small" data-pay-view="payset-form">Your payment details</button></p>';
   }
@@ -2975,14 +2975,70 @@ window.LZLazy = (function () {
   }
   function bxProj(id) { return bx.projects.filter(function (p) { return p.id === id; })[0] || {}; }
   function bxSum(list, f) { var o = {}; list.forEach(function (i) { o[i.currency] = (o[i.currency] || 0) + f(i); }); return Object.keys(o).filter(function (c) { return o[c]; }).map(function (c) { return money(o[c], c); }).join(' + ') || money(0); }
+  // ---------- All invoices (Finance & Accounting fixes, 1 Jan 2027) ----------
+  var BX_T = { inv: ['All invoices', 'Every invoice, overdue first, with how late each one is.'], bal: ['Who still owes', 'What each client still owes, oldest first.'], adj: ['Refunds & adjustments', 'Discounts, write-offs and refunds, each with a reason, kept with the invoice.'] };
+  function bxLate(i) { if (i.status !== 'due' || !i.due_on) return 0; var d = Math.floor((Date.now() - new Date(i.due_on + 'T23:59:59').getTime()) / 864e5); return d > 0 ? d + 1 : 0; }
+  function bxState(i) { var late = bxLate(i); return i.status === 'paid' ? ['paid', 'Paid', 'green'] : i.status === 'void' ? ['void', 'Cancelled', ''] : late ? ['late', late + (late === 1 ? ' day late' : ' days late'), 'red'] : ['due', i.due_on ? 'Due ' + dayFmt(i.due_on) : 'Due', 'amber']; }
+  function bxClient(i) { var p = bxProj(i.project_id), cl = bx.names[p.client_id] || {}; return { project: p.name || '', client: cl.company || cl.name || 'Client' }; }
+  function bxInvoices() {
+    var f = bx.show || 'all', due = bx.inv.filter(function (i) { return i.status === 'due'; });
+    var age = { now: [], a: [], b: [], c: [] }; due.forEach(function (i) { var l = bxLate(i); (l === 0 ? age.now : l <= 30 ? age.a : l <= 60 ? age.b : age.c).push(i); });
+    var left = function (i) { return i.amount_cents - i.paid_cents; };
+    var tiles = '<div class="tiles">' + [['Not late yet', age.now], ['1 to 30 days late', age.a], ['31 to 60 days late', age.b], ['Over 60 days late', age.c]].map(function (t) { return '<div class="card tile"><span class="k">' + t[0] + '</span><span class="v">' + (t[1].length ? bxSum(t[1], left) : money(0, 'GHS')) + '</span><span class="muted" style="font-size:13px">' + t[1].length + (t[1].length === 1 ? ' invoice' : ' invoices') + '</span></div>'; }).join('') + '</div>';
+    var list = bx.inv.slice().map(function (i) { return { i: i, s: bxState(i) }; }).filter(function (x) { return f === 'all' || (f === 'due' ? x.s[0] === 'due' || x.s[0] === 'late' : x.s[0] === f); })
+      .sort(function (a, b) { var o = { late: 0, due: 1, paid: 2, void: 3 }; return o[a.s[0]] - o[b.s[0]] || bxLate(b.i) - bxLate(a.i) || b.i.id - a.i.id; });
+    var pick = '<div class="row lz-scrollrow" style="gap:10px;align-items:end;flex-wrap:nowrap">' + (co.role === 'owner' ? '<button type="button" class="btn small" data-bx-new>New invoice</button>' : '') +
+      '<label style="min-width:180px">Show<select data-bx-show>' + [['all', 'All invoices'], ['late', 'Overdue'], ['due', 'Still due'], ['paid', 'Paid'], ['void', 'Cancelled']].map(function (o) { return '<option value="' + o[0] + '"' + (f === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>';
+    var rows = list.length ? '<section class="card stack" style="gap:0">' + list.map(function (x) { var i = x.i, c = bxClient(i);
+      return '<div class="item"><div class="main"><strong>LZ-' + String(i.id).padStart(4, '0') + ' · ' + esc(i.description || 'Invoice') + '</strong><span>' + esc(c.client + (c.project ? ' · ' + c.project : '')) + ' · ' + money(i.amount_cents, i.currency) +
+        (i.paid_cents ? ' · paid ' + money(i.paid_cents, i.currency) : '') + (i.status === 'due' && i.paid_cents ? ' · ' + money(left(i), i.currency) + ' left' : '') + ' · made ' + dayFmt(String(i.created_at).slice(0, 10)) + '</span></div>' +
+        '<div class="row" style="gap:8px"><span class="pill ' + x.s[2] + '">' + esc(x.s[1]) + '</span>' + (co.role === 'owner' && i.status !== 'void' ? '<button type="button" class="btn small ghost" data-bx-adjust="' + i.id + '">Adjust</button>' : '') + '</div></div>'; }).join('') + '</section>'
+      : wsEmpty('doc', f === 'all' ? 'No invoices yet' : 'Nothing here', f === 'all' ? 'Invoices you make here or on a project page show in this list.' : 'Choose another filter to see more.');
+    var hours = co.role === 'owner' ? '<section class="card stack" style="gap:8px"><h2 style="font-size:18px;margin:0">Hours to bill this month</h2><div id="bx-hours"><p class="muted" style="margin:0">Loading…</p></div>' +
+      '<p class="muted" style="margin:0;font-size:13px">Approved billable hours from Timesheets at each project\'s rate. Nothing is billed until you make the invoice.</p></section>' : '';
+    if (co.role === 'owner') setTimeout(bxHours, 0);
+    return tiles + pick + rows + hours;
+  }
+  function bxHours() {
+    var box = $('bx-hours'); if (!box) return;
+    var d = new Date(), from = d.toISOString().slice(0, 8) + '01', to = d.toISOString().slice(0, 10);
+    sb.rpc('ts_report', { from_: from, to_: to, include_submitted: false }).then(function (r) {
+      if (!$('bx-hours')) return;
+      if (r.error) { $('bx-hours').innerHTML = '<p class="muted" style="margin:0">Hours to bill are not available: ' + esc(r.error.message) + '</p>'; return; }
+      var rows = (r.data && r.data.to_bill) || [];
+      $('bx-hours').innerHTML = rows.length ? rows.map(function (x) { var h = Math.round(x.minutes / 6) / 10;
+        return '<div class="item"><div class="main"><strong>' + esc(x.name) + '</strong><span>' + esc((x.client || '') + ' · ' + h + ' h') + (x.rate_cents ? ' · ' + money(x.rate_cents, x.currency) + ' an hour' : ' · no rate set on the project yet') + '</span></div>' +
+          (x.amount_cents ? '<div class="row" style="gap:8px"><strong>' + money(x.amount_cents, x.currency) + '</strong><button type="button" class="btn small ghost" data-bx-new data-bx-project="' + x.project_id + '" data-bx-amount="' + x.amount_cents + '" data-bx-currency="' + esc(x.currency || 'GHS') + '" data-bx-hours="' + h + '">Make invoice</button></div>' : '') + '</div>'; }).join('')
+        : '<p class="muted" style="margin:0">No approved billable hours this month.</p>';
+    });
+  }
+  function bxNew(b) {
+    var ps = bx.projects.slice().sort(function (a, c) { return String(a.name).localeCompare(String(c.name)); });
+    if (!ps.length) return UIbill.info('Add a client project first. Every invoice belongs to a project.');
+    var mon = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), pid = b && b.dataset.bxProject;
+    return UIbill.ask({ title: 'New invoice', body: 'The client sees it in their portal as soon as you add it. No email or message is sent.',
+      fields: [{ name: 'project', label: 'Project', type: 'select', required: true, value: pid || '', options: [['', 'Choose the project']].concat(ps.map(function (p) { var cl = bx.names[p.client_id] || {}; return [p.id, p.name + ' · ' + (cl.company || cl.name || 'Client')]; })) },
+        { name: 'description', label: 'What it is for', required: true, min: 3, maxlength: 200, value: b && b.dataset.bxHours ? b.dataset.bxHours + ' hours in ' + mon : '', placeholder: 'Website development' },
+        { name: 'amount', label: 'Amount', type: 'number', step: '0.01', required: true, inputmode: 'decimal', value: b && b.dataset.bxAmount ? (Number(b.dataset.bxAmount) / 100).toFixed(2) : '' },
+        { name: 'currency', label: 'Currency', type: 'select', options: ['GHS', 'USD', 'NGN'], value: (b && b.dataset.bxCurrency) || 'GHS' },
+        { name: 'due', label: 'Due date', type: 'date', hint: 'Leave empty if there is no due date. An invoice past its due date shows as overdue.' }],
+      action: 'Add invoice', run: function (v) {
+        var cents = Math.round(Number(v.amount) * 100); if (!(cents > 0)) throw new Error('Enter an amount above zero.');
+        return sb.from('invoices').insert({ project_id: +v.project, description: v.description, amount_cents: cents, currency: v.currency, due_on: v.due || null, pay_url: null }).then(check);
+      }, done: 'Invoice added. The client can see it in their portal.', after: function () { bx.loaded = false; bx.show = 'all'; renderBilling('inv'); load(); } });
+  }
   function renderBilling(sub) {
     if (sub) bx.sub = sub;
-    $('bx-title').textContent = bx.sub === 'adj' ? 'Refunds & adjustments' : 'Outstanding balances';
-    $('bx-sub').textContent = bx.sub === 'adj' ? 'Discounts, write-offs and refunds, each with a reason, kept with the invoice.' : 'What each client still owes, oldest first.';
+    $('bx-title').textContent = BX_T[bx.sub] ? BX_T[bx.sub][0] : 'Outstanding balances';
+    $('bx-sub').textContent = BX_T[bx.sub] ? BX_T[bx.sub][1] : '';
     if (!bx.loaded) { $('bx-view').innerHTML = '<p class="muted">Loading…</p>'; bxLoad(); return; }
-    var tabs = '<div class="tabs" role="tablist">' + [['bal', 'Outstanding balances'], ['adj', 'Refunds & adjustments']].map(function (t) { return '<button type="button" role="tab" data-bx-tab="' + t[0] + '" aria-selected="' + (bx.sub === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    // Finance & Accounting fixes (1 Jan 2027): one sideways row of tabs, All invoices first, and a way back to the Invoicing home
+    var tabs = (window.LZHome ? '<p style="margin:0">' + window.LZHome.backTo('Invoicing home', 'data-go="payments"') + '</p>' : '') +
+      '<nav class="own-tabs" aria-label="Invoicing">' + [['inv', 'All invoices'], ['bal', 'Who still owes'], ['adj', 'Refunds & adjustments']].map(function (t) { return '<button type="button" class="own-tab" data-bx-tab="' + t[0] + '" aria-current="' + (bx.sub === t[0] ? 'page' : 'false') + '"><span>' + t[1] + '</span></button>'; }).join('') + '</nav>';
     var due = bx.inv.filter(function (i) { return i.status === 'due'; }), out = '';
-    if (bx.sub === 'bal') {
+    if (bx.sub === 'inv') {
+      out = bxInvoices();
+    } else if (bx.sub === 'bal') {
       var by = {}; due.forEach(function (i) { var c = bxProj(i.project_id).client_id || 'none'; (by[c] = by[c] || []).push(i); });
       var today = new Date().toISOString().slice(0, 10), clients = Object.keys(by).sort(function (a, b) { var oa = by[a].map(function (i) { return i.due_on || i.created_at.slice(0, 10); }).sort()[0], ob = by[b].map(function (i) { return i.due_on || i.created_at.slice(0, 10); }).sort()[0]; return oa < ob ? -1 : 1; });
       var late = due.filter(function (i) { return i.due_on && i.due_on < today; });
@@ -3010,7 +3066,9 @@ window.LZLazy = (function () {
     if ((x = t.closest('[data-bx-tab]'))) { renderBilling(x.dataset.bxTab); markNav('billx:' + x.dataset.bxTab); return; }
     if ((x = t.closest('[data-bx-open]'))) { bx.open = bx.open === x.dataset.bxOpen ? null : x.dataset.bxOpen; return renderBilling(); }
     if ((x = t.closest('[data-bx-adjust]'))) { bx.pick = +x.dataset.bxAdjust; renderBilling('adj'); return; }
+    if ((x = t.closest('[data-bx-new]'))) { if (bx.loaded) bxNew(x); else bxLoad().then(function () { bxNew(x); }); return; }
   });
+  document.addEventListener('change', function (e) { var s = e.target; if (s.matches && s.matches('[data-bx-show]')) { bx.show = s.value; renderBilling('inv'); } });
   document.addEventListener('submit', function (e) {
     var f = e.target; if (f.id !== 'bx-form') return; e.preventDefault();
     var i = bx.inv.filter(function (x) { return x.id === +f.inv.value; })[0], cents = Math.round(parseFloat(f.amount.value) * 100);
@@ -3084,7 +3142,7 @@ window.LZLazy = (function () {
       { id: 'b-review', icon: 'chart', label: 'Reports & Quality', desc: 'Analysis and quality of the work delivered to clients.', items: [['reports', 'chart', 'Reports'], ['quality:rev', 'shield', 'Delivery reviews'], ['quality:fb', 'chat', 'Client feedback'], ['quality:perf', 'projects', 'Project performance']] },
       { id: 'b-inbox', icon: 'chat', label: 'Inbox', desc: 'Client messages, support, email and consultations.', items: [['chat', 'chat', 'Client messages'], ['messages', 'support', 'Support'], ['email', 'inbox', 'Email'], ['leads', 'inbox', 'Consultations']] },
       { id: 'b-members', icon: 'members', label: 'Clients & Accounts', desc: 'Client businesses, the people who log into their portal, and their accounts.', items: [['orgs', 'biz', 'Businesses'], ['members', 'members', 'Client members'], ['infra', 'key', 'Client accounts']] },
-      { id: 'b-billing', icon: 'billing', label: 'Billing', desc: 'Payments, invoices, balances, subscriptions and pricing.', items: [['payments', 'billing', 'Payments & invoices'], ['billx:bal', 'wallet', 'Outstanding balances'], ['billx:adj', 'edit', 'Refunds & adjustments'], ['subs', 'subs', 'Subscriptions'], ['set:pricing', 'tag', 'Public prices']] },
+      { id: 'b-billing', icon: 'billing', label: 'Billing', desc: 'Payments, invoices, balances, subscriptions and pricing.', items: [['payments', 'billing', 'Payments & invoices'], ['billx:inv', 'doc', 'All invoices'], ['billx:bal', 'wallet', 'Outstanding balances'], ['billx:adj', 'edit', 'Refunds & adjustments'], ['subs', 'subs', 'Subscriptions'], ['set:pricing', 'tag', 'Public prices']] },
       { id: 'b-setup', icon: 'gear', label: 'Public Setup', desc: 'Website, business profile, services, client experience and policies.', items: [['set:web', 'web', 'Website editing'], ['set:org', 'pin', 'Business details'], ['set:services', 'case', 'Services & Expertise'], ['set:billing', 'wallet', 'Billing & Pricing'], ['set:consult', 'chat', 'Consultation & Intake'], ['set:privacy', 'shield', 'Privacy & Policy'], ['activity', 'activity', 'Activity log'], ['menu', 'menu', 'Edit top menu']] }
     ]
   };
@@ -3100,7 +3158,7 @@ window.LZLazy = (function () {
     { id: 'hr', icon: 'members', label: 'Human Resources', apps: [
       [54, 'Employees & Contracts', 'case', ['employees'], 'Staff records & terms'], [5, 'Recruitment', 'user-plus', ['recruitment'], 'Hiring pipeline'], [55, 'Attendance & Shifts', 'clock', ['attendance'], 'Shifts & check-ins'], [6, 'Time Off', 'sun', ['timeoff'], 'Leave & requests'], [8, 'Payroll', 'cash', ['payroll'], 'Salaries & pay'], [7, 'Appraisals', 'star', ['appraisals'], 'Performance reviews'], [56, 'Learning & Skills', 'cap', ['learning'], 'Training & certificates']] },
     { id: 'fin', icon: 'calc', label: 'Finance & Accounting', apps: [
-      [34, 'Accounting', 'calc', ['money', 'billx:bal', 'billx:adj'], 'Money, ledger & balances'], [35, 'Invoicing', 'billing', ['payments', 'pos:debts'], 'Billing, payments & debts'], [36, 'Expenses', 'receipt', ['expenses'], 'Costs & approvals'], [67, 'Budgets & Forecasting', 'chart', ['budget'], 'Budgets & forecasts'], [68, 'Fixed Assets', 'box', ['fixedassets'], 'Assets & depreciation']] },
+      [34, 'Accounting', 'calc', ['money'], 'Money book & profit'], [35, 'Invoicing', 'billing', ['payments', 'billx:inv', 'billx:bal', 'billx:adj', 'pos:debts'], 'Invoices, payments & who owes'], [36, 'Expenses', 'receipt', ['expenses'], 'Costs & approvals'], [67, 'Budgets & Forecasting', 'chart', ['budget'], 'Budgets & forecasts'], [68, 'Fixed Assets', 'box', ['fixedassets'], 'Assets & depreciation']] },
     { id: 'sales', icon: 'target', label: 'Sales & Clients', apps: [
       [18, 'CRM', 'target', ['leads'], 'Leads & relationships'], [45, 'Contacts', 'contacts', ['members', 'orgs'], 'Clients & partners'], [19, 'Sales', 'trend', ['sl'], 'Orders from connected businesses'], [20, 'Point of Sale', 'register', ['pos'], 'Sales, sellers & debts'], [21, 'Subscriptions', 'subs', ['subs'], 'Recurring services'], [23, 'eCommerce', 'cart', ['ec'], 'Marketplaces'], [57, 'Service Contracts & SLAs', 'signature', ['servicecontracts'], 'Service agreements'], [63, 'Loyalty & Gift Cards', 'tag', ['loyalty'], 'Rewards & cards'], [79, 'Partners & Franchises', 'biz', ['partners'], 'Franchises, marketers & distributors']] },
     { id: 'mkt', icon: 'megaphone', label: 'Marketing & Creative', apps: [
@@ -3117,7 +3175,7 @@ window.LZLazy = (function () {
   var APP_AREA = {}, APP_LABEL = {}, INSIDE = {}; DEPTS.forEach(function (d) { d.apps.forEach(function (a) { APP_AREA[a[0]] = d.label; APP_LABEL[a[0]] = a[1]; if (a[6]) (INSIDE[a[6]] = INSIDE[a[6]] || []).push(a); }); });
   window.LZAppArea = APP_AREA; window.LZAppLabel = APP_LABEL; window.LZAppDepts = DEPTS; // home blocks (29 Dec 2026) list apps by these areas
   var PUB = { cal: ['calendar', 'Calendar'], home: ['overview', 'HQ Home'], sl: ['trend', 'Sales orders'], cx: ['link', 'Connected businesses'], ec: ['cart', 'eCommerce'], wb: ['web', 'Website Builder'], ap: ['cal-check', 'Appointments'], fs: ['wrench', 'Site jobs'], hd: ['support', 'Helpdesk'], td: ['checklist', 'To-do'], av: ['check-circle', 'Approvals'], pt: ['projects', 'Projects board'], ts: ['clock', 'Timesheets'], pl: ['gantt', 'Planning'], dash: ['chart', 'Business overview'], projects: ['projects', 'Client updates & invoices'], svc: ['services', 'Service requests'], requests: ['edit', 'Change requests'], sites: ['sites', 'Websites & apps'], files: ['files', 'Client files'],
-    reports: ['chart', 'Reports'], payments: ['billing', 'Payments'], chat: ['chat', 'Client messages'], 'billx:bal': ['wallet', 'Outstanding balances'], 'billx:adj': ['edit', 'Refunds & adjustments'], 'quality:rev': ['shield', 'Delivery reviews'], 'quality:fb': ['chat', 'Client feedback'], 'quality:perf': ['projects', 'Project performance'], messages: ['support', 'Support'], email: ['inbox', 'Email'], leads: ['inbox', 'Consultations'], members: ['members', 'Client members'], orgs: ['biz', 'Businesses'],
+    reports: ['chart', 'Reports'], payments: ['billing', 'Payments'], chat: ['chat', 'Client messages'], 'billx:inv': ['doc', 'All invoices'], 'billx:bal': ['wallet', 'Outstanding balances'], 'billx:adj': ['edit', 'Refunds & adjustments'], 'quality:rev': ['shield', 'Delivery reviews'], 'quality:fb': ['chat', 'Client feedback'], 'quality:perf': ['projects', 'Project performance'], messages: ['support', 'Support'], email: ['inbox', 'Email'], leads: ['inbox', 'Consultations'], members: ['members', 'Client members'], orgs: ['biz', 'Businesses'],
     subs: ['subs', 'Subscriptions'], 'set:pricing': ['tag', 'Public prices'], infra: ['key', 'Client accounts'], activity: ['activity', 'Activity log'], 'set:web': ['web', 'Website editing'], 'set:org': ['pin', 'Business details'], 'set:privacy': ['shield', 'Privacy & Policy'], menu: ['menu', 'Edit top menu'], 'set:services': ['case', 'Services & Expertise'], 'set:consult': ['chat', 'Consultation & Intake'], 'set:billing': ['wallet', 'Billing & Pricing'] };
   var PUB_GROUP = { 'set:web': 'Website', 'set:org': 'Business Profile', 'set:services': 'Services', 'set:billing': 'Services', 'set:consult': 'Client Experience', 'set:privacy': 'Legal & Policies', activity: 'Records & menu', menu: 'Records & menu' };
   var calendarMount = null;

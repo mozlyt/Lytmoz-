@@ -72,5 +72,35 @@ ok("ids are made safe for links", r[1].buy_url === "https://mozlyt.com/gh/shop.h
 ok("photo paths still resolve against the business's site", r[0].photo === "https://mozlyt.com/img/p/m.jpg", r[0].photo);
 ok("a buy link without {id} is the same for every listing", linkFor("https://mozlyt.com/gh/shop.html", "9") === "https://mozlyt.com/gh/shop.html");
 ok("an unsafe buy link gives no link", linkFor("http://mozlyt.com/x?p={id}", "9") === null && linkFor(null, "9") === null);
+
+// ---- custom product lists (feeds), 1 Jan 2027 ----
+const lytList = [{ id: "g1", name: "Massage gun", price: 200, photo: "/img/gun.jpg", link: "https://ama-shop.com/p/g1", category: "Wellness", description: "<b>Six</b> speeds", available: true },
+  { id: "g2", name: "Neck massager", price: "GHS 1,250.50", image: "https://cdn.example.net/n.jpg", url: "https://evil.example.com/steal", available: false },
+  { id: "", name: "No id" }];
+calls.length = 0;
+r = await read(net({ "https://ama-shop.com/feed.json": { body: lytList } }), { source: 9, kind: "feed", url: "https://ama-shop.com/feed.json", site: "https://ama-shop.com" });
+ok("feed JSON: rows without an id are dropped", r.length === 2, JSON.stringify(r));
+ok("feed JSON: name, price, photo resolved on the shop's site, category, link", r[0].name === "Massage gun" && r[0].price === "200.00" && r[0].photo === "https://ama-shop.com/img/gun.jpg" && r[0].category === "Wellness" && r[0].buy_url === "https://ama-shop.com/p/g1" && r[0].description === "Six speeds", JSON.stringify(r[0]));
+ok("feed JSON: money written with commas and a currency is read", r[1].price === "1250.50", r[1].price);
+ok("feed JSON: a buy link to another website is dropped", r[1].buy_url === null);
+ok("feed JSON: unavailable means hidden", r[1].hidden === true && r[0].hidden === false);
+ok("feed: fetched once, without following redirects", calls.length === 1 && calls[0].init.redirect === "error");
+r = await read(net({ "https://ama-shop.com/feed.json": { body: { products: lytList.slice(0, 1) } } }), { source: 9, kind: "feed", url: "https://ama-shop.com/feed.json", site: "https://ama-shop.com" });
+ok("feed JSON: an object with a products list works too", r.length === 1 && r[0].ref === "g1");
+const csv = 'id,title,description,link,image_link,price,sale_price,availability,product_type\n' +
+  'A1,"Oil, lavender","Calming ""sleep"" oil",https://www.ama-shop.com/p/a1,https://cdn.example.net/a1.jpg,45.00 GHS,,in stock,Oils\n' +
+  'A2,Foot roller,"Line one\nline two",https://ama-shop.com/p/a2,https://cdn.example.net/a2.jpg,120.00 GHS,99.00 GHS,out of stock,Tools\n';
+r = await read(net({ "https://shop.ama-shop.com/google.csv": { body: csv } }), { source: 9, kind: "feed", url: "https://shop.ama-shop.com/google.csv", site: "https://ama-shop.com" });
+ok("feed CSV (Google/Facebook): both rows read, quotes and commas kept", r.length === 2 && r[0].name === "Oil, lavender" && r[0].description === 'Calming "sleep" oil', JSON.stringify(r));
+ok("feed CSV: price, photo, category, link on a subdomain of the shop", r[0].price === "45.00" && r[0].photo === "https://cdn.example.net/a1.jpg" && r[0].category === "Oils" && r[0].buy_url === "https://www.ama-shop.com/p/a1");
+ok("feed CSV: the sale price wins, out of stock is hidden, new lines inside a field stay", r[1].price === "99.00" && r[1].hidden === true && r[1].description === "Line one\nline two", JSON.stringify(r[1]));
+const tsv = 'g:id\tg:title\tg:price\tg:availability\nT1\tTowel\t15 GHS\tin_stock\n';
+r = await read(net({ "https://ama-shop.com/meta.tsv": { body: tsv } }), { source: 9, kind: "feed", url: "https://ama-shop.com/meta.tsv", site: "https://ama-shop.com" });
+ok("feed TSV with g: headers works", r.length === 1 && r[0].name === "Towel" && r[0].price === "15.00" && !r[0].hidden, JSON.stringify(r));
+ok("feed on another website is refused", /own website/.test(await fails({ kind: "feed", url: "https://evil.com/feed.json", site: "https://ama-shop.com" })));
+ok("feed that only looks like the shop's domain is refused", /own website/.test(await fails({ kind: "feed", url: "https://ama-shop.com.evil.com/feed.json", site: "https://ama-shop.com" })));
+ok("feed over http is refused", /own website/.test(await fails({ kind: "feed", url: "http://ama-shop.com/feed.json", site: "https://ama-shop.com" })));
+ok("a feed that is HTML is refused plainly", /not JSON or CSV/.test(await fails({ kind: "feed", url: "https://ama-shop.com/feed", site: "https://ama-shop.com" }, net({ "https://ama-shop.com/feed": { body: "<html><body>Hi</body></html>" } }))));
+ok("broken JSON is refused plainly", /not valid JSON/.test(await fails({ kind: "feed", url: "https://ama-shop.com/f.json", site: "https://ama-shop.com" }, net({ "https://ama-shop.com/f.json": { body: "[{\"id\":1," } }))));
 console.log(`${pass} of ${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

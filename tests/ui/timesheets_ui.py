@@ -30,7 +30,7 @@ async def main():
       await pg.fill("#ts-form [name=hours]","1.5"); await pg.select_option("#ts-form [name=task]",""); await pg.fill("#ts-form [name=note]","")
       await pg.click("#ts-form button[type=submit]"); await pg.wait_for_timeout(200)
       ok(name+" staff: other work without a description is stopped", 'describe the work' in await ev(TXT))
-      await pg.select_option("#ts-form [name=task]","11"); await pg.click("#ts-form button[type=submit]"); await pg.wait_for_timeout(700)
+      await pg.select_option("#ts-form [name=task]","t:11"); await pg.click("#ts-form button[type=submit]"); await pg.wait_for_timeout(700)
       c=await ev("__RPC.filter(c=>c[0]==='ts_log').map(c=>c[1])"); t=await ev(TXT)
       ok(name+" staff: Add time sends ts_log in minutes, billable for project task", c and c[-1]['minutes_']==90 and c[-1]['task']==11 and c[-1]['billable_']==True and 'Total 4h' in t, json.dumps(c[-1:])[:110])
       await pg.screenshot(path=f"{SHOTS}/app11-staff-{name}-week.png", full_page=False)

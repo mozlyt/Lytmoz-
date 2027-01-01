@@ -29,7 +29,7 @@ test('Knowledge respects the app switch and the rights; the email log needs emai
 test('HQ shows Knowledge and the email log', () => {
   assert.match(html, /data-panel="kb"[^\n]*id="kb-root"/);
   assert.match(html, /\[44, 'Knowledge', 'book', \['kb', 'help'\]/);
-  assert.match(html, /assets\/knowledge-app\.js\?v=1/);
+  assert.match(html, /assets\/knowledge-app\.js\?v=3/);
   assert.match(html, /assets\/email-log-app\.js\?v=1/);
   assert.match(html, /if \(tab === 'kb' && window\.LZKnowledge\) LZKnowledge\.open\(sub\);/);
   assert.match(html, /if \(tab === 'email'\) \{ if \(window\.LZEmailLog\) LZEmailLog\.open\(\); else renderEmail\(\); \}/);

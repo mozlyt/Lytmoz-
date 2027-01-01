@@ -29,7 +29,7 @@ test('people see only the conversations of the addresses they were given', () =>
 
 test('the Inbox lists conversations with Open, Waiting, Mine and Done, and the reader acts on the conversation', () => {
   assert.ok(app.includes("rpc('mail_convs', { show_: S.show, alias_: aliasArg() })"));
-  assert.ok(app.includes("sh('open', 'Open', k.open) + sh('waiting', 'Waiting', k.waiting) + sh('mine', 'Mine', k.mine) + sh('done', 'Done')"));
+  assert.ok(app.includes("[['open', cnt('Open', k.open)], ['waiting', cnt('Waiting', k.waiting)], ['mine', cnt('Mine', k.mine)], ['done', 'Done']]")); // a dropdown since 1 Jan 2027
   assert.ok(app.includes("rpc('mail_conv_take', { id_: v.id, take_: tk })") && app.includes("action: 'Take over'"));
   assert.ok(app.includes("rpc('mail_conv_set', { id_: v.id, status_: ns })"));
   assert.ok(app.includes(".eq('conv_id', id).order('created_at', { ascending: true })"));

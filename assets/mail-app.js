@@ -41,8 +41,9 @@
   function atAll() { var l = domains().map(function (x) { return '@' + x.domain; }); return l.length ? l.join(' and ') : '@' + ((S.ctx && S.ctx.domain) || 'your domain'); }
   function chipName(a) { return many() ? a.address : a.address.split('@')[0] + '@'; }
 
+  function bell() { if (window.LZHQ && LZHQ.bell) LZHQ.bell(); } // the top bell recounts unread email
   function load() {
-    return rpc('mail_context').then(function (c) { S.ctx = c; S.error = null; return list(); }, function (e) { S.error = friendly(e); });
+    return rpc('mail_context').then(function (c) { S.ctx = c; S.error = null; if (S.auto) { S.auto = false; if (!rd(c)) S.view = 'home'; } bell(); return list(); }, function (e) { S.error = friendly(e); });
   }
   // The Inbox is a list of conversations (an email and its replies), filtered by Open, Waiting, Done or Mine.
   function aliasArg() { return S.alias === 'other' ? 'other' : S.alias ? String(S.alias) : null; }
@@ -69,7 +70,7 @@
   }
   function open(sub) {
     if (sub === 'archived') { sub = 'inbox'; S.show = 'done'; }
-    S.view = sub && /^(inbox|sent|write|aliases|chats)$/.test(sub) ? sub : 'home'; S.alias = null; S.edit = null; S.cur = null; S.conv = null; S.msgs = null; S.draft = S.view === 'write' ? {} : null;
+    S.view = sub && /^(inbox|sent|write|aliases|chats|home)$/.test(sub) ? sub : 'inbox'; S.auto = !sub; // opens straight to the Inbox (1 Jan 2027); settings sit behind Settings S.alias = null; S.edit = null; S.cur = null; S.conv = null; S.msgs = null; S.draft = S.view === 'write' ? {} : null;
     var e = root(); if (e && !S.ctx) e.innerHTML = '<p class="muted">Loading Email &amp; Inbox…</p>';
     load().then(paint).then(function () { if (S.view === 'chats') chats(); return sync(false); });
     pushState().then(function () { if (isHome() && S.ctx) paint(); });
@@ -139,8 +140,8 @@
     if (c.can.manage) starts.push({ attrs: 'data-mail-view="aliases"', icon: 'person', title: 'Email addresses', help: 'Add hello@, support@ and any address you want.', count: aliases().length });
     var mine = aliases(), addrSec = mine.length ? { title: c.can.manage ? 'Company addresses' : 'Your addresses', link: c.can.manage ? { label: 'Manage', attrs: 'data-mail-view="aliases"' } : null,
       html: Hm.list(mine.map(function (a) { return { attrs: 'data-mail-alias="' + a.id + '"', title: a.address, pill: a.unread ? Hm.pill(a.unread + ' new', 'amber') : (a.is_default ? Hm.pill('Default', 'green') : ''), sub: 'Sends as ' + a.name }; })) } : null;
-    return Hm.page({ title: 'Email & Inbox', action: c.can.send && c.ready ? { label: 'Write', attrs: 'data-mail-write' } : null,
-      lead: 'Read and answer the company\u2019s email, and send email from HQ.', top: pushCard(),
+    return Hm.page({ title: 'Email settings', action: c.can.send && c.ready ? { label: 'Write', attrs: 'data-mail-write' } : null,
+      lead: 'Addresses, phone alerts, live chats and sent mail. Your messages are in the Inbox.', top: pushCard(),
       starts: starts, msgId: 'mail-msg',
       sections: [{ title: rd(c) ? 'Recent mail' : 'Recently sent', link: rows.length ? { label: 'See all', attrs: 'data-mail-view="' + (rd(c) ? 'inbox' : 'sent') + '"' } : null,
           html: setup() + (rows.length ? Hm.list(rows.map(function (m) { return { attrs: 'data-mail-open="' + m.id + '"', title: (m.subject || '(no subject)'), pill: m.direction === 'in' ? (m.is_read ? '' : Hm.pill('New', 'amber')) : Hm.pill(m.status === 'failed' ? 'Failed' : 'Sent', m.status === 'failed' ? 'red' : 'green'), sub: who(m) + ' · ' + when(m.created_at) }; }))
@@ -155,16 +156,19 @@
   }
 
   function tabs() {
-    var c = S.ctx, b = function (k, l, n) { return '<button type="button" class="btn small ' + (S.view === k ? '' : 'ghost') + '" data-mail-view="' + k + '">' + l + (n ? ' (' + n + ')' : '') + '</button>'; };
+    var c = S.ctx, b = function (k, l, n) { return '<button type="button" class="btn small ' + (S.view === k ? '' : 'ghost') + '" data-mail-view="' + k + '" style="flex:none">' + l + (n ? ' (' + n + ')' : '') + '</button>'; };
     var chip = function (k, l, n) { var on = String(S.alias || '') === String(k || ''); return '<button type="button" class="pill' + (on ? ' green' : '') + '" data-mail-alias="' + (k || 'all') + '" aria-pressed="' + on + '" style="border:1px solid var(--line);cursor:pointer;font:inherit;font-size:13px;padding:5px 10px">' + esc(l) + (n ? ' · ' + n : '') + '</button>'; };
-    var chips = aliases().length > 1 || (c.can.read && c.other_unread) ? '<div class="row" role="group" aria-label="Show mail for" style="gap:6px;flex-wrap:wrap;margin-top:8px">' + (c.can.read ? chip('', 'All addresses') : '') +
-      aliases().map(function (a) { return chip(a.id, chipName(a), S.view === 'sent' ? 0 : a.unread); }).join('') + (c.can.read ? chip('other', 'Other addresses', S.view === 'sent' ? 0 : c.other_unread) : '') + '</div>' : '';
-    var k = S.counts || {}, sh = function (v, l, n) { var on = S.show === v; return '<button type="button" class="btn small ' + (on ? '' : 'ghost') + '" data-mail-show="' + v + '" aria-pressed="' + on + '">' + l + (n ? ' (' + n + ')' : '') + '</button>'; };
-    var shows = S.view === 'inbox' && rd(c) ? '<div class="row" role="group" aria-label="Show conversations" style="gap:6px;flex-wrap:wrap;margin-top:8px">' +
-      sh('open', 'Open', k.open) + sh('waiting', 'Waiting', k.waiting) + sh('mine', 'Mine', k.mine) + sh('done', 'Done') + '</div>' : '';
-    return '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">' + (rd(c) ? b('inbox', 'Inbox', (c.counts || {}).unread) : '') + b('sent', 'Sent') +
+    // One row that scrolls sideways (1 Jan 2027); a choice with more than two options is a dropdown, not a row of buttons.
+    var sel = function (attr, label, opts, cur) { return '<label style="flex:none;display:flex"><span class="sr">' + label + '</span><select ' + attr + ' aria-label="' + label + '" style="width:auto;min-width:0;padding:7px 30px 7px 12px;border-radius:999px;font-size:14px">' +
+      opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'; };
+    var addr = aliases().length > 1 || (c.can.read && c.other_unread) ? sel('data-mail-alias-pick', 'Show mail for', (c.can.read ? [['all', 'All addresses']] : []).concat(aliases().map(function (a) { var n = S.view === 'sent' ? 0 : a.unread; return [a.id, chipName(a) + (n ? ' · ' + n : '')]; }))
+      .concat(c.can.read ? [['other', 'Other addresses' + (S.view !== 'sent' && c.other_unread ? ' · ' + c.other_unread : '')]] : []), S.alias || 'all') : '';
+    var k = S.counts || {}, cnt = function (l, n) { return l + (n ? ' (' + n + ')' : ''); };
+    var shows = S.view === 'inbox' && rd(c) ? sel('data-mail-show-pick', 'Show conversations', [['open', cnt('Open', k.open)], ['waiting', cnt('Waiting', k.waiting)], ['mine', cnt('Mine', k.mine)], ['done', 'Done']], S.show) : '';
+    var row = '<div class="row lz-xrow lz-scrollrow" style="gap:8px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;align-items:center;padding:2px 2px 6px;margin:0 -2px">';
+    return '<style>.lz-xrow>*{flex:none;white-space:nowrap}.lz-xrow::-webkit-scrollbar{display:none}</style>' + row.replace('<div', '<div role="toolbar" aria-label="Email"') + (rd(c) ? b('inbox', 'Inbox', (c.counts || {}).unread) : '') + shows + addr + b('sent', 'Sent') +
       (c.can.send && c.ready ? '<button type="button" class="btn small" data-mail-write>Write</button>' : '') +
-      (rd(c) && (c.ready || own(c)) && S.view !== 'sent' ? '<button type="button" class="btn small ghost" data-mail-sync' + (S.syncing ? ' disabled' : '') + '>' + (S.syncing ? 'Checking…' : 'Check for mail') + '</button>' : '') + '</div>' + shows + chips +
+      (rd(c) && (c.ready || own(c)) && S.view !== 'sent' ? '<button type="button" class="btn small ghost" data-mail-sync' + (S.syncing ? ' disabled' : '') + '>' + (S.syncing ? 'Checking…' : 'Check for mail') + '</button>' : '') + '<button type="button" class="btn small ghost" data-mail-home>Settings</button></div>' +
       (S.note ? '<p class="msg" role="status" style="margin:0">' + esc(S.note) + '</p>' : '');
   }
 
@@ -222,7 +226,7 @@
       .then(function (r) { if (r.error) throw r.error; return r.data || []; })])
       .then(function (r) {
         S.conv = r[0]; S.msgs = r[1]; S.cur = null; S.view = 'inbox'; S.note = note || ''; paint(); window.scrollTo(0, 0);
-        if (S.conv.unread) rpc('mail_conv_set', { id_: id, read_: true }).then(function () { S.conv.unread = 0; return rpc('mail_context'); }).then(function (c) { S.ctx = c; }).catch(function () {});
+        if (S.conv.unread) rpc('mail_conv_set', { id_: id, read_: true }).then(function () { S.conv.unread = 0; return rpc('mail_context'); }).then(function (c) { S.ctx = c; bell(); }).catch(function () {});
       }).catch(function (e) { UI.fail(e); });
   }
 
@@ -401,15 +405,15 @@
   function render() {
     if (S.error) return '<p class="msg err">' + esc(S.error) + '</p><button class="btn ghost" data-mail-retry-load>Try again</button>';
     if (!S.ctx) return '<p class="muted">Loading…</p>';
-    if (isHome()) return home();
-    var back = window.LZHome ? window.LZHome.backTo('Email & Inbox home', 'data-mail-home') : '';
+    if (isHome()) return (rd() && window.LZHome ? window.LZHome.backTo('Inbox', 'data-mail-view="inbox"') : '') + home();
+    var back = window.LZHome ? window.LZHome.backTo('Email settings', 'data-mail-home') : '';
     if (S.view === 'write') return back + writer();
     if (S.view === 'aliases') return back + aliasesView();
     if (S.view === 'alias-edit') return back + aliasForm();
     if (S.view === 'chats') return back + chatsView();
-    if (S.conv) return back + convReader();
-    if (S.cur) return back + reader();
-    return back + tabs() + setup() + rowsView();
+    if (S.conv) return convReader();
+    if (S.cur) return reader();
+    return tabs() + setup() + rowsView();
   }
 
   function split(v) { return String(v || '').split(/[,;\n]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
@@ -418,11 +422,16 @@
       if (r.error || !r.data) { UI.fail(r.error || new Error('That email is not available.')); return; }
       if (r.data.direction === 'in' && r.data.conv_id && rd()) { openConv(r.data.conv_id); return; }
       S.cur = r.data; if (S.view === 'home') S.view = r.data.direction === 'out' ? 'sent' : 'inbox'; paint();
-      if (r.data.direction === 'in' && !r.data.is_read && rd()) rpc('mail_mark', { id_: id, read_: true }).then(function () { r.data.is_read = true; return rpc('mail_context'); }).then(function (c) { S.ctx = c; }).catch(function () {});
+      if (r.data.direction === 'in' && !r.data.is_read && rd()) rpc('mail_mark', { id_: id, read_: true }).then(function () { r.data.is_read = true; return rpc('mail_context'); }).then(function (c) { S.ctx = c; bell(); }).catch(function () {});
     });
   }
   function quote(m) { return '\n\nOn ' + new Date(m.created_at).toLocaleString() + ', ' + (m.from_name || m.from_addr) + ' wrote:\n' + String(m.body_text || '').split('\n').slice(0, 200).map(function (l) { return '> ' + l; }).join('\n'); }
 
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || !root() || !root().contains(t)) return;
+    if (t.hasAttribute('data-mail-show-pick')) { S.show = t.value; S.conv = null; S.msgs = null; S.cur = null; S.note = ''; list().then(paint); return; }
+    if (t.hasAttribute('data-mail-alias-pick')) { var k = t.value; S.alias = k === 'all' ? null : k === 'other' ? 'other' : +k; if (!/^(inbox|sent)$/.test(S.view)) S.view = rd() ? 'inbox' : 'sent'; S.cur = null; S.conv = null; S.msgs = null; S.note = ''; list().then(paint); }
+  });
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-mail-view],[data-mail-write],[data-mail-open],[data-mail-home],[data-mail-back],[data-mail-sync],[data-mail-reply],[data-mail-archive],[data-mail-unread],[data-mail-file],[data-mail-retry],[data-mail-retry-load],[data-mail-alias],[data-mail-alias-new],[data-mail-alias-edit],[data-mail-alias-remove],[data-mail-key-new],[data-mail-key-copy],[data-mail-key-done],[data-mail-signin],[data-mail-left],[data-mail-link-copy],[data-mail-link-done],[data-mail-push-on],[data-mail-push-check],[data-mail-push-later],[data-mail-domain-test],[data-mail-conv],[data-mail-show],[data-mail-take],[data-mail-status],[data-mail-conv-unread],[data-mail-conv-reply],[data-chat-ai-release]');
     if (!b || !root() || !root().contains(b) && !b.closest('[data-panel="mail"]')) return;

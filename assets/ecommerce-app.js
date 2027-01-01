@@ -85,7 +85,7 @@
       : '<div><button type="button" class="btn small" data-ec-form="new">New marketplace</button></div>';
     var cl = (S.choices && S.choices.clients) || [];
     var shopForm = S.form === 'new-shop'
-      ? '<form id="ec-register-shop" class="card stack" style="gap:8px" novalidate><strong>Register an outside shop</strong><small class="muted">For a client\'s Shopify or WooCommerce shop, so its products can show in a Lytmoz marketplace. This is separate from Website Builder, and it does not bring orders into HQ.</small>' +
+      ? '<form id="ec-register-shop" class="card stack" style="gap:8px" novalidate><strong>Register an outside shop</strong><small class="muted">For a client\'s Shopify, WooCommerce or other shop with a product list, so its products can show in a Lytmoz marketplace. This is separate from Website Builder, and it does not bring orders into HQ.</small>' +
         '<small class="muted">A shop Lytmoz builds connects from Website Builder instead: open the website, then <b>6. Client\'s own database</b> → Connect shop to HQ.</small>' +
         '<label>Shop name<input name="name" maxlength="120" required placeholder="e.g. Ama Fashion"></label>' +
         '<label>Client<select name="client"><option value="">Lytmoz itself (no client)</option>' + cl.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('') + '</select><small class="muted">The shop can only join this client\'s marketplace.</small></label>' +

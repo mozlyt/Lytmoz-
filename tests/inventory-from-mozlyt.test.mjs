@@ -45,6 +45,8 @@ test("HQ: only delivered orders take stock out, once each, and never before the 
 test("Inventory screen: Add from MOZLYT looks up, then adds; low stock offers Order more; online sales are named", async () => {
   const js = await read("../assets/stock-money-app.js");
   assert.match(js, /data-sm-act="from-business"', 'Add from MOZLYT'/);
+  assert.match(js, /attrs: 'data-sm-act="from-business"', icon: 'folder', title: 'Add from MOZLYT'/);
+  assert.match(js, /title: 'Running low'/);
   assert.match(js, /part: 'products', action: 'find'/);
   assert.match(js, /rpc\('inv_product_link'/);
   assert.match(js, /data-sm-act="order-more"', 'Order more'/);

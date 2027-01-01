@@ -100,7 +100,7 @@
     var mv = (S.data.moves || []).slice(0, 8).map(function (m) { var p = prod(m.product_id); return { when: m.at, ref: p ? p.name : '', what: moveLabel(m), who: m.by, note: m.note }; });
     return k + fr.needs(needs, 'Every product is above its low-stock level.') + fr.section("Who's holding stock", ht, { count: holders.length }) + fr.section('Latest stock movements', fr.feed(mv, 'No stock has moved yet.'), { count: mv.length });
   }
-  function moveLabel(m) { if (m.source === 'order') return 'Sold online · ' + Math.abs(m.qty) + (m.note ? ' (' + m.note + ')' : ''); return m.kind === 'in' ? 'Stock in · ' + m.qty : m.kind === 'out' ? 'Given to ' + (m.seller_name || 'seller') + ' · ' + m.qty : m.kind === 'return' ? 'Returned by ' + (m.seller_name || 'seller') + ' · ' + m.qty : 'Count adjustment · ' + (m.qty > 0 ? '+' : '') + m.qty; }
+  function moveLabel(m) { if (m.source === 'order') return 'Sold online · ' + Math.abs(m.qty); return m.kind === 'in' ? 'Stock in · ' + m.qty : m.kind === 'out' ? 'Given to ' + (m.seller_name || 'seller') + ' · ' + m.qty : m.kind === 'return' ? 'Returned by ' + (m.seller_name || 'seller') + ' · ' + m.qty : 'Count adjustment · ' + (m.qty > 0 ? '+' : '') + m.qty; }
   function invProducts() {
     var fr = F(), cost = can('stock_view') && (S.data.products || []).some(function (p) { return p.cost != null; });
     var cols = [{ k: 'name', label: 'Product', html: function (p) { return '<b>' + esc(p.name) + '</b><span class="lzf-sub">' + esc(p.code) + (p.linked ? ' · from ' + esc(p.linked) : '') + (p.active ? '' : ' · not sold any more') + '</span>'; }, text: function (p) { return p.code + ' ' + p.name; } },
@@ -316,16 +316,18 @@
       lead: 'Know what is in the store, what sellers hold and when to buy more.',
       starts: st ? [{ attrs: 'data-sm-act="stock-in"', icon: 'plus', title: 'Record stock in', help: 'Stock you bought or made comes into the store.' },
         { attrs: 'data-sm-act="stock-out"', icon: 'person', title: 'Give to a seller', help: 'Stock goes out with a seller and stays the business\'s until sold.' },
-        { attrs: 'data-sm-act="count"', icon: 'list', title: 'Count stock', help: 'Check what is really here against the records.' }]
+        { attrs: 'data-sm-act="count"', icon: 'list', title: 'Count stock', help: 'Check what is really here against the records.' },
+        { attrs: 'data-sm-act="from-business"', icon: 'folder', title: 'Add from MOZLYT', help: 'Pick a product from the MOZLYT shop list, with its prices.' }]
         : [{ attrs: 'data-sm-tab="products"', icon: 'list', title: 'Products', help: 'Every product and how many are left.', count: ps.length },
           { attrs: 'data-sm-tab="moves"', icon: 'renew', title: 'Movements', help: 'Stock in, given out and returned.' }, { attrs: 'data-sm-tab="counts"', icon: 'doc', title: 'Counts', help: 'Every stock count and its difference.' }],
-      sections: [{ title: 'Latest stock movements', link: mv.length ? { label: 'See all', attrs: 'data-sm-tab="moves"' } : null,
-          html: mv.length ? H.list(mv.map(function (m) { var p = prod(m.product_id); return { attrs: 'data-sm-tab="moves"', title: p ? p.name : 'Product', pill: H.pill(moveLabel(m)), sub: F().when(m.at) + (m.by ? ' · ' + m.by : '') }; }))
+      sections: (low.length ? [{ title: 'Running low',
+          html: H.list(low.map(function (p) { return { attrs: st ? 'data-sm-act="order-more"' : 'data-sm-tab="products"', title: p.name, pill: H.pill(st ? 'Order more' : p.total + ' left', 'amber'), sub: p.total + ' left · alert at ' + p.low_stock }; })) }] : []).concat([{ title: 'Latest stock movements', link: mv.length ? { label: 'See all', attrs: 'data-sm-tab="moves"' } : null,
+          html: mv.length ? H.list(mv.map(function (m) { var p = prod(m.product_id); return { attrs: 'data-sm-tab="moves"', title: p ? p.name : 'Product', pill: H.pill(moveLabel(m)), sub: F().when(m.at) + (m.source === 'order' && m.note ? ' · ' + m.note : m.by ? ' · ' + m.by : '') }; }))
             : H.empty('list', 'No stock has moved yet.', st ? 'Record your first stock in to start.' : 'Stock movements show here.') },
         { title: 'At a glance', html: H.stats([{ label: 'Products', value: String(ps.length), attrs: 'data-sm-tab="products"' },
           { label: 'Units in the store', value: String(ps.reduce(function (a, p) { return a + Math.max(0, p.store); }, 0)), attrs: 'data-sm-tab="products"' },
           { label: 'Low stock', value: String(low.length), tone: low.length ? 'warn' : '', attrs: 'data-sm-tab="products"' },
-          { label: 'Stock value (cost)', value: cedi(ps.reduce(function (a, p) { return a + Math.max(0, p.total) * Number(p.cost || 0); }, 0)) }]) }],
+          { label: 'Stock value (cost)', value: cedi(ps.reduce(function (a, p) { return a + Math.max(0, p.total) * Number(p.cost || 0); }, 0)) }]) }]),
       foot: 'Stock with sellers still belongs to the business until it is sold.' });
   }
   function posHome() {

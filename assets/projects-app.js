@@ -23,6 +23,8 @@
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function tone(s) { return s === 'active' || s === 'approved' ? ' green' : s === 'on_hold' || s === 'returned' || s === 'submitted' ? ' amber' : ''; }
   function pill(t, cls) { return '<span class="pill' + (cls || '') + '">' + esc(t) + '</span>'; }
+  function stageName(n) { n = +n || 1; return n + '. ' + ((LZ.stages && LZ.stages[n - 1]) || ''); }
+  function money(c, cur) { return (cur === 'USD' ? 'US$' : cur === 'NGN' ? '₦' : 'GH₵') + ' ' + (Math.round(c) / 100).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
   function box() { return $('pt-root'); }
   function isHome() { return !P.open && P.view === 'home' && !P.err && !!window.LZHome; }
   function paint() {
@@ -67,9 +69,10 @@
     var can = P.choices && P.choices.can_create, list = visible(), all = P.list || [];
     var head = (window.LZHome ? window.LZHome.backTo('Projects home', 'data-pt-home') : '') + '<div class="row between" style="flex-wrap:wrap;gap:10px"><input id="pt-q" type="search" placeholder="Search projects, clients or owners" value="' + esc(P.q) + '" style="flex:1;min-width:200px">' +
       (can ? '<button type="button" class="btn" data-pt-new>' + ICN('plus') + 'New project</button>' : '') + '</div>' +
-      '<div class="tabs" role="tablist">' + [['open', 'Open'], ['late', 'Running late'], ['planned', 'Planned'], ['active', 'Active'], ['on_hold', 'On hold'], ['completed', 'Completed'], ['cancelled', 'Cancelled'], ['all', 'All']].map(function (t) {
+      '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><label style="flex:none;display:flex"><span class="sr">Show projects</span><select data-pt-fsel aria-label="Show projects" style="width:auto;min-width:0;padding:7px 30px 7px 12px;border-radius:999px;font-size:14px">' + [['open', 'Open'], ['late', 'Running late'], ['planned', 'Planned'], ['active', 'Active'], ['on_hold', 'On hold'], ['completed', 'Completed'], ['cancelled', 'Cancelled'], ['all', 'All']].map(function (t) {
         var n = t[0] === 'all' ? all.length : t[0] === 'open' ? all.filter(isOpen).length : t[0] === 'late' ? all.filter(isLate).length : all.filter(function (p) { return p.status === t[0]; }).length;
-        return '<button type="button" role="tab" data-pt-f="' + t[0] + '" aria-selected="' + (P.f === t[0]) + '">' + t[1] + ' (' + n + ')</button>'; }).join('') + '</div>' +
+        return '<option value="' + t[0] + '"' + (P.f === t[0] ? ' selected' : '') + '>' + t[1] + ' (' + n + ')</option>'; }).join('') + '</select></label>' +
+      (P.f !== 'all' ? '<button type="button" class="btn small ghost" data-pt-f="all">Show all</button>' : '') + '</div>' +
       '<p id="pt-msg" class="msg" role="status" hidden></p>' + (P.form === 'new' ? form(null) : '');
     if (!all.length) return head + '<div class="card"><p class="muted" style="margin:0">' + (can ? 'No projects yet. Use "New project" to create the first one.' : 'No projects yet. Projects you own, or where you have a task, will show here.') + '</p></div>';
     if (!list.length) return head + '<p class="muted">No projects match.</p>';
@@ -78,6 +81,7 @@
       return '<button type="button" class="card" data-pt-open="' + p.id + '" style="text-align:left;display:flex;flex-direction:column;gap:6px;cursor:pointer;color:var(--text);font:inherit;width:100%">' +
         '<span class="row between" style="gap:8px"><strong style="font-size:16px">' + esc(p.name) + '</strong>' + pill(STATUS[p.status] || p.status, tone(p.status)) + '</span>' +
         '<small class="muted">' + esc(p.client_name || 'Client') + ' · Owner: ' + esc(p.owner_name || 'Not set') + '</small>' +
+        '<small class="muted">Client stage: ' + esc(stageName(p.stage)) + '</small>' +
         '<small class="muted">' + (p.due_on ? (late ? '<b style="color:var(--warn,#d97706)">Overdue since ' + day(p.due_on) + '</b>' : 'Due ' + day(p.due_on)) : 'No due date') + '</small>' +
         '<span class="row" style="gap:6px;flex-wrap:wrap">' + pill(p.open_tasks + ' open') + (p.overdue_tasks > 0 ? pill(p.overdue_tasks + ' overdue', ' amber') : '') + pill(p.done_tasks + ' done', ' green') + '</span></button>';
     }).join('') + '</div>';
@@ -102,7 +106,7 @@
           html: recent.length ? H.list(recent.map(function (p) {
             var due = p.due_on ? (isOpen(p) && p.due_on < today() ? 'Overdue since ' + day(p.due_on) : 'Due ' + day(p.due_on)) : 'No due date';
             return { attrs: 'data-pt-open="' + p.id + '"', title: p.name, pill: H.pill(STATUS[p.status] || p.status, tones[p.status] || ''),
-              sub: (p.client_name || 'Client') + ' · ' + due + ' · ' + p.open_tasks + ' open task' + (p.open_tasks == 1 ? '' : 's') };
+              sub: (p.client_name || 'Client') + ' · ' + stageName(p.stage) + ' · ' + due + ' · ' + p.open_tasks + ' open task' + (p.open_tasks == 1 ? '' : 's') };
           })) : H.empty('folder', 'No projects yet.', can ? 'Tap \'New project\' to start the first one.' : 'Projects you own, or where you have a task, will show here.') },
         { title: 'At a glance', html: H.stats([
           { label: 'Open projects', value: String(open_.length), attrs: 'data-pt-start="open"' },
@@ -173,21 +177,24 @@
       '<div class="card stack" style="gap:8px"><div class="row between" style="gap:10px;flex-wrap:wrap"><h3 style="margin:0">' + esc(p.name) + '</h3><span class="row" style="gap:6px">' + pill(STATUS[p.status] || p.status, tone(p.status)) +
       (edit && P.form !== 'edit' ? '<button type="button" class="btn small ghost" data-pt-edit>Edit</button>' : '') + '</span></div>' +
       '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;font-size:14px">' +
-      [['Client', p.client_name], ['Accountable owner', p.owner_name || 'Not set'], ['Starts', day(p.starts_on) || 'Not set'], ['Due', p.due_on ? (late ? 'Overdue · ' : '') + day(p.due_on) : 'Not set'], ['Client stage', (LZ.stages && LZ.stages[(p.stage || 1) - 1]) || p.stage]]
-        .map(function (x) { return '<div><small class="muted">' + x[0] + '</small><div>' + esc(String(x[1] || '')) + '</div></div>'; }).join('') + '</div>' +
+      [['Client', p.client_name], ['Accountable owner', p.owner_name || 'Not set'], ['Starts', day(p.starts_on) || 'Not set'], ['Due', p.due_on ? (late ? 'Overdue · ' : '') + day(p.due_on) : 'Not set']]
+        .map(function (x) { return '<div><small class="muted">' + x[0] + '</small><div>' + esc(String(x[1] || '')) + '</div></div>'; }).join('') +
+      '<div><small class="muted">Client stage <span style="font-weight:400">· what the client sees</span></small><div>' + (d.can_stage ? '<select data-pt-stage aria-label="Client stage" style="width:100%;padding:6px 28px 6px 10px">' + (LZ.stages || []).map(function (s, i) { return '<option value="' + (i + 1) + '"' + ((p.stage || 1) === i + 1 ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(s) + '</option>'; }).join('') + '</select>' : esc(stageName(p.stage))) + '</div></div>' +
+      (d.can_rate ? '<div><small class="muted">Billing rate <span style="font-weight:400">· only you see this</span></small><div class="row" style="gap:6px;align-items:center">' + (p.bill_rate_cents != null ? esc(money(p.bill_rate_cents, p.bill_currency)) + ' an hour' : 'Not set') + '<button type="button" class="btn small ghost" data-pt-rate>' + (p.bill_rate_cents != null ? 'Change' : 'Set rate') + '</button></div></div>' : '') + '</div>' +
       (p.description ? '<p style="margin:0;white-space:pre-wrap">' + esc(p.description) + '</p>' : '') +
+      (edit ? '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn small ghost" data-go="projects">Client updates &amp; invoices</button><small class="muted">Post an update the client sees, or send an invoice.</small></div>' : '') +
       (!closed ? '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-pt-website>Open builder for this project</button><small class="muted">Starts a build from this project; builder access is checked before opening.</small></div>' : '') + '</div>' +
       '<p id="pt-msg" class="msg" role="status" hidden></p>' + (P.form === 'edit' ? form(p) : '');
     var tasks = d.tasks || [];
     var add = closed ? '<p class="muted" style="margin:0">This project is ' + esc(STATUS[p.status].toLowerCase()) + ' and takes no new tasks.</p>' :
-      '<details class="card"' + (P.form === 'task' ? ' open' : '') + '><summary>Add a task</summary><form id="pt-task" class="stack" style="gap:8px;margin-top:10px" novalidate>' +
+      '<details class="card"' + (P.form === 'task' ? ' open' : '') + '><summary>Give a task for this project</summary><form id="pt-task" class="stack" style="gap:8px;margin-top:10px" novalidate>' +
       '<label>Task<input name="title" required minlength="2" maxlength="160"></label>' +
       '<label>Assign to<select name="who" required>' + opts(people, null, 'Choose…') + '</select></label>' +
       '<div class="row" style="gap:10px;flex-wrap:wrap"><label style="flex:1;min-width:140px">Due<input type="date" name="due" min="' + today() + '"></label>' +
       '<label style="flex:1;min-width:140px">Priority<select name="pri"><option value="low">Low</option><option value="normal" selected>Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label></div>' +
       '<label>Instructions<textarea name="ins" rows="2" maxlength="4000"></textarea></label>' +
       '<p id="pt-task-msg" class="msg" role="alert" hidden></p><button class="btn" type="submit" style="align-self:flex-start">Assign task</button>' +
-      '<small class="muted">You can assign to people you supervise. The database checks this.</small></form></details>';
+      '<small class="muted">You can assign to people you supervise. The task also shows in All tasks, with everyone else\'s work.</small></form></details>';
     var tl = tasks.length ? '<div class="table-wrap data-table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Assigned to</th><th>Due</th><th>Priority</th><th>Status</th><th>Reviewer</th><th>Actions</th></tr></thead><tbody>' + tasks.map(function (t) {
       var tlate = t.due_on && t.due_on < today() && /^(assigned|in_progress|submitted|returned)$/.test(t.status);
       return '<tr><td><strong>' + esc(t.title) + '</strong></td><td>' + esc(t.assignee_name || '—') + '</td><td>' + (t.due_on ? (tlate ? '<span class="table-warning">Overdue · ' + day(t.due_on) + '</span>' : day(t.due_on)) : '—') + '</td><td>' + esc(t.priority) + '</td><td>' + pill(TASK[t.status] || t.status, tone(t.status)) + '</td><td>' + esc(t.reviewer_name || '—') + '</td><td><div class="row table-actions">' + taskActions(t) + '</div></td></tr>';
@@ -214,6 +221,17 @@
     if (t.closest('[data-pt-home]')) { P.view = 'home'; P.form = null; window.scrollTo(0, 0); return paint(); }
     if (t.closest('[data-pt-new]')) { P.form = 'new'; paint(); var n = document.querySelector('#pt-form [name=name]'); if (n) n.focus(); return; }
     if (t.closest('[data-pt-edit]')) { P.form = 'edit'; return paint(); }
+    if (t.closest('[data-pt-rate]')) {
+      var pr = P.detail && P.detail.project; if (!pr) return;
+      return void UI.ask({ title: 'Billing rate for ' + pr.name, points: ['Used to show the hours to bill in Timesheets. Nothing is invoiced or sent.', 'Only you see it.'],
+        fields: [{ name: 'rate', label: 'Amount an hour (leave empty to remove)', type: 'number', step: '0.01', inputmode: 'decimal', required: false, value: pr.bill_rate_cents != null ? String(pr.bill_rate_cents / 100) : '', placeholder: 'e.g. 150' },
+          { name: 'cur', label: 'Currency', type: 'select', options: [['GHS', 'GHS'], ['USD', 'USD'], ['NGN', 'NGN']], value: pr.bill_currency || 'GHS' }], action: 'Save rate' })
+        .then(function (v) {
+          if (!v) return; var raw = String(v.rate || '').replace(',', '.').trim(), amt = raw === '' ? null : Math.round(parseFloat(raw) * 100);
+          if (raw !== '' && !(amt >= 0)) return msg('Enter the amount an hour, or leave it empty.', 'err');
+          guard(rpc('pt_set_rate', { pid: pr.id, rate_cents: amt, currency_: v.cur || 'GHS' }).then(refresh).then(function () { msg(amt == null ? 'Billing rate removed.' : 'Billing rate saved.', 'ok'); })).catch(function (err) { msg(friendly(err), 'err'); });
+        });
+    }
     if (t.closest('[data-pt-cancel]')) { P.form = null; return paint(); }
     if ((x = t.closest('[data-pt-open]'))) { window.scrollTo(0, 0); return open(x.dataset.ptOpen); }
     if (t.closest('[data-pt-website]')) {
@@ -229,6 +247,14 @@
       if (a === 'return') return void UI.ask({ title: 'Return this task for corrections?', points: ['It goes back to the person who did it, with your note.'], fields: [{ name: 'note', label: 'What needs correcting?', type: 'textarea', required: true, min: 3, maxlength: 1000 }], action: 'Return task' }).then(function (v) { if (v) ptGo(v.note); });
       if (a === 'cancel') return void UI.ask({ title: 'Cancel this task?', danger: true, points: ['The person is told it is no longer needed.'], fields: [{ name: 'note', label: 'Why cancel it?', type: 'textarea', required: false, maxlength: 1000 }], action: 'Cancel task', cancel: 'Keep the task' }).then(function (v) { if (v) ptGo(v.note); });
       return void ptGo(null);
+    }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t.closest || !t.closest('#pt-root')) return;
+    if (t.matches('[data-pt-fsel]')) { P.f = t.value; return paint(); }
+    if (t.matches('[data-pt-stage]')) {
+      var st = +t.value, pid = P.open;
+      return void guard(rpc('pt_set_stage', { pid: pid, stage_: st }).then(refresh).then(function () { msg('Client stage set to ' + stageName(st) + '.', 'ok'); })).catch(function (err) { msg(friendly(err), 'err'); refresh(); });
     }
   });
   document.addEventListener('input', function (e) {

@@ -1,5 +1,6 @@
 // App 12 · Planning ("Schedules & resources"). A week board of who does what on which day against
-// each person's capacity, using the staff work items. Reads and writes go through pl_board, pl_save,
+// each person's capacity, using the staff work items. Appointments and site jobs take time out of the day, and approved
+// time off lowers the day's capacity (to 0, or half for a half day) (1 Jan 2027). Reads and writes go through pl_board, pl_save,
 // pl_delete and pl_set_capacity; the database decides who may see or plan for whom.
 (function () {
   if (!window.LZ) return;
@@ -55,9 +56,12 @@
       var items = (p.items || []).filter(function (it) { return it.day === d.day; }), fixed = (p.commitments || []).filter(function (it) { return it.day === d.day; }), over = d.planned > d.capacity, isToday = d.day === today();
       return '<div' + (isToday ? ' data-pl-today-cell' : '') + ' style="border:1px solid ' + (isToday ? 'var(--copper,#c8875a)' : 'var(--line)') + ';border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:96px">' +
         '<div class="row between"><small><b>' + DN[i] + '</b> ' + day(d.day) + '</small></div>' +
-        '<small style="color:' + (over ? 'var(--warn,#d97706)' : 'var(--muted,#9a8f84)') + '">' + hm(d.planned) + ' / ' + hm(d.capacity) + (over ? ' · over' : '') + '</small>' +
+        '<small style="color:' + (over ? 'var(--warn,#d97706)' : 'var(--muted,#9a8f84)') + '">' + (d.leave >= 1 && !d.planned ? 'Off' : hm(d.planned) + ' / ' + hm(d.capacity) + (over ? ' · over' : '')) + '</small>' +
         '<div style="height:4px;border-radius:3px;background:var(--line);overflow:hidden"><i style="display:block;height:100%;width:' + (d.capacity ? Math.min(100, Math.round(d.planned / d.capacity * 100)) : (d.planned ? 100 : 0)) + '%;background:' + (over ? 'var(--warn,#d97706)' : 'var(--copper,#c8875a)') + '"></i></div>' +
-        fixed.map(function (it) { return '<div style="text-align:left;border:1px solid var(--copper,#c8875a);border-radius:8px;padding:5px 7px;background:var(--surface,#211e1b)"><small style="display:block;font-weight:600">'+esc(it.title)+'</small><small class="muted">Appointment · '+hm(it.minutes)+' · '+esc(new Date(it.starts_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))+'</small></div>'; }).join('') + items.map(function (it) {
+        fixed.map(function (it) {
+          var k = it.kind || 'appointment', lv = k === 'leave';
+          var sub = lv ? 'Approved time off · no work planned' : (k === 'job' ? 'Site job' : 'Appointment') + ' · ' + hm(it.minutes) + (it.starts_at ? ' · ' + esc(new Date(it.starts_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) : '');
+          return '<div data-pl-fixed="' + esc(k) + '" style="text-align:left;border:1px ' + (lv ? 'dashed var(--line2,#c9bfb3)' : 'solid var(--copper,#c8875a)') + ';border-radius:8px;padding:5px 7px;background:' + (lv ? 'var(--bg)' : 'var(--surface,#211e1b)') + '"><small style="display:block;font-weight:600">' + esc(it.title) + '</small><small class="muted">' + sub + '</small></div>'; }).join('') + items.map(function (it) {
           return '<button type="button" ' + (p.can_plan ? 'data-pl-edit="' + it.id + '" data-person="' + p.id + '"' : 'disabled') + ' style="text-align:left;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 7px;cursor:' + (p.can_plan ? 'pointer' : 'default') + '">' +
             '<small style="display:block;font-weight:600">' + esc(it.title || '') + '</small><small class="muted">' + esc(KIND[it.kind]) + ' · ' + hm(it.minutes) + (it.project_name ? ' · ' + esc(it.project_name) : '') + '</small></button>';
         }).join('') + '</div>';
@@ -122,7 +126,7 @@
       if (kind !== 'task' && title.length < 2) return formErr('Give it a title.');
       var who = f.dataset.id ? P.form.person : f.who.value;
       return void act(rpc('pl_save', { pid: f.dataset.id ? +f.dataset.id : null, person: who, day_: f.day.value, minutes_: min, kind_: kind, task: kind === 'task' ? task : null, title_: kind === 'task' ? null : title, note_: f.note.value.trim() || null }))
-        .then(function (r) { P.form = null; return reload().then(function () { if (r && r.over_capacity) msg('Planned. ' + hm(r.planned) + ' is more than the ' + hm(r.capacity) + ' available that day.', 'err'); else msg('Planned.', 'ok'); }); })
+        .then(function (r) { P.form = null; return reload().then(function () { if (r && r.on_leave) msg('Planned, but this person has approved time off that day.', 'err'); else if (r && r.over_capacity) msg('Planned. ' + hm(r.planned) + ' is more than the ' + hm(r.capacity) + ' available that day.', 'err'); else msg('Planned.', 'ok'); }); })
         .catch(function (er) { formErr(friendly(er)); });
     }
     if (f.id === 'pl-cap') {

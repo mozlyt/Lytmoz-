@@ -77,7 +77,8 @@
     var w = M.wins[l.lead_id];
     if (w) return '<div class="crm-won"><strong>Won</strong><p>' + esc(w.plan) + ' for ' + esc(w.business || 'the client') + ' \u00b7 ' + esc(money(w.amount_cents, w.currency)) + (w.interval === 'year' ? ' a year' : ' a month') +
       (w.renews_on ? ' \u00b7 renews ' + esc(day(w.renews_on + 'T12:00:00')) : '') + '</p><div class="row mk-xrow lz-scrollrow crm-row"><button class="btn small ghost" type="button" data-go="sx:subs">Open in Subscriptions</button><button class="btn small ghost" type="button" data-go="sx:contacts">Open in Contacts</button></div></div>';
-    if (M.win !== l.lead_id) return '<div class="row mk-xrow lz-scrollrow crm-row"><button class="btn small" type="button" data-crm-win="' + l.lead_id + '">Mark as won</button></div>';
+    if (M.win !== l.lead_id) return '<div class="row mk-xrow lz-scrollrow crm-row"><button class="btn small" type="button" data-crm-win="' + l.lead_id + '">Mark as won</button>' +
+      (window.LZQuotes ? '<button class="btn small ghost" type="button" data-crm-quote="' + l.lead_id + '" data-go="sl:quotes">Make a quote</button>' : '') + '</div>';
     var g = guess(l);
     return '<form class="crm-winform" data-crm-won="' + l.lead_id + '"><h3>Mark ' + esc(l.name || 'this lead') + ' as won</h3>' +
       '<div class="crm-fields"><label>Business name<input name="business" required minlength="2" maxlength="160" value="' + esc(l.name || '') + '"><small>Used again if the business is already in HQ.</small></label>' +
@@ -177,6 +178,12 @@
       qualification_note_:form.qualification_note.value.trim()||null,lost_reason_:form.lost_reason.value.trim()||null
     }).then(function(){M.busy=false;return refresh().then(function(){msg('Lead updated.','ok');});},function(e){M.busy=false;msg(friendly(e),'err');});
   }
+  // Make a quote (1 Jan 2027): fill the new quote from this lead before Sales > Quotes opens (capture runs before data-go).
+  document.addEventListener('click',function(e){
+    var q=e.target.closest&&e.target.closest('[data-crm-quote]');if(!q||!window.LZQuotes)return;
+    var l=(M.rows||[]).filter(function(x){return x.lead_id===+q.dataset.crmQuote;})[0];if(!l)return;var g=guess(l);
+    LZQuotes.startFor({lead_id:l.lead_id,name:l.name||'',whatsapp:l.whatsapp||'',email:g.email,title:g.plan});
+  },true);
   document.addEventListener('click',function(e){
     var t=e.target.closest&&e.target.closest('[data-crm-open],[data-crm-close],[data-crm-stage],[data-crm-refresh],[data-crm-retry],[data-crm-view],[data-crm-home],[data-crm-win],[data-crm-wincancel]');
     if(!t)return;

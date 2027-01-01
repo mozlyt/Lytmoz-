@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your quote · Lytmoz</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+<link rel="icon" href="/assets/favicon.svg?v=3" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f1e7;color:#2b2118;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.55}
+main{max-width:560px;margin:0 auto;padding:36px 18px 56px}.card{background:#fff;border-radius:18px;padding:24px 20px;box-shadow:0 1px 0 #e7dccb;margin-bottom:14px}
+h1{font-size:24px;line-height:1.25;margin:0 0 6px}h2{font-size:17px;margin:0 0 10px}p{margin:0 0 14px;color:#5b4d40}.mark{font-weight:800;letter-spacing:.14em;font-size:13px;color:#7a4b1e;margin:0 0 18px}
+.meta{font-size:14px;color:#7d6f60;margin:0 0 4px}table{width:100%;border-collapse:collapse;font-size:15px;margin:6px 0 4px}td{padding:10px 0;border-top:1px solid #efe6d8;vertical-align:top}td:last-child{text-align:right;white-space:nowrap;padding-left:12px}
+td small{color:#7d6f60}.sum{display:flex;justify-content:space-between;font-size:15px;padding:4px 0}.sum.big{font-size:20px;font-weight:800;padding-top:10px;border-top:2px solid #2b2118;margin-top:6px}
+.note{background:#faf6ee;border-radius:12px;padding:12px 14px;white-space:pre-wrap;font-size:15px;color:#3f3227}
+label{display:block;font-size:15px;font-weight:600;margin:0 0 6px}input,textarea{width:100%;font:inherit;padding:12px 14px;border:1px solid #d9ccb8;border-radius:12px;background:#fff;color:#2b2118;margin:0 0 12px}
+.btns{display:flex;gap:10px;flex-wrap:wrap}button{font:inherit;font-weight:700;min-height:48px;padding:0 22px;border-radius:999px;border:0;background:#2b2118;color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:#2b2118;border:1.5px solid #2b2118}button[disabled]{opacity:.6}.small{font-size:14px;color:#7d6f60}.small a{color:#7a4b1e}
+.err{color:#a3271f;font-size:14px;margin:0 0 10px}.ok{background:#eaf5ea;color:#1f5d2a;border-radius:12px;padding:12px 14px;font-weight:600}.warn{background:#fbf0dc;color:#7a4b1e;border-radius:12px;padding:12px 14px;font-weight:600}
+</style>
+</head><body>
+<main><p class="mark">LYTMOZ</p><div id="root" aria-live="polite"><div class="card"><p>Loading your quote…</p></div></div>
+<p class="small" style="text-align:center">Questions? Reply to the person who sent you this link, or write to <a href="mailto:info@lytmoz.com">info@lytmoz.com</a>.</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/config.js?v=4"></script>
+<script>
+(function(){
+  var root=document.getElementById('root');
+  var KIND={once:'One-off',month:'Every month',year:'Every year'},SYM={GHS:'GH\u20b5',USD:'$',NGN:'\u20a6'};
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+  function money(c,cur){var n=(Number(c||0)/100).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});return (SYM[cur]||(cur+' '))+n;}
+  function day(d){return d?new Date(String(d).length===10?d+'T12:00:00':d).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):'';}
+  function only(title,line){root.textContent='';var c=el('div','card');c.appendChild(el('h1',null,title));if(line)c.appendChild(el('p',null,line));root.appendChild(c);}
+  var t=new URLSearchParams(location.search).get('t')||'';
+  if(!/^[0-9a-f]{64}$/.test(t)){only('This link is not complete','Open the quote link you were sent again, or ask the person who sent it for a new one.');return;}
+  var C=window.LYTMOZ||{};
+  if(!window.supabase||!C.supabaseUrl){only('This page could not load','Please try again in a moment.');return;}
+  var sb=window.supabase.createClient(C.supabaseUrl,C.supabaseKey,{auth:{persistSession:false}});
+
+  function paint(q){
+    root.textContent='';
+    var c=el('div','card');
+    c.appendChild(el('p','meta','Quote '+q.number+' for '+q.business));
+    c.appendChild(el('h1',null,q.title));
+    if(q.person)c.appendChild(el('p','meta','For '+q.person));
+    var tb=el('table'),body=el('tbody');
+    (q.lines||[]).forEach(function(l){
+      var tr=el('tr'),a=el('td'),b=el('td',null,money(l.qty*l.price_cents,q.currency));
+      a.appendChild(document.createTextNode(l.name));a.appendChild(el('br'));
+      a.appendChild(el('small',null,(KIND[l.kind]||'')+(l.qty>1?' \u00b7 '+l.qty+' \u00d7 '+money(l.price_cents,q.currency):'')));
+      tr.appendChild(a);tr.appendChild(b);body.appendChild(tr);
+    });
+    tb.appendChild(body);c.appendChild(tb);
+    function sum(cls,a,b){var d=el('div','sum'+(cls?' '+cls:''));d.appendChild(el('span',null,a));d.appendChild(el('span',null,b));c.appendChild(d);}
+    if(Number(q.discount_pct)){sum('','Subtotal',money(q.subtotal_cents,q.currency));sum('','Discount '+Number(q.discount_pct)+'%','\u2212 '+money(q.subtotal_cents-q.total_cents,q.currency));}
+    sum('big','Total',money(q.total_cents,q.currency));
+    var plans=(q.lines||[]).some(function(l){return l.kind!=='once';});
+    if(plans)c.appendChild(el('p','small','Lines billed every month or year carry on until you stop them, with the notice in our terms. One-off lines are billed once.'));
+    if(q.note){c.appendChild(el('h2',null,'A note for you'));c.appendChild(el('p','note',q.note));}
+    root.appendChild(c);
+
+    var s=el('div','card');
+    if(q.state==='accepted'){s.appendChild(el('p','ok','Accepted'+(q.answered_name?' by '+q.answered_name:'')+' on '+day(q.answered_at)+'. Thank you! We will be in touch about the next steps.'));}
+    else if(q.state==='declined'){s.appendChild(el('p','warn','This quote was declined on '+day(q.answered_at)+'. If you change your mind, ask us for a new one.'));}
+    else if(q.state==='withdrawn'){s.appendChild(el('p','warn','This quote is no longer open. Ask the person who sent it for a new one.'));}
+    else if(q.state==='expired'){s.appendChild(el('p','warn','This quote was valid until '+day(q.valid_until)+'. Ask the person who sent it for a new one.'));}
+    else{
+      s.appendChild(el('h2',null,'Accept this quote'));
+      s.appendChild(el('p',null,'Valid until '+day(q.valid_until)+'. Nothing is paid on this page. We send an invoice after you accept.'));
+      var lab=el('label',null,'Your full name');lab.htmlFor='nm';s.appendChild(lab);
+      var nm=el('input');nm.id='nm';nm.autocomplete='name';nm.maxLength=120;s.appendChild(nm);
+      var terms=el('p','small');terms.appendChild(document.createTextNode('By accepting you agree to the quote above and to our '));
+      var a=el('a',null,'gig terms');a.href='/terms/';a.target='_blank';a.rel='noopener';terms.appendChild(a);terms.appendChild(document.createTextNode('.'));s.appendChild(terms);
+      var er=el('p','err');er.hidden=true;s.appendChild(er);
+      var btns=el('div','btns'),yes=el('button',null,'Accept quote'),no=el('button','ghost','Decline');yes.type=no.type='button';btns.appendChild(yes);btns.appendChild(no);s.appendChild(btns);
+      function busy(b){yes.disabled=no.disabled=nm.disabled=b;}
+      function send(accept,reason){
+        er.hidden=true;busy(true);
+        sb.rpc('sq_public_answer',{token_:t,accept_:accept,name_:nm.value,reason_:reason||null}).then(function(r){
+          if(r.error||!r.data){busy(false);er.textContent=(r.error&&r.error.message)||'That did not work. Please try again.';er.hidden=false;return;}
+          paint(r.data);window.scrollTo(0,0);
+        });
+      }
+      yes.onclick=function(){if(nm.value.trim().length<2){er.textContent='Write your full name to accept.';er.hidden=false;nm.focus();return;}send(true);};
+      no.onclick=function(){
+        s.textContent='';s.appendChild(el('h2',null,'Decline this quote?'));
+        var l2=el('label',null,'What would you change? (optional)');l2.htmlFor='why';s.appendChild(l2);
+        var why=el('textarea');why.id='why';why.rows=3;why.maxLength=500;s.appendChild(why);
+        var b2=el('div','btns'),d=el('button',null,'Decline quote'),back=el('button','ghost','Go back');d.type=back.type='button';b2.appendChild(d);b2.appendChild(back);s.appendChild(b2);
+        back.onclick=function(){paint(q);};
+        d.onclick=function(){d.disabled=back.disabled=true;sb.rpc('sq_public_answer',{token_:t,accept_:false,name_:null,reason_:why.value}).then(function(r){
+          if(r.error||!r.data){d.disabled=back.disabled=false;return;}paint(r.data);window.scrollTo(0,0);});};
+      };
+    }
+    root.appendChild(s);
+  }
+  sb.rpc('sq_public',{token_:t}).then(function(r){
+    if(r.error||!r.data){only('This link is not valid','It may be an old link. Ask the person who sent it for a new one.');return;}
+    paint(r.data);
+  });
+})();
+</script>
+</body></html>

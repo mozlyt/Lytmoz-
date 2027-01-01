@@ -218,7 +218,7 @@
 <section data-panel="hd" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-support"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Helpdesk</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Every client request as a ticket: who has it, how long they have waited, and how it was resolved.</p></div></div><div id="hd-cw" class="stack" style="gap:14px"></div><div id="hd-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="td" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-checklist"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">To-do</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Your day across HQ, and your own private to-do lists.</p></div></div><div id="td-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="av" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-check-circle"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Approvals</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Every decision waiting for you, and requests that need a yes before they happen.</p></div></div><div id="av-root" class="stack" style="gap:14px"></div></section>
-<section data-panel="sl" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-trend"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Sales</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Orders from every connected business: who has each one, how long it has waited, and what was done.</p></div></div><div id="sl-root" class="stack" style="gap:14px"></div></section>
+<section data-panel="sl" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-trend"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Sales</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Orders from every connected business: who has each one, how long it has waited, and what was done.</p></div></div><div class="row mk-xrow lz-scrollrow" role="tablist" aria-label="Sales" id="sl-tabs"><button type="button" class="btn small" data-go="sl" aria-current="page" data-sl-t="orders">Orders</button><button type="button" class="btn small ghost" data-go="sl:quotes" data-sl-t="quotes">Quotes</button></div><div id="sl-root" class="stack" style="gap:14px"></div><div id="sq-root" class="stack" style="gap:14px" hidden></div></section>
 <section data-panel="cx" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Connected businesses</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Every business plugged into HQ, where each part of its work goes, its door key and its switch.</p></div></div><div id="cx-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="ec" class="stack" hidden><div class="head"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">eCommerce</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Marketplaces that gather products and services from connected shops and businesses into one organised market.</p></div></div><div id="ec-root" class="stack" style="gap:14px"></div></section>
 <section data-panel="wb" class="stack" hidden><div class="head" id="wb-head"><svg class="ic" aria-hidden="true"><use href="#i-web"/></svg><div><h2 class="serif" style="font-size:28px;line-height:1.1">Website Builder</h2><p class="muted sub" style="margin:4px 0 0;font-size:14px">Create new client websites with AI, and connect sites clients already have.</p></div></div><div id="wb-root" class="stack" style="gap:14px"></div></section>
@@ -470,7 +470,7 @@
 <script src="assets/project-desk.js?v=1"></script>
 <script src="assets/timeoff.js?v=4"></script>
 <script src="assets/push-alerts.js?v=3"></script>
-<script src="assets/crm-app.js?v=4"></script>
+<script src="assets/crm-app.js?v=5"></script>
 <script src="assets/lz-layout.js?v=1"></script>
 <script src="assets/lz-scrollrow.js?v=2"></script>
 <script src="assets/governance.js?v=8"></script>
@@ -560,6 +560,8 @@
 <script src="assets/esg-app.js?v=1"></script>
 <script src="assets/equity-app.js?v=1"></script>
 <script src="assets/staff-apps.js?v=2"></script>
+<script src="assets/gigs.js?v=1"></script>
+<script src="assets/quotes-app.js?v=1"></script>
 </template>
 <script>
 window.LZLazy = (function () {
@@ -3452,7 +3454,11 @@ window.LZLazy = (function () {
     if (tab === 'fs' && window.LZFieldService) LZFieldService.open(sub);
     if (tab === 'hd' && window.LZHelpdesk) LZHelpdesk.open(sub);
     if (tab === 'hd' && window.LZWork) LZWork.mount($('hd-cw'), 15, { quiet: true, title: 'From connected businesses' });
-    if (tab === 'sl' && window.LZWork) LZWork.mount($('sl-root'), 19);
+    if (tab === 'sl') { // Sales: Orders from connected businesses, and Quotes (1 Jan 2027)
+      var slQ = sub === 'quotes'; $('sl-root').hidden = slQ; $('sq-root').hidden = !slQ;
+      document.querySelectorAll('#sl-tabs [data-sl-t]').forEach(function (b) { var on = (b.dataset.slT === 'quotes') === slQ; b.classList.toggle('ghost', !on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+      if (slQ && window.LZQuotes) LZQuotes.open($('sq-root')); else if (!slQ && window.LZWork) LZWork.mount($('sl-root'), 19);
+    }
     if (tab === 'cx' && window.LZWork) LZWork.registry();
     if (tab === 'ec' && window.LZShop) LZShop.open(null);
     if (tab === 'td' && window.LZTodo) LZTodo.open(sub);

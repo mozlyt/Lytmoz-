@@ -1,6 +1,6 @@
 {
   "name": "MOZLYT",
-  "about": "Written from the MOZLYT door (supabase/bridges/mozlyt/door.sql, franchise-desk.sql and orders-bookings-desk.sql, franchise-kyc.sql, deliveries-desk.sql) the way Studio will draft it: each part, the kind of work it is, how to list it and what may be done.",
+  "about": "Written from the MOZLYT door (supabase/bridges/mozlyt/door.sql, franchise-desk.sql and orders-bookings-desk.sql, franchise-kyc.sql, deliveries-desk.sql, products-desk.sql) the way Studio will draft it: each part, the kind of work it is, how to list it and what may be done.",
   "summary": {
     "fn": "lytmoz_summary"
   },
@@ -794,6 +794,51 @@
           }
         }
       ]
+    },
+    {
+      "key": "products",
+      "label": "MOZLYT products",
+      "kind": "stock",
+      "target_minutes": 1440,
+      "list": {
+        "fn": "lytmoz_products",
+        "args": {}
+      },
+      "item": {
+        "id": "id",
+        "title": "name",
+        "status": "status",
+        "open": {
+          "field": "work",
+          "in": [
+            "true"
+          ]
+        },
+        "show": []
+      },
+      "actions": []
+    },
+    {
+      "key": "stock_out",
+      "label": "Head-office stock out",
+      "kind": "stock",
+      "target_minutes": 1440,
+      "list": {
+        "fn": "lytmoz_stock_out",
+        "args": {}
+      },
+      "item": {
+        "id": "id",
+        "title": "reference",
+        "open": {
+          "field": "work",
+          "in": [
+            "true"
+          ]
+        },
+        "show": []
+      },
+      "actions": []
     }
   ]
 }

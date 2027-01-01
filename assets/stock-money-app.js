@@ -3,6 +3,8 @@
 // Taken from the MOZLYT Inventory app (inventory.mozlyt.com) and rebuilt on the HQ app frame: staff roles, every
 // action recorded with who did it, expenses approved by someone other than the person who recorded them.
 // One data call (sm_context) feeds all four screens; each screen only shows what the person may see.
+// Finance & Accounting fixes (1 Jan 2027): Accounting gains a profit and loss statement and a money book (acc_book); Expenses gains
+// a receipt photo, a project label, "paid from my own pocket" and a To pay back list the owner marks paid back (HQ moves no money).
 (function () {
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc, F = function () { return LZ.frame; };
@@ -12,7 +14,8 @@
     expenses: { root: 'exp-root', name: 'Expenses', icon: 'receipt' },
     money: { root: 'money-root', name: 'Money', icon: 'calc' }
   };
-  var S = { data: null, error: null, month: null, tab: {}, panel: null, home: {} };
+  var S = { data: null, error: null, month: null, tab: {}, panel: null, home: {}, book: {} };
+  var RECEIPTS = 'hq-expense-receipts';
   var UIS = { inventory: LZ.ui.for('Inventory', 'box'), pos: LZ.ui.for('Point of Sale', 'register'), expenses: LZ.ui.for('Expenses', 'receipt'), money: LZ.ui.for('Money', 'calc') };
   function UI() { return UIS[S.panel]; }
   function rpc(fn, args) { return sb.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
@@ -40,7 +43,7 @@
     var r = root(); if (r) r.innerHTML = '<p class="muted">Loading…</p>';
     load().then(paint);
   }
-  function refresh() { if (LZ.frame && LZ.frame.refreshNeeds) LZ.frame.refreshNeeds(); return load().then(paint); }
+  function refresh() { S.book = {}; if (LZ.frame && LZ.frame.refreshNeeds) LZ.frame.refreshNeeds(); return load().then(paint); }
   function paint() { var r = root(); if (r) r.innerHTML = render(); if (window.LZHome) window.LZHome.head(S.panel, !homeShown()); }
   var HOME_CAN = { money: function (c) { return c.money; }, inventory: function (c) { return c.stock_view || c.stock; }, pos: function (c) { return c.sell && F().viewFor(c.sales) === 'overseer'; }, expenses: function (c) { return c.exp || c.money || c.sell; } };
   function homeShown() { return !!S.home[S.panel] && !S.error && !!S.data && !!S.data.can && !!HOME_CAN[S.panel](S.data.can) && !!window.LZHome; }
@@ -209,34 +212,48 @@
   function expRender() {
     var appr = can('exp_approve'), v = F().viewFor(appr || can('money'));
     var pend = (S.data.expenses || []).filter(function (e) { return e.status === 'pending'; });
-    var tabs = (v === 'overseer' ? [['overview', 'Overview']] : []).concat([['all', 'Expenses'], ['waiting', 'Waiting for approval', pend.length]]);
+    var back = S.data.to_pay_back || [];
+    var tabs = (v === 'overseer' ? [['overview', 'Overview']] : []).concat([['all', 'Expenses'], ['waiting', 'Waiting for approval', pend.length], ['payback', 'To pay back', back.length]]);
     pickTab(tabs);
     var quick = (S.data.settings.daily_expenses || []).map(function (q, i) { return btn('data-sm-act="expense" data-quick="' + i + '"', q.label + ' · ' + cedi(q.amount)); });
-    var t = S.tab.expenses, body = t === 'overview' ? expOverview() : t === 'waiting' ? expTable(pend, 'Nothing is waiting for approval.') : monthBar('data-sm-month') + expTable(S.data.expenses || [], 'No expenses recorded in ' + monthName(S.month) + '.');
+    var t = S.tab.expenses, body = t === 'overview' ? expOverview() : t === 'waiting' ? expTable(pend, 'Nothing is waiting for approval.') : t === 'payback' ? expPayBack(back) : monthBar('data-sm-month') + expTable(S.data.expenses || [], 'No expenses recorded in ' + monthName(S.month) + '.');
     return frame(tabs, 'data-sm-tab', backHome('Expenses home') + bar([btn('data-sm-act="expense"', '+ Record an expense', true)].concat(quick)) + body,
-      'Expenses records business costs and sellers\' own costs. Anything over ' + cedi(S.data.settings.approve_over) + ', and every seller\'s expense, waits for approval by someone other than the person who recorded it. Only approved expenses count in the money figures.');
+      'Expenses records business costs and sellers\' own costs, with a receipt photo and a project if you like. Anything over ' + cedi(S.data.settings.approve_over) + ', and every seller\'s expense, waits for approval by someone other than the person who recorded it (the owner may decide their own when nobody else can approve). Only approved expenses count in the money figures. A cost paid from someone\'s own pocket waits in To pay back until the owner marks it paid back; HQ records this and moves no money.');
   }
   function expOverview() {
     var fr = F(), ex = (S.data.expenses || []).filter(function (e) { return e.day >= S.data.from && e.day <= S.data.to; }), ok = ex.filter(function (e) { return e.status === 'approved'; });
     var sum = function (a) { return a.reduce(function (x, e) { return x + Number(e.amount); }, 0); };
     var pend = (S.data.expenses || []).filter(function (e) { return e.status === 'pending'; });
     var k = fr.kpis([{ label: 'Approved in ' + monthName(S.month), value: cedi(sum(ok)) }, { label: 'Business costs', value: cedi(sum(ok.filter(function (e) { return e.ownership === 'business'; }))) },
-      { label: 'Sellers\' costs', value: cedi(sum(ok.filter(function (e) { return e.ownership === 'seller'; }))) }, { label: 'Waiting for approval', value: pend.length, tone: pend.length ? 'warn' : 'good' }]);
+      { label: 'Sellers\' costs', value: cedi(sum(ok.filter(function (e) { return e.ownership === 'seller'; }))) }, { label: 'Waiting for approval', value: pend.length, tone: pend.length ? 'warn' : 'good' },
+      { label: 'To pay back', value: cedi(sum(S.data.to_pay_back || [])), tone: (S.data.to_pay_back || []).length ? 'warn' : '' }]);
     var needs = pend.filter(function (e) { return e.can_decide; }).map(function (e) { return { title: cedi(e.amount) + ' · ' + e.category, meta: (e.by || '') + (e.seller_name ? ' · for ' + e.seller_name : '') + (e.note ? ' · ' + e.note : ''), since: e.at, actions: decideBtns(e) }; });
     var cats = {}; ok.forEach(function (e) { cats[e.category] = (cats[e.category] || 0) + Number(e.amount); });
     var ct = fr.table('exp-cats', [{ k: 'cat', label: 'Category' }, { k: 'amount', label: 'Approved', main: true, text: function (r) { return cedi(r.amount); } }],
       Object.keys(cats).sort(function (a, b) { return cats[b] - cats[a]; }).map(function (c) { return { cat: c, amount: cats[c] }; }), { empty: 'No approved expenses this month.', share: 'expenses-by-category-' + S.month });
     return monthBar('data-sm-month') + k + fr.needs(needs, 'No expense is waiting for your decision.') + fr.section('By category', ct, { count: Object.keys(cats).length, open: true });
   }
+  function expPayBack(rows) {
+    var fr = F(), owner = can('owner'), sum = rows.reduce(function (a, e) { return a + Number(e.amount); }, 0);
+    return fr.kpis([{ label: 'Still to pay back', value: cedi(sum), tone: sum ? 'warn' : 'good' }, { label: 'Costs', value: rows.length }]) +
+      fr.table('exp-payback', [{ k: 'category', label: 'Cost', html: function (e) { return '<b>' + esc(e.category) + ' · ' + esc(e.by || '') + '</b><span class="lzf-sub">' + esc(day(e.day) + (e.note ? ' · ' + e.note : '')) + '</span>'; }, text: function (e) { return e.category + ' ' + (e.by || '') + ' ' + e.note; } },
+        { k: 'amount', label: 'Amount', main: true, text: function (e) { return cedi(e.amount); } },
+        { k: 'receipt_path', label: 'Receipt', html: function (e) { return e.receipt_path ? btn('data-sm-act="exp-receipt" data-path="' + esc(e.receipt_path) + '"', 'See receipt') : '<span class="muted">None</span>'; }, text: function (e) { return e.receipt_path ? 'yes' : ''; } },
+        { k: 'id', label: '', act: true, html: function (e) { return owner ? btn('data-sm-act="exp-payback" data-id="' + e.id + '"', 'Mark paid back', true) : ''; }, text: function () { return ''; } }],
+        rows, { empty: 'Nobody is waiting to be paid back.', share: 'to-pay-back' }) +
+      '<p class="muted" style="font-size:13px;margin:0">These approved costs were paid from someone\'s own pocket. ' + (owner ? 'Pay them the usual way, then mark each one here. HQ only records it; it does not send money.' : 'The owner marks each one once it is paid back.') + '</p>';
+  }
   function decideBtns(e) { return btn('data-sm-act="exp-approve" data-id="' + e.id + '"', 'Approve', true) + ' ' + btn('data-sm-act="exp-reject" data-id="' + e.id + '"', 'Reject'); }
   function expTable(rows, empty) {
     var fr = F();
     return fr.table('exp-list', [
-      { k: 'category', label: 'Expense', html: function (e) { return '<b>' + esc(e.category) + '</b><span class="lzf-sub">' + esc(day(e.day) + (e.note ? ' · ' + e.note : '')) + '</span>'; }, text: function (e) { return e.category + ' ' + e.note; } },
+      { k: 'category', label: 'Expense', html: function (e) { return '<b>' + esc(e.category) + '</b><span class="lzf-sub">' + esc(day(e.day) + (e.note ? ' · ' + e.note : '') + (e.project_name ? ' · ' + e.project_name : '')) + '</span>' +
+          (e.out_of_pocket ? '<span class="pill ' + (e.paid_back_at ? 'green' : 'amber') + '" style="margin-top:4px">' + (e.paid_back_at ? 'Paid back' : 'To pay back') + '</span>' : ''); }, text: function (e) { return e.category + ' ' + e.note + ' ' + (e.project_name || ''); } },
       { k: 'amount', label: 'Amount', main: true, text: function (e) { return cedi(e.amount); } },
       { k: 'status', label: 'Status', main: true, html: function (e) { return '<span class="pill ' + (e.status === 'approved' ? 'green' : e.status === 'rejected' ? 'red' : 'amber') + '">' + esc(e.status === 'pending' ? 'waiting' : e.status) + '</span>'; }, text: function (e) { return e.status; } },
       { k: 'ownership', label: 'Whose', text: function (e) { return e.ownership === 'seller' ? 'Seller: ' + (e.seller_name || '') : 'Business'; } },
       { k: 'by', label: 'Recorded by' }, { k: 'decided_by_name', label: 'Decided by', text: function (e) { return e.decided_by_name ? e.decided_by_name + (e.decision_note ? ' · ' + e.decision_note : '') : ''; } },
+      { k: 'receipt_path', label: 'Receipt', html: function (e) { return e.receipt_path ? btn('data-sm-act="exp-receipt" data-path="' + esc(e.receipt_path) + '"', 'See receipt') : e.can_attach ? btn('data-sm-act="exp-attach" data-id="' + e.id + '"', 'Add receipt') : '<span class="muted">None</span>'; }, text: function (e) { return e.receipt_path ? 'yes' : ''; } },
       { k: 'id', label: '', act: true, html: function (e) { return e.can_decide ? decideBtns(e) : ''; }, text: function () { return ''; } }
     ], rows.map(function (e) { var r = Object.assign({}, e); r.status_key = e.status; r.own_key = e.ownership; return r; }),
       { search: 'Search expenses', filters: [{ k: 'status_key', label: 'Status', options: [['approved', 'Approved'], ['pending', 'Waiting'], ['rejected', 'Rejected']] }, { k: 'own_key', label: 'Whose', options: [['business', 'Business'], ['seller', 'Seller']] }], empty: empty, share: 'expenses-' + S.month });
@@ -244,18 +261,20 @@
 
   // =================================================================== Money overview (34)
   function moneyRender() {
-    var tabs = [['overview', 'Overview'], ['profit', 'Profit'], ['record', 'Money record']];
+    var tabs = [['overview', 'Overview'], ['profit', 'Profit & loss'], ['book', 'Money book'], ['record', 'Money record']];
     pickTab(tabs);
     var t = S.tab.money, m = S.data.money, owner = can('owner');
+    if ((t === 'profit' || t === 'book') && !S.book[S.month]) { bookLoad(); return frame(tabs, 'data-sm-tab', '<p class="muted">Loading…</p>'); }
     var acts = owner ? bar([btn('data-sm-act="fund-open"', m && m.started ? 'Reset cash in hand' : 'Set cash in hand', !(m && m.started)), btn('data-sm-act="fund-add"', 'Add money'), btn('data-sm-act="settings"', 'Settings')]) : '';
-    var body = t === 'profit' ? moneyProfit() : t === 'record' ? moneyRecord() : moneyOverview();
-    return frame(tabs, 'data-sm-tab', (window.LZHome ? window.LZHome.backTo('Accounting home', 'data-sm-home') : '') + acts + body, 'The Money overview reads Point of Sale, Inventory, Expenses and client invoices and payments, and shows where the money is. Client payments count in the profit; cash in hand only counts shop money. It is read only: it does not post accounting entries or change any sale, stock or expense.');
+    var body = t === 'profit' ? moneyProfit() : t === 'book' ? moneyBook() : t === 'record' ? moneyRecord() : moneyOverview();
+    return frame(tabs, 'data-sm-tab', (window.LZHome ? window.LZHome.backTo('Accounting home', 'data-sm-home') : '') + acts + body, 'Accounting reads Point of Sale, Inventory, Expenses, Fixed Assets and client invoices, payments and refunds, and shows where the money is and what the business made. Client payments and refunds count in the profit; cash in hand only counts shop money. Wear and tear of fixed assets is an estimate shown under the profit. It is read only: it does not post accounting entries, file taxes or change any sale, stock, invoice or expense.');
   }
   function moneyOverview() {
     var fr = F(), m = S.data.money, p = m.parts;
     if (!m.started) return fr.empty('Set the cash you have in hand now as the starting point. From then on, sales and hand-ins add to it and stock bought and expenses take from it.', can('owner') ? btn('data-sm-act="fund-open"', 'Set cash in hand', true) : '');
     var k = fr.kpis([{ label: 'Cash in hand', value: cedi(m.cash_in_hand), tone: m.cash_in_hand < 0 ? 'bad' : '' }, { label: 'Money for stock', value: cedi(m.stock_money) }, { label: 'General money', value: cedi(m.general_money) },
-      { label: 'Still to collect', value: cedi(m.to_collect), hint: 'customers ' + cedi(m.customers_owe) + ' · sellers ' + cedi(m.with_sellers) }, { label: 'Stock value (cost)', value: cedi(m.stock_value) }, { label: 'Clients still owe', value: cedi(m.client_owed || 0), hint: 'due invoices (GHS)', tone: m.client_owed > 0 ? 'warn' : '' }]);
+      { label: 'Still to collect', value: cedi(m.to_collect), hint: 'customers ' + cedi(m.customers_owe) + ' · sellers ' + cedi(m.with_sellers) }, { label: 'Stock value (cost)', value: cedi(m.stock_value) }, { label: 'Clients still owe', value: cedi(m.client_owed || 0), hint: 'due invoices (GHS)', tone: m.client_owed > 0 ? 'warn' : '' }]
+      .concat(m.to_pay_back > 0 ? [{ label: 'To pay back to staff', value: cedi(m.to_pay_back), hint: 'costs paid from their own pocket', tone: 'warn' }] : []));
     var rows = [['Starting cash', m.start_amount, 'Set on ' + day(String(m.started_at).slice(0, 10))], ['Money added for stock', p.stock_capital], ['Handed in by sellers', p.handed_in], ['Business\'s own cash & MoMo sales', p.own_sales],
       ['Customer debts paid to the business', p.debts_received], ['Stock bought', -p.stock_bought], ['Money added for general use', p.general_capital], ['Approved business expenses', -p.business_expenses], ['Savings held for sellers', p.savings_held]];
     var wt = fr.table('money-where', [{ k: 0, label: 'Item', text: function (r) { return r[0]; } }, { k: 1, label: 'Amount', main: true, text: function (r) { return cedi(r[1]); } }, { k: 2, label: 'Note', text: function (r) { return r[2] || ''; } }], rows, { share: 'where-the-money-is' });
@@ -267,10 +286,56 @@
     return '<p class="muted" style="margin:0;font-size:13px">Not counted in cedis: ' + (ka.length ? 'client payments ' + ka.map(function (c) { return c + ' ' + Number(a[c]).toLocaleString(); }).join(', ') : '') + (ka.length && kb.length ? ' · ' : '') + (kb.length ? 'clients still owe ' + kb.map(function (c) { return c + ' ' + Number(b[c]).toLocaleString(); }).join(', ') : '') + '.</p>';
   }
   function split(m) { return F().table('money-split', [{ k: 'name', label: 'Share' }, { k: 'amount', label: 'Amount', main: true, text: function (r) { return cedi(r.amount); } }, { k: 'share', label: 'Percent', text: function (r) { return r.share + '%'; } }], m.split || [], { empty: 'No profit shares set.' }); }
+  // Profit and loss for the month, from the same amounts as the Money book (acc_book). Nothing is posted anywhere.
+  function bookLoad() {
+    var mo = S.month;
+    return rpc('acc_book', { month_: mo }).then(function (d) { S.book[mo] = d; }, function (e) { S.book[mo] = { error: friendly(e) }; }).then(function () { if (S.panel === 'money' && S.month === mo) paint(); });
+  }
+  function pnlRows(b) {
+    var p = b.pnl, r = [['Shop sales', p.shop_sales], ['Client payments received', p.client_payments]];
+    if (Number(p.refunds)) r.push(['Refunds to clients', -p.refunds]);
+    r.push(['Total income', p.income, 'b'], ['Cost of goods sold', -p.cost_of_goods], ['Gross profit', p.gross, 'b']);
+    (p.by_category || []).forEach(function (c) { r.push(['Expense: ' + c.category, -c.amount]); });
+    r.push(['Total expenses', -p.expenses], ['Profit after expenses', p.profit, 'b'], ['Wear and tear of fixed assets (estimate)', -p.wear], ['Profit after wear and tear', p.profit_after_wear, 'b']);
+    return r;
+  }
   function moneyProfit() {
-    var fr = F(), m = S.data.money;
-    var k = fr.kpis([{ label: 'Shop sales', value: cedi(m.revenue) }, { label: 'Cost of goods sold', value: cedi(m.cost) }, { label: 'Client payments received', value: cedi(m.client_income || 0), hint: 'confirmed this month (GHS)' }, { label: 'Approved expenses', value: cedi(m.expenses) }, { label: 'Profit after expenses', value: cedi(m.profit), tone: m.profit < 0 ? 'bad' : 'good' }]);
-    return monthBar('data-sm-month') + k + otherCur(m) + fr.section('How the profit is shared', split(m), { open: true, count: (m.split || []).length });
+    var fr = F(), m = S.data.money, b = S.book[S.month];
+    if (b.error) return monthBar('data-sm-month') + '<p class="msg err">' + esc(b.error) + '</p>';
+    var p = b.pnl;
+    var k = fr.kpis([{ label: 'Total income', value: cedi(p.income) }, { label: 'Gross profit', value: cedi(p.gross) }, { label: 'Approved expenses', value: cedi(p.expenses) },
+      { label: 'Profit after expenses', value: cedi(p.profit), tone: p.profit < 0 ? 'bad' : 'good' }, { label: 'After wear and tear', value: cedi(p.profit_after_wear), hint: 'estimate', tone: p.profit_after_wear < 0 ? 'bad' : '' }]);
+    var st = fr.table('money-pnl', [{ k: 0, label: 'Line', html: function (r) { return r[2] ? '<b>' + esc(r[0]) + '</b>' : esc(r[0]); }, text: function (r) { return r[0]; } },
+      { k: 1, label: 'Amount (GH₵)', main: true, html: function (r) { var v = cedi(r[1]); return r[2] ? '<b>' + v + '</b>' : v; }, text: function (r) { return cedi(r[1]); } }], pnlRows(b), { share: 'profit-and-loss-' + S.month });
+    var oc = p.other_currencies || {}, m2 = Object.assign({}, m, { client_income_other: oc.client_payments, client_owed_other: null });
+    return monthBar('data-sm-month') + k + bar([btn('data-sm-act="pnl-print"', 'Print or save as PDF')]) + fr.section('Profit and loss · ' + monthName(S.month), st, { open: true, count: pnlRows(b).length }) + otherCur(m2) +
+      fr.section('How the profit is shared', split(m), { count: (m.split || []).length });
+  }
+  // Every amount that makes the month's profit: money in (shop sales, client payments) and out (refunds, approved expenses).
+  function moneyBook() {
+    var fr = F(), b = S.book[S.month];
+    if (b.error) return monthBar('data-sm-month') + '<p class="msg err">' + esc(b.error) + '</p>';
+    var rows = (b.lines || []).map(function (l) { var r = Object.assign({}, l); r.dir_key = l.dir; r.src_key = l.source; return r; });
+    var tin = rows.filter(function (r) { return r.dir === 'in' && r.currency === 'GHS'; }).reduce(function (a, r) { return a + Number(r.amount); }, 0);
+    var tout = rows.filter(function (r) { return r.dir === 'out' && r.currency === 'GHS'; }).reduce(function (a, r) { return a + Number(r.amount); }, 0);
+    var k = fr.kpis([{ label: 'Money in', value: cedi(tin) }, { label: 'Money out', value: cedi(tout) }, { label: 'Lines', value: rows.length }]);
+    var t = fr.table('money-book', [
+      { k: 'what', label: 'What', html: function (l) { return '<b>' + esc(l.dir === 'out' && l.what === 'Expense' ? l.category : l.what) + '</b><span class="lzf-sub">' + esc([l.source, l.note].filter(Boolean).join(' · ')) + '</span>'; }, text: function (l) { return l.what + ' ' + l.category + ' ' + l.note; } },
+      { k: 'amount', label: 'Amount', main: true, html: function (l) { var v = l.currency === 'GHS' ? cedi(l.amount) : l.currency + ' ' + Number(l.amount).toLocaleString('en-GB', { minimumFractionDigits: 2 }); return '<span class="pill ' + (l.dir === 'in' ? 'green' : 'amber') + '">' + (l.dir === 'in' ? '+ ' : '− ') + esc(v) + '</span>'; }, text: function (l) { return (l.dir === 'in' ? '+' : '-') + l.amount + ' ' + l.currency; } },
+      { k: 'day', label: 'Date', text: function (l) { return day(l.day); } }, { k: 'category', label: 'Category' }
+    ], rows, { search: 'Search the money book', filters: [{ k: 'dir_key', label: 'In or out', options: [['in', 'Money in'], ['out', 'Money out']] }, { k: 'src_key', label: 'From', options: [['Point of Sale', 'Point of Sale'], ['Invoicing', 'Invoicing'], ['Expenses', 'Expenses']] }],
+      empty: 'Nothing for ' + monthName(S.month) + ' yet.', share: 'money-book-' + S.month });
+    return monthBar('data-sm-month') + k + t + '<p class="muted" style="font-size:13px;margin:0">Payments and refunds in other currencies are listed as they are, never turned into cedis.</p>';
+  }
+  function pnlPrint() {
+    var b = S.book[S.month]; if (!b || !b.pnl) return;
+    var w = window.open('', '_blank'); if (!w) return UI().info('Allow pop-ups for HQ to print the statement.');
+    var rows = pnlRows(b).map(function (r) { return '<tr' + (r[2] ? ' class="b"' : '') + '><td>' + esc(r[0]) + '</td><td>' + esc(cedi(r[1])) + '</td></tr>'; }).join('');
+    w.document.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lytmoz profit and loss ' + esc(monthName(S.month)) + '</title>' +
+      '<style>body{font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;max-width:620px;margin:32px auto;padding:0 18px;color:#1A1714}h1{font-size:26px;margin:0}.m{color:#6B6158;font-size:13px}table{width:100%;border-collapse:collapse;margin:20px 0}td{padding:9px 0;border-bottom:1px solid #E2DAD0}td:last-child{text-align:right;white-space:nowrap}tr.b td{font-weight:700;border-bottom:2px solid #1A1714}button{font:inherit;padding:10px 18px;border-radius:999px;border:1px solid #1A1714;background:#1A1714;color:#fff}@media print{button{display:none}}</style></head><body>' +
+      '<h1>Profit and loss</h1><p class="m">Lytmoz · ' + esc(monthName(S.month)) + ' · printed ' + esc(new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })) + '</p><table>' + rows + '</table>' +
+      '<p class="m">From HQ Accounting. Wear and tear is a straight-line estimate. Amounts in other currencies are not included. This is a management statement, not a tax filing.</p><button onclick="window.print()">Print or save as PDF</button></body></html>');
+    w.document.close();
   }
   // ---------- Accounting home (cream design, 23 Dec 2026) ----------
   function moneyHome() {
@@ -281,7 +346,8 @@
       lead: 'See where the money is, what the business made and every money record.',
       starts: [
         { attrs: 'data-sm-tab="overview"', icon: 'wallet', title: 'Where the money is', help: 'Cash in hand, money for stock and what is still to collect.' },
-        { attrs: 'data-sm-tab="profit"', icon: 'chart', title: 'Profit this month', help: 'Sales, client payments, costs and expenses for ' + monthName(S.month) + '.' },
+        { attrs: 'data-sm-tab="profit"', icon: 'chart', title: 'Profit this month', help: 'A profit and loss statement for ' + monthName(S.month) + ' you can print or save.' },
+        { attrs: 'data-sm-tab="book"', icon: 'wallet', title: 'Money book', help: 'Every amount in and out that makes the profit.' },
         { attrs: 'data-sm-tab="record"', icon: 'list', title: 'Money record', help: 'Every sale, expense, hand-in and payment, with who did it.' }],
       sections: [
         { title: 'Recent money records', link: recent.length ? { label: 'See all', attrs: 'data-sm-tab="record"' } : null,
@@ -295,7 +361,7 @@
           { label: 'Profit after expenses', value: cedi(m.profit), tone: m.profit < 0 ? 'bad' : m.profit > 0 ? 'good' : '', attrs: 'data-sm-tab="profit"' },
           { label: 'Clients still owe', value: cedi(m.client_owed || 0), tone: m.client_owed > 0 ? 'warn' : '', attrs: 'data-sm-tab="overview"' },
           { label: 'Still to collect', value: cedi(m.to_collect), attrs: 'data-sm-tab="overview"' }]) }],
-      foot: 'Read only. Figures come from sales, stock, expenses and client payments; nothing here changes them.'
+      foot: 'Read only. Figures come from sales, stock, expenses, fixed assets and client payments and refunds; nothing here changes them.'
     });
   }
   // ---------- Inventory, Point of Sale and Expenses homes (cream design, 23 Dec 2026) ----------
@@ -344,6 +410,7 @@
       lead: 'Record what the business spends and approve costs before they count.',
       starts: [{ attrs: 'data-sm-act="expense"', icon: 'plus', title: 'Record an expense', help: 'Transport, airtime, supplies or any other cost.' },
         { attrs: 'data-sm-tab="waiting"', icon: 'clock', title: 'Waiting for approval', help: 'Costs someone else has to approve.', count: pend.length },
+        { attrs: 'data-sm-tab="payback"', icon: 'wallet', title: 'To pay back', help: 'Approved costs staff paid from their own pocket.', count: (S.data.to_pay_back || []).length },
         { attrs: 'data-sm-tab="all"', icon: 'list', title: 'This month\'s expenses', help: 'Every cost recorded in ' + monthName(S.month) + '.', count: ex.length }],
       sections: [{ title: 'Recent expenses', link: ex.length ? { label: 'See all', attrs: 'data-sm-tab="all"' } : null,
           html: ex.length ? H.list(ex.slice(0, 6).map(function (e) { var x = st[e.status] || [e.status, '']; return { attrs: 'data-sm-tab="all"', title: e.category + ' · ' + cedi(e.amount), pill: H.pill(x[0], x[1]), sub: day(e.day) + (e.note ? ' · ' + e.note : '') + (e.by ? ' · ' + e.by : '') }; }))
@@ -353,7 +420,7 @@
           { label: 'Waiting', value: String(pend.length), tone: pend.length ? 'warn' : '', attrs: 'data-sm-tab="waiting"' },
           { label: 'Rejected', value: String(ex.filter(function (e) { return e.status === 'rejected'; }).length), attrs: 'data-sm-tab="all"' },
           { label: 'Expenses recorded', value: String(ex.length), attrs: 'data-sm-tab="all"' }]) }],
-      foot: 'Only approved expenses count in the money figures. Nobody approves their own.' });
+      foot: 'Only approved expenses count in the money figures. Nobody approves their own, unless the owner is the only approver.' });
   }
   function moneyLabels() {
     return { sale: 'Sale', sale_removed: 'Sale removed', debt_payment: 'Debt payment', debt_payment_cancelled: 'Payment cancelled', hand_in: 'Hand-in', saving: 'Saving', saving_paid_out: 'Savings paid out',
@@ -380,6 +447,20 @@
     return c.money ? moneyRender() : F().empty('The Money overview is for the owner and people with the "See finances" permission.');
   }
   function num(v) { return v === '' || v == null ? null : Number(v); }
+  // A receipt goes into the person's own folder of the private receipts bucket; the database checks it arrived before keeping the path.
+  function upload(file) {
+    if (!file) return Promise.resolve(null);
+    if (file.size > 5242880) return Promise.reject(new Error('The receipt is over 5 MB. Take a smaller photo.'));
+    var ext = (String(file.name || '').split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';
+    var path = S.data.me + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+    return sb.storage.from(RECEIPTS).upload(path, file, { contentType: file.type || 'image/jpeg', upsert: false }).then(function (r) { if (r.error) throw r.error; return path; });
+  }
+  function categories() {
+    var seen = {}, out = [];
+    (S.data.expenses || []).concat((S.data.settings.daily_expenses || []).map(function (q) { return { category: q.cat }; })).concat(['Transport', 'Fuel', 'Food', 'Airtime & data', 'Rent', 'Utilities', 'Printing', 'Advertising', 'Supplies'].map(function (c) { return { category: c }; }))
+      .forEach(function (e) { var c = String(e.category || '').trim(); if (c && !seen[c.toLowerCase()]) { seen[c.toLowerCase()] = 1; out.push(c); } });
+    return out;
+  }
   var ACT = {
     product: function (b) {
       var p = b.dataset.id ? prod(b.dataset.id) : null;
@@ -437,13 +518,39 @@
         action: 'Save', run: function (v) { var a = Math.abs(num(v.amount) || 0); return rpc('pos_saving_add', { seller_: s.id, amount_: v.kind === 'out' ? -a : a, note_: v.note }); }, done: 'Savings recorded.', after: refresh });
     },
     expense: function (b) {
-      var q = b.dataset.quick != null ? (S.data.settings.daily_expenses || [])[Number(b.dataset.quick)] : null, full = can('exp');
-      return UI().ask({ title: q ? q.label : 'Record an expense', fields: [{ name: 'category', label: 'Category', required: true, min: 2, maxlength: 60, value: q ? q.cat : '', placeholder: 'e.g. Transport, Food, Rent' }, { name: 'amount', label: 'Amount (GH₵)', type: 'number', step: '0.01', required: true, value: q ? q.amount : '', inputmode: 'decimal' }]
+      var q = b.dataset.quick != null ? (S.data.settings.daily_expenses || [])[Number(b.dataset.quick)] : null, full = can('exp'), projects = S.data.exp_projects || [];
+      return UI().ask({ title: q ? q.label : 'Record an expense', fields: [{ name: 'category', label: 'Category', required: true, min: 2, maxlength: 60, value: q ? q.cat : '', placeholder: 'e.g. Transport, Food, Rent', list: categories() }, { name: 'amount', label: 'Amount (GH₵)', type: 'number', step: '0.01', required: true, value: q ? q.amount : '', inputmode: 'decimal' }]
         .concat(full && (S.data.sellers || []).length ? [{ name: 'whose', label: 'Whose cost', type: 'select', options: [['business', 'The business']].concat(sellerOptions().map(function (s) { return ['s:' + s[0], 'Seller: ' + s[1]]; })) }] : [])
-        .concat([{ name: 'note', label: 'Note', maxlength: 500, value: q ? q.label : '' }]),
-        action: 'Save expense', run: function (v) { var w = v.whose || 'business'; return rpc('exp_add', { category_: v.category, amount_: num(v.amount), note_: v.note, ownership_: w.indexOf('s:') === 0 ? 'seller' : 'business', seller_: w.indexOf('s:') === 0 ? w.slice(2) : null }); },
+        .concat(full ? [{ name: 'paid', label: 'Who paid', type: 'select', options: [['business', 'Paid with the business\'s money'], ['pocket', 'I paid from my own pocket (pay me back)']] }] : [])
+        .concat(full && projects.length ? [{ name: 'project', label: 'For a project', type: 'select', options: [['', 'No project']].concat(projects.map(function (p) { return [p.id, p.name]; })) }] : [])
+        .concat([{ name: 'receipt', label: 'Receipt photo', type: 'file', accept: 'image/*,application/pdf', maxBytes: 5242880, hint: 'A photo or PDF, up to 5 MB. Only you, approvers and the owner can see it.' },
+          { name: 'note', label: 'Note', maxlength: 500, value: q ? q.label : '' }]),
+        action: 'Save expense', run: function (v) {
+          var w = v.whose || 'business', seller = w.indexOf('s:') === 0;
+          if (seller && v.paid === 'pocket') throw new Error('A seller\'s own cost cannot be paid back. Choose "The business" or "Paid with the business\'s money".');
+          return upload(v.receipt).then(function (path) {
+            return rpc('exp_add', { category_: v.category, amount_: num(v.amount), note_: v.note, ownership_: seller ? 'seller' : 'business', seller_: seller ? w.slice(2) : null,
+              day_: null, project_: v.project ? Number(v.project) : null, receipt_: path, out_of_pocket_: v.paid === 'pocket' });
+          });
+        },
         done: function () { return 'Expense saved.'; }, after: refresh });
     },
+    'exp-receipt': function (b) {
+      var w = window.open('', '_blank');
+      return sb.storage.from(RECEIPTS).createSignedUrl(b.dataset.path, 300).then(function (r) { if (r.error) throw r.error; if (w) w.location = r.data.signedUrl; else window.location = r.data.signedUrl; })
+        .catch(function (e) { if (w) w.close(); UI().fail(e); });
+    },
+    'exp-attach': function (b) {
+      return UI().ask({ title: 'Add the receipt', fields: [{ name: 'receipt', label: 'Receipt photo', type: 'file', required: true, accept: 'image/*,application/pdf', maxBytes: 5242880, hint: 'A photo or PDF, up to 5 MB.' }],
+        action: 'Add receipt', run: function (v) { return upload(v.receipt).then(function (path) { return rpc('exp_attach_receipt', { expense_: Number(b.dataset.id), path_: path }); }); }, done: 'Receipt added.', after: refresh });
+    },
+    'exp-payback': function (b) {
+      var e = (S.data.to_pay_back || []).find(function (x) { return String(x.id) === b.dataset.id; }); if (!e) return;
+      return UI().ask({ title: 'Mark ' + cedi(e.amount) + ' paid back to ' + (e.by || 'them') + '?', body: e.category + (e.note ? ' · ' + e.note : '') + '. HQ only records this; pay them the usual way first. It comes out of cash in hand from now.',
+        fields: [{ name: 'note', label: 'How you paid them back', maxlength: 300, placeholder: 'e.g. MoMo on 2 January' }], action: 'Mark paid back', cancel: 'Not yet',
+        run: function (v) { return rpc('exp_pay_back', { expense_: e.id, note_: v.note }); }, done: 'Marked paid back. ' + (e.by || 'They') + ' is told.', after: refresh });
+    },
+    'pnl-print': function () { pnlPrint(); },
     'exp-approve': function (b) { return UI().confirm({ title: 'Approve this expense?', points: ['It counts in the money figures from now on.', 'The person who recorded it is told.'], action: 'Approve', run: function () { return rpc('exp_decide', { expense_: Number(b.dataset.id), decision_: 'approved', note_: '' }); }, done: 'Expense approved.', after: refresh }); },
     'exp-reject': function (b) { return UI().ask({ title: 'Reject this expense?', danger: true, fields: [{ name: 'note', label: 'Why? (they see this)', type: 'textarea', required: true, min: 3, maxlength: 500 }], action: 'Reject', cancel: 'Back', run: function (v) { return rpc('exp_decide', { expense_: Number(b.dataset.id), decision_: 'rejected', note_: v.note }); }, done: 'Expense rejected.', after: refresh }); },
     'fund-open': function () { return UI().ask({ title: 'Cash in hand now', body: 'Type exactly the cash the business has now. From here, sales and hand-ins add to it; stock bought and expenses take from it. Older money is not counted.', fields: [{ name: 'amount', label: 'Cash in hand (GH₵)', type: 'number', step: '0.01', required: true, inputmode: 'decimal' }, { name: 'note', label: 'Note', maxlength: 300 }], action: 'Set starting point', run: function (v) { return rpc('money_fund_add', { kind_: 'open', amount_: num(v.amount), note_: v.note }); }, done: 'Cash in hand set.', after: refresh }); },

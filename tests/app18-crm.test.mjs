@@ -39,7 +39,7 @@ test('CRM SQL requires owner or explicit consultations permission', () => {
 });
 
 test('HQ mounts the CRM app in the existing Leads workspace', () => {
-  assert.ok(hq.includes('assets/crm-app.js?v=3'));
+  assert.ok(hq.includes('assets/crm-app.js?v=4'));
   assert.ok(hq.includes("if (window.LZCRM) LZCRM.open('leads');"));
   assert.ok(hq.includes('CRM · Leads &amp; pipeline'));
   assert.ok(hq.includes("LZCRM.open('crm-staff-root')"));
@@ -60,5 +60,5 @@ test('Wave 3: the public form is never blocked, assignment notifies, and follow-
   assert.match(sql, /nc_notify\(assigned_to_, 'Lead assigned to you'/);
   assert.match(sql, /'Lead follow-up'/);
   assert.ok(ui.includes("rpc('crm_team')"));
-  assert.ok(ui.includes('class="own-tabs"'));
+  assert.ok(ui.includes('<select id="crm-stage" aria-label="Pipeline stage">'));
 });

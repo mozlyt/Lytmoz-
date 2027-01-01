@@ -10,6 +10,7 @@ _os.makedirs(SHOT, exist_ok=True)
 R=[]
 def ok(n,c,i=''): R.append((n,bool(c),i))
 SHOWN="(k)=>[...document.querySelectorAll('[data-go=\"'+k+'\"]')].filter(e=>!e.hidden&&e.offsetParent!==null).length"
+LIVE="(k)=>[...document.querySelectorAll('.ws-b[data-go=\"'+k+'\"]')].filter(e=>getComputedStyle(e).display!=='none').length"
 async def page(b, vp, dsf, role=None, perms=None, off=None):
   ctx=await b.new_context(viewport=vp,device_scale_factor=dsf); pg=await ctx.new_page(); errs=[]
   pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", native(errs))
@@ -38,13 +39,15 @@ async def main():
       ctx,pg,errs=await page(b,vp,dsf,off=[]); ev=pg.evaluate; await open_ops(pg)
       ok(f"{name} owner: with nothing switched off, all four show again", all([await ev(SHOWN,k)>=1 for k in ('kitchen','manufacturing','shopfloor','plm')]))
       await ctx.close()
-    ctx,pg,errs=await page(b,{'width':390,'height':844},3,role='staff',perms=['pos.sell','production.manage','plm.view']); ev=pg.evaluate
-    await pg.wait_for_timeout(1500)
-    ok("staff: Point of Sale still in the workspace", await ev(SHOWN,'pos')>=1)
-    for k in ('kitchen','manufacturing','shopfloor','plm'):
-      ok(f"staff: {k} is out of the workspace", await ev(SHOWN,k)==0)
-    await pg.screenshot(path=f"{SHOT}/2-phone-staff-workspace.png", full_page=True)
-    ok("staff: no page errors", not errs, '; '.join(errs)[:300]); await ctx.close()
+    for off,label in ((None,'switched off'),([],'nothing switched off')):
+      ctx,pg,errs=await page(b,{'width':390,'height':844},3,role='staff',perms=['pos.sell','production.manage','plm.view'],off=off); ev=pg.evaluate
+      await pg.wait_for_timeout(1500)
+      ok(f"staff ({label}): Point of Sale is in the workspace", await ev(LIVE,'pos')>=1)
+      for k in ('kitchen','manufacturing','shopfloor','plm'):
+        n=await ev(LIVE,k)
+        ok(f"staff ({label}): {k} " + ("is out of the workspace" if off is None else "is in the workspace"), n==0 if off is None else n>=1, str(n))
+      if off is None: await pg.screenshot(path=f"{SHOT}/2-phone-staff-workspace.png")
+      ok(f"staff ({label}): no page errors", not errs, '; '.join(errs)[:300]); await ctx.close()
     await b.close()
   for n,c,i in R: print(('PASS ' if c else 'FAIL ')+n+('' if c else '  '+i))
   f=sum(1 for x in R if not x[1]); print(f"{len(R)-f} passed, {f} failed"); sys.exit(1 if f else 0)

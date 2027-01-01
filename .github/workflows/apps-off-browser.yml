@@ -1,0 +1,57 @@
+name: Switched-off apps browser check
+
+on:
+  pull_request:
+    paths:
+      - 'admin.html'
+      - 'assets/governance.js'
+      - 'tests/ui/apps-off-stub.js'
+      - 'tests/ui/apps_off_ui.py'
+      - '.github/workflows/apps-off-browser.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apps-off-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Serve HQ locally
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 > /tmp/lytmoz-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --fail http://127.0.0.1:8765/admin.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Run phone and laptop checks
+        run: python tests/ui/apps_off_ui.py
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apps-off-pictures
+          path: tests/ui/out/apps-off/
+          retention-days: 14
+      - name: Keep the pictures with the change (docs/evidence), for review on a phone
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          mkdir -p docs/evidence/apps-off
+          cp tests/ui/out/apps-off/*.png docs/evidence/apps-off/ || exit 0
+          git add docs/evidence/apps-off
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -m "Switched-off apps: browser pictures"
+          git push

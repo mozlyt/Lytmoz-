@@ -3116,6 +3116,24 @@ window.LZLazy = (function () {
   ];
   var APP_AREA = {}, APP_LABEL = {}, INSIDE = {}; DEPTS.forEach(function (d) { d.apps.forEach(function (a) { APP_AREA[a[0]] = d.label; APP_LABEL[a[0]] = a[1]; if (a[6]) (INSIDE[a[6]] = INSIDE[a[6]] || []).push(a); }); });
   window.LZAppArea = APP_AREA; window.LZAppLabel = APP_LABEL; window.LZAppDepts = DEPTS; // home blocks (29 Dec 2026) list apps by these areas
+  // Apps the owner switched off (Security & Access Control > Applications) leave every menu, home block and workspace
+  // button, for the owner too; switching one on brings it back. Its records are kept. (1 Jan 2027, Operations step 3)
+  window.LZAppsOff = (function () {
+    var done = false;
+    function paint(rows) {
+      var keys = [];
+      (Array.isArray(rows) ? rows : []).forEach(function (r) { DEPTS.forEach(function (d) { d.apps.forEach(function (a) { if (a[0] === r.app_no) keys = keys.concat(a[3]); }); }); });
+      var el = document.getElementById('lz-apps-off');
+      if (!el) { el = document.createElement('style'); el.id = 'lz-apps-off'; document.head.appendChild(el); }
+      el.textContent = keys.map(function (k) { return '[data-go="' + String(k).replace(/["\\]/g, '') + '"]'; }).join(',') + (keys.length ? '{display:none!important}' : '');
+      document.body.classList.toggle('lz-apps-off-set', keys.length > 0);
+    }
+    function refresh() {
+      if (!LZ.sb) return Promise.resolve();
+      return LZ.sb.from('gov_applications').select('app_no').eq('is_enabled', false).then(function (r) { if (!r.error) { done = true; paint(r.data); } }, function () {});
+    }
+    return { refresh: refresh, once: function () { if (!done) refresh(); } };
+  })();
   var PUB = { cal: ['calendar', 'Calendar'], home: ['overview', 'HQ Home'], sl: ['trend', 'Sales orders'], cx: ['link', 'Connected businesses'], ec: ['cart', 'eCommerce'], wb: ['web', 'Website Builder'], ap: ['cal-check', 'Appointments'], fs: ['wrench', 'Site jobs'], hd: ['support', 'Helpdesk'], td: ['checklist', 'To-do'], av: ['check-circle', 'Approvals'], pt: ['projects', 'Projects board'], ts: ['clock', 'Timesheets'], pl: ['gantt', 'Planning'], dash: ['chart', 'Business overview'], projects: ['projects', 'Client updates & invoices'], svc: ['services', 'Service requests'], requests: ['edit', 'Change requests'], sites: ['sites', 'Websites & apps'], files: ['files', 'Client files'],
     reports: ['chart', 'Reports'], payments: ['billing', 'Payments'], chat: ['chat', 'Client messages'], 'billx:bal': ['wallet', 'Outstanding balances'], 'billx:adj': ['edit', 'Refunds & adjustments'], 'quality:rev': ['shield', 'Delivery reviews'], 'quality:fb': ['chat', 'Client feedback'], 'quality:perf': ['projects', 'Project performance'], messages: ['support', 'Support'], email: ['inbox', 'Email'], leads: ['inbox', 'Consultations'], members: ['members', 'Client members'], orgs: ['biz', 'Businesses'],
     subs: ['subs', 'Subscriptions'], 'set:pricing': ['tag', 'Public prices'], infra: ['key', 'Client accounts'], activity: ['activity', 'Activity log'], 'set:web': ['web', 'Website editing'], 'set:org': ['pin', 'Business details'], 'set:privacy': ['shield', 'Privacy & Policy'], menu: ['menu', 'Edit top menu'], 'set:services': ['case', 'Services & Expertise'], 'set:consult': ['chat', 'Consultation & Intake'], 'set:billing': ['wallet', 'Billing & Pricing'] };
@@ -3214,6 +3232,7 @@ window.LZLazy = (function () {
   // Governance level apps shown in Executive Office after App 03. Not numbered apps (no data-app-keys): the 79-app register stays as approved
   var GS_MENU = [['directors', 'Directors', 'signature', 'Appointments & duties'], ['management', 'Management', 'flow', 'Managers & delivery'], ['administration', 'Administrative Office', 'doc', 'Records & coordination'], ['supervision', 'Supervision', 'team', 'Team leaders & work'], ['workforce', 'Workforce / Labor', 'members', 'Employees & training']];
   function deptMenu() {
+    window.LZAppsOff.once();
     var open = dmOpenSet(), mapped = {};
     DEPTS.forEach(function (d) { d.apps.forEach(function (a) { a[3].forEach(function (k) { mapped[k] = 1; }); }); });
     var more = (sideGroups.filter(function (g) { return g.id === 'more'; })[0] || { items: [] }).items.filter(function (i) { return !mapped[i[0]]; });

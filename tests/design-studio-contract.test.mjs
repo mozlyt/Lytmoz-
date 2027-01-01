@@ -126,6 +126,6 @@ test('the cut-out runs on the phone from HQ\'s own files, with no outside script
 
 test('Social Media shows attached designs and copes when Design Studio is not there yet', () => {
   assert.match(social, /rpc\('design_post_pictures'\)/);
-  assert.match(html, /assets\/social-media-app\.js\?v=5/);
+  assert.match(html, /assets\/social-media-app\.js\?v=6/);
   assert.match(sql, /where d\.binned_at is null and d\.status='approved'/);
 });

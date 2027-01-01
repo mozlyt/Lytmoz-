@@ -242,7 +242,7 @@
   function steps(p) {
     var order = ['planning', 'spec_ready', 'building', 'in_review', 'approved', 'live'], names = ['Questions', 'Plan', 'Prototype', 'Checks', 'Approval', 'Live'];
     var at = order.indexOf(p.status); if (at < 0) at = p.status === 'paused' ? 5 : -1;
-    return '<ol class="row" style="gap:6px;flex-wrap:wrap;list-style:none;padding:0;margin:0;font-size:13px">' + names.map(function (n, i) {
+    return '<ol class="row mk-xrow lz-scrollrow" aria-label="Steps" style="list-style:none;padding:0 2px 6px;margin:0 -2px;font-size:13px">' + names.map(function (n, i) {
       return '<li class="pill' + (i < at ? ' green' : i === at ? ' blue' : '') + '">' + (i + 1) + '. ' + n + '</li>';
     }).join('') + '</ol>';
   }
@@ -264,7 +264,7 @@
     if (p.status === 'paused') b.push(['resume', 'Resume']);
     if (p.mode === 'create' && (p.status === 'live' || p.status === 'paused')) b.push(['unpublish', 'Unpublish']);
     if (p.status !== 'archived') b.push(['archive', 'Archive']);
-    return '<div class="row" style="gap:8px;flex-wrap:wrap">' + b.map(function (x) { return '<button type="button" class="btn small ghost" data-wb-state="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    return '<div class="row mk-xrow lz-scrollrow" role="toolbar" aria-label="Change stage">' + b.map(function (x) { return '<button type="button" class="btn small ghost" data-wb-state="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
   }
 
   // created websites

@@ -69,5 +69,5 @@ test('staff apps offer the public links', () => {
   assert.ok(read('assets/surveys-feedback-app.js').includes('Copy public link'));
   assert.ok(read('assets/events-app.js').includes('Copy sign-up link'));
   const admin = read('admin.html');
-  assert.ok(admin.includes('assets/surveys-feedback-app.js?v=2') && admin.includes('assets/events-app.js?v=2') && admin.includes('assets/blog-app.js?v=2'));
+  assert.ok(admin.includes('assets/surveys-feedback-app.js?v=3') && admin.includes('assets/events-app.js?v=3') && admin.includes('assets/blog-app.js?v=3'));
 });

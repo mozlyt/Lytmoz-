@@ -6,7 +6,7 @@
   if (!window.LZ) return;
   var LZ = window.LZ, sb = LZ.sb, esc = LZ.esc;
   var $ = function (id) { return document.getElementById(id); };
-  var S = { view: 'list', id: null, tab: 'listings', who: null, list: null, shops: [], shopErr: null, data: null, err: null, busy: false, form: null, filter: 'all', q: '', fresh: {} };
+  var S = { view: 'list', id: null, tab: 'listings', who: null, list: null, shops: [], shopErr: null, data: null, err: null, busy: false, form: null, filter: 'all', q: '', fresh: {}, choices: null };
   var ST = { planning: ['Not published', 'amber'], live: ['Open', 'green'], paused: ['Paused', 'amber'], archived: ['Archived', ''] };
   var TABS = [['listings', 'Listings'], ['sources', 'Sources'], ['categories', 'Categories'], ['settings', 'Look & settings'], ['history', 'History']];
 
@@ -27,6 +27,9 @@
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong'); return d; }); });
     });
   }
+  // the link name is a short name and the domain has no path, whatever was typed or pasted
+  function shopSlug(v) { return String(v || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, ''); }
+  function shopDomain(v) { return String(v || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[\/?#].*$/, ''); }
   function manager() { return S.data ? S.data.manager : !!(S.who && S.who.marketplaces); }
 
   // ---------- loading ----------
@@ -69,10 +72,14 @@
         '<label>Link name (optional)<input name="slug" maxlength="40" placeholder="accra-wellness"><small class="muted">Its address will be lytmoz.com/market/?m=<em>link-name</em></small></label>' +
         '<p id="ec-new-msg" class="msg" hidden></p><div class="row" style="gap:8px"><button class="btn small" type="submit">Create</button><button class="btn small ghost" type="button" data-ec-form="">Cancel</button></div></form>'
       : '<div><button type="button" class="btn small" data-ec-form="new">New marketplace</button></div>';
+    var cl = (S.choices && S.choices.clients) || [];
     var shopForm = S.form === 'new-shop'
-      ? '<form id="ec-register-shop" class="card stack" style="gap:8px"><strong>Register an independent shop</strong><small class="muted">This is separate from Website Builder. You can use the same domain for a website and a shop.</small>' +
-        '<label>Shop name<input name="name" maxlength="120" required placeholder="e.g. Ama Fashion"></label><label>Shop link name<input name="slug" maxlength="40" required placeholder="ama-fashion"></label>' +
-        '<label>Shop domain<input name="domain" maxlength="253" required placeholder="shop.example.com" autocapitalize="off"><small class="muted">Enter the domain only, without a path.</small></label>' +
+      ? '<form id="ec-register-shop" class="card stack" style="gap:8px" novalidate><strong>Register an outside shop</strong><small class="muted">For a client\'s Shopify or WooCommerce shop, so its products can show in a Lytmoz marketplace. This is separate from Website Builder, and it does not bring orders into HQ.</small>' +
+        '<small class="muted">A shop Lytmoz builds connects from Website Builder instead: open the website, then <b>6. Client\'s own database</b> → Connect shop to HQ.</small>' +
+        '<label>Shop name<input name="name" maxlength="120" required placeholder="e.g. Ama Fashion"></label>' +
+        '<label>Client<select name="client"><option value="">Lytmoz itself (no client)</option>' + cl.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('') + '</select><small class="muted">The shop can only join this client\'s marketplace.</small></label>' +
+        '<label>Shop link name<input name="slug" maxlength="40" required placeholder="ama-fashion" autocapitalize="off" spellcheck="false"><small class="muted">A short name, not a web address: small letters, numbers and dashes. It fills in from the shop name.</small></label>' +
+        '<label>Shop domain<input name="domain" maxlength="253" required placeholder="shop.example.com" autocapitalize="off" spellcheck="false" inputmode="url"><small class="muted">Enter the domain only, without a path.</small></label>' +
         '<label>Catalogue type<select name="catalog_provider"><option value="shopify">Shopify public catalogue</option><option value="woocommerce">WooCommerce public catalogue</option></select></label>' +
         '<small class="muted">The shop starts pending. Domain ownership must be verified before automatic catalogue sync or publication.</small><p id="ec-register-shop-msg" class="msg" hidden></p>' +
         '<div class="row" style="gap:8px"><button class="btn small" type="submit">Register shop</button><button class="btn small ghost" type="button" data-ec-form="">Cancel</button></div></form>'
@@ -245,7 +252,9 @@
     if ((x = t.closest('[data-ec-retry]'))) return void go();
     if ((x = t.closest('[data-ec-open]'))) return void open(+x.dataset.ecOpen);
     if ((x = t.closest('[data-ec-back]'))) return void open(null);
-    if ((x = t.closest('[data-ec-form]'))) { S.form = x.dataset.ecForm || null; return void paint(); }
+    if ((x = t.closest('[data-ec-form]'))) { S.form = x.dataset.ecForm || null;
+      if (S.form === 'new-shop' && !S.choices) return void rpc('pf_choices').then(function (c) { S.choices = c; }, function () { S.choices = { clients: [] }; }).then(paint);
+      return void paint(); }
     if ((x = t.closest('[data-ec-tab]'))) { S.tab = x.dataset.ecTab; S.form = null; S.q = ''; return void paint(); }
     if ((x = t.closest('[data-ec-filter]'))) { S.filter = x.dataset.ecFilter; return void paint(); }
     if ((x = t.closest('[data-ec-state]'))) return void act(rpc('mk_set_state', { pid: S.id, action_: 'publish', why_: null })).then(function () { return redo('Published. The market is open at its link.'); }).catch(function (er) { msg(friendly(er), 'err'); });
@@ -258,6 +267,11 @@
     if ((x = t.closest('[data-ec-del]'))) return void act(rpc('mk_item_delete', { pid: S.id, iid: +x.dataset.ecDel })).then(function () { return redo('Listing removed.'); }).catch(function (er) { msg(friendly(er), 'err'); });
     if ((x = t.closest('[data-ec-sync]'))) { x.disabled = true; x.textContent = 'Reading the catalogue…';
       return void act(callFn('market-sync', { source: +x.dataset.ecSync })).then(function (r) { return redo('Synced: ' + r.seen + ' read, ' + r.added + ' new, ' + r.gone + ' no longer at the shop.'); }).catch(function (er) { go().then(function () { msg(friendly(er), 'err'); }); }); }
+  });
+  document.addEventListener('input', function (e) {
+    var f = e.target.form; if (!f || f.id !== 'ec-register-shop') return;
+    if (e.target.name === 'name' && !f.slug.dataset.typed) f.slug.value = shopSlug(f.name.value);
+    if (e.target.name === 'slug') f.slug.dataset.typed = f.slug.value ? '1' : '';
   });
   document.addEventListener('change', function (e) {
     var x = e.target.closest && e.target.closest('[data-ec-cat]'); if (!x) return;
@@ -277,7 +291,7 @@
     if (f.id === 'ec-set') { var s = { tagline: f.tagline.value.trim(), contact: f.contact.value.trim(), currency: f.currency.value.trim().toUpperCase() };
       var l = f.querySelector('[name=layout]:checked'), a = f.querySelector('[name=arrange]:checked'); if (l) s.layout = l.value; if (a) s.arrange = a.value;
       return void act(rpc('mk_settings', { pid: S.id, s: s })).then(function () { return redo('Saved.'); }).catch(function (er) { formErr('ec-set-msg', friendly(er)); }); }
-    if (f.id === 'ec-register-shop') return void act(rpc('ec_shop_register', { pid: S.id, f: { name: f.name.value.trim(), slug: f.slug.value.trim(), domain: f.domain.value.trim(), catalog_provider: f.catalog_provider.value } })).then(function () { S.form = null; return go().then(function () { msg('Shop registered. It remains pending until its domain is verified.', 'ok'); }); }).catch(function (er) { formErr('ec-register-shop-msg', friendly(er)); });
+    if (f.id === 'ec-register-shop') return void act(rpc('ec_shop_register', { pid: S.view === 'detail' ? S.id : null, f: { name: f.name.value.trim(), slug: shopSlug(f.slug.value), domain: shopDomain(f.domain.value), catalog_provider: f.catalog_provider.value, client_id: f.client ? f.client.value || null : null } })).then(function () { S.form = null; return go().then(function () { msg('Shop registered. It remains pending until its domain is verified.', 'ok'); }); }).catch(function (er) { formErr('ec-register-shop-msg', friendly(er)); });
     if (f.id === 'ec-registered-shop') return void act(rpc('mk_source_add', { pid: S.id, f: { kind: 'registered_shop', commerce_shop_id: +f.shop.value, item_kind: f.item_kind.value } })).then(function () { return redo('Registered shop added. Sync its catalogue when ready.'); }).catch(function (er) { formErr('ec-registered-shop-msg', friendly(er)); });
     if (f.id === 'ec-shop') return void act(rpc('mk_source_add', { pid: S.id, f: { kind: 'shop', site_platform_id: +f.site.value, item_kind: f.item_kind.value } })).then(function () { return redo('Website shop added. Tap Sync now to read its catalogue.'); }).catch(function (er) { formErr('ec-shop-msg', friendly(er)); });
     if (f.id === 'ec-conn') { var map = {}, args = {};

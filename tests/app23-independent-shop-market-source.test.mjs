@@ -59,7 +59,9 @@ test('shop registration derives tenant ownership from the selected marketplace',
   assert.ok(registrySql.includes('p.client_id, p.organization_id, cp, endpoint'));
   assert.ok(!registrySql.includes("nullif(f->>'client_id'"));
   assert.ok(!registrySql.includes("nullif(f->>'organization_id'"));
-  assert.ok(ui.includes("rpc('ec_shop_register', { pid: S.id"));
+  // 31 Dec 2026: the form on the All marketplaces page sends no marketplace (ec_shop_register then takes the client
+  // picked in the form); inside a marketplace it still sends that marketplace, whose client and organization win.
+  assert.ok(ui.includes("rpc('ec_shop_register', { pid: S.view === 'detail' ? S.id : null"));
 });
 
 test('global shop registry is owner-only and staff use the marketplace-scoped result', () => {

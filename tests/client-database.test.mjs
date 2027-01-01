@@ -34,5 +34,5 @@ test("Client database: Website Builder shows it as step 6 after the domain", asy
   assert.doesNotMatch(ui, /window\.(alert|confirm|prompt)\(/);
   assert.doesNotMatch(ui, /localStorage|console\.log/);
   const admin = await read("../admin.html");
-  assert.ok(admin.indexOf("assets/site-domain.js") < admin.indexOf("assets/site-clientdb.js?v=1"));
+  assert.ok(admin.indexOf("assets/site-domain.js") < admin.search(/assets\/site-clientdb\.js\?v=\d+/));
 });

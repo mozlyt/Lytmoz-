@@ -10,7 +10,7 @@ on:
       - '.github/workflows/apps-off-browser.yml'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   apps-off-browser:
@@ -18,8 +18,6 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref }}
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -46,12 +44,3 @@ jobs:
           name: apps-off-pictures
           path: tests/ui/out/apps-off/
           retention-days: 14
-      - name: Keep the pictures with the change (docs/evidence), for review on a phone
-        if: always() && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          mkdir -p docs/evidence/apps-off
-          cp tests/ui/out/apps-off/*.png docs/evidence/apps-off/ || exit 0
-          git add docs/evidence/apps-off
-          if git diff --cached --quiet; then exit 0; fi
-          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -m "Switched-off apps: browser pictures"
-          git push

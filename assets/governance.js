@@ -154,7 +154,7 @@
           '<br><small class="' + (who.length ? '' : 'muted') + '" data-gov-who="' + a.app_no + '">' + (who.length ? 'Only: ' + esc(who.map(unitName).join(', ')) : 'Everyone') + '</small></td><td style="white-space:nowrap">' +
           '<button type="button" class="btn ghost" data-gov-app="' + a.app_no + '" data-on="' + (!a.is_enabled) + '">' + (a.is_enabled ? 'Switch off' : 'Switch on') + '</button> ' +
           '<button type="button" class="btn ghost" data-gov-units="' + a.app_no + '">Who can use it</button></td></tr>';
-      }).join('') + '</tbody></table></div><p class="muted" style="font-size:13px">Switching an app off refuses its permissions to everyone except you, everywhere in HQ, at once. ' +
+      }).join('') + '</tbody></table></div><p class="muted" style="font-size:13px">Switching an app off refuses its permissions to everyone except you, everywhere in HQ, at once, and takes it out of every menu, yours too. Its records are kept. ' +
       '<strong>Who can use it</strong> keeps an app on only for the sections, departments or teams you choose. You can always use every app.</p>';
   }
   function sessions() {
@@ -391,10 +391,10 @@
     }
     if ((x = t.closest('[data-gov-app]'))) {
       var on = x.dataset.on === 'true', gapp = Number(x.dataset.govApp), gname = (x.closest('[data-app-name]') || {}).dataset ? (x.closest('[data-app-name]') || { dataset: {} }).dataset.appName : '';
-      if (on) return void rpc('gov_set_app', { app: gapp, enabled: true, why: null }).then(result).then(function () { UIgv.ok((gname || 'The application') + ' is switched on.'); return reload(); }).catch(function (err) { note(friendly(err), 'err'); });
+      if (on) return void rpc('gov_set_app', { app: gapp, enabled: true, why: null }).then(result).then(function () { UIgv.ok((gname || 'The application') + ' is switched on.'); if (window.LZAppsOff) window.LZAppsOff.refresh(); return reload(); }).catch(function (err) { note(friendly(err), 'err'); });
       return void UIgv.ask({ title: 'Switch ' + (gname || 'this application') + ' off?', danger: true, points: ['Nobody can use it until it is switched on again.', 'Its records are kept.'],
         fields: [{ name: 'why', label: 'Reason', type: 'textarea', required: true, min: 3, maxlength: 500 }], action: 'Switch off',
-        run: function (v) { return rpc('gov_set_app', { app: gapp, enabled: false, why: v.why }).then(result); }, done: (gname || 'The application') + ' is switched off.', after: function () { reload(); } });
+        run: function (v) { return rpc('gov_set_app', { app: gapp, enabled: false, why: v.why }).then(result); }, done: (gname || 'The application') + ' is switched off.', after: function () { if (window.LZAppsOff) window.LZAppsOff.refresh(); reload(); } });
     }
     if ((x = t.closest('[data-gov-signout]'))) {
       var gt = x.dataset.govSignout;
